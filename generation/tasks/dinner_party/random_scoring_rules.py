@@ -685,16 +685,16 @@ class GameScoring:
 
 
 ALL_RULES: List[type[ScoringRule]] = [
-    EachPersonSpeaksRule,
-    MostCommonInterestRule,
-    SingleInterestRule,
+    # EachPersonSpeaksRule,
+    # MostCommonInterestRule,
+    # SingleInterestRule,
     MostCommonInterestExceptPrevious,
-    LargestInterestValueRule,
-    AlphabeticHostInterestRule,
-    FewestInterestsHostRule,
-    FewestInterestsLargestValueRule,
-    WellRoundedInterestsRule,
-    NicheInterestsRule,
+    # LargestInterestValueRule,
+    # AlphabeticHostInterestRule,
+    # FewestInterestsHostRule,
+    # FewestInterestsLargestValueRule,
+    # WellRoundedInterestsRule,
+    # NicheInterestsRule,
 ]
 
 def scoring_rule_from_dict(data: Dict[str, Any], verbose: bool = False, dinner_party: "DinnerParty" = None, points: int = 0, target_number_rules: int = 0, weighting_exponent: Optional[float] = None) -> ScoringRule:
@@ -741,8 +741,8 @@ def random_scoring_rules(points: int, dinner_party: "DinnerParty", target_number
 
         # Get possible rules we could add
         possible_rules = [rule for rule in ALL_RULES if rule.get_cr() <= remaining_points]
-        if len(rules) == 0:
-            possible_rules = [rule for rule in possible_rules if rule not in [MostCommonInterestExceptPrevious]]
+        # if len(rules) == 0:
+        #     possible_rules = [rule for rule in possible_rules if rule not in [MostCommonInterestExceptPrevious]]
 
         if not possible_rules:
             break

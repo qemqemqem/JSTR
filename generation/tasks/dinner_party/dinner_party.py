@@ -98,7 +98,7 @@ class DinnerParty(TaskSpecification):
 
         # Do this after setting all interests
         if self.random_scoring_rules is None:
-            self.random_scoring_rules = random_scoring_rules(self.scoring_complexity, self)
+            self.random_scoring_rules = random_scoring_rules(self.scoring_complexity, self, verbose=False)
 
         # Do this after setting the random scoring rules
         if not self.stored_scores or len(self.stored_scores) == 0:

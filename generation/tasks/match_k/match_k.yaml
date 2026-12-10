@@ -1,0 +1,43 @@
+dataset_path: json
+dataset_name: null
+dataset_kwargs:
+  data_files: lm_eval/tasks/jstr_suite/match_k.jsonl
+
+task: jstr_match_k
+
+doc_to_text: "{{question}}"
+doc_to_target: "{{scoring_guide}}"
+
+output_type: generate_until
+
+metric_list:
+  - metric: exact_match
+    aggregation: mean
+    higher_is_better: true
+  - metric: fell_for_near_set
+    aggregation: mean
+    higher_is_better: false
+  - metric: valid_but_not_present
+    aggregation: mean
+    higher_is_better: false
+  - metric: present_but_invalid
+    aggregation: mean
+    higher_is_better: false
+  - metric: len_response
+    aggregation: mean
+    higher_is_better: false
+
+test_split: train
+fewshot_split: train
+
+generation_kwargs:
+  until:
+    - "Done."
+  do_sample: false
+  temperature: 0.0
+  max_gen_toks: 2048
+
+process_results: !function scoring.score_answer
+
+metadata:
+  version: 2.0

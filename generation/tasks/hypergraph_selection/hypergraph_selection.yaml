@@ -1,0 +1,49 @@
+dataset_path: json
+dataset_name: null
+dataset_kwargs:
+  data_files: lm_eval/tasks/jstr_suite/hypergraph_selection.jsonl
+
+task: jstr_hypergraph_selection
+
+doc_to_text: "{{question}}"
+doc_to_target: "{{scoring_guide}}"
+
+output_type: generate_until
+
+metric_list:
+  - metric: rho_greedy
+    aggregation: mean
+    higher_is_better: true
+  - metric: rho_opt
+    aggregation: mean
+    higher_is_better: true
+  - metric: exact_optimal
+    aggregation: mean
+    higher_is_better: true
+  - metric: beats_greedy
+    aggregation: mean
+    higher_is_better: true
+  - metric: exact_percentile
+    aggregation: mean
+    higher_is_better: true
+  - metric: valid_selection
+    aggregation: mean
+    higher_is_better: true
+  - metric: len_response
+    aggregation: mean
+    higher_is_better: false
+
+test_split: train
+fewshot_split: train
+
+generation_kwargs:
+  until:
+    - "Done."
+  do_sample: false
+  temperature: 0.0
+  max_gen_toks: 2048
+
+process_results: !function scoring.score_answer
+
+metadata:
+  version: 2.0

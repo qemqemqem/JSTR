@@ -73,14 +73,19 @@ Before spending API/GPU budget, we audited all 4 claimed novelties against 2024�
   - RunPod 1× L40S/A100 (48–80GB, ~\$1.20–\$2.00/hr) for Qwen3-4B/8B + Minitron-4B $T=0$ (~12–16 GPU-hrs): **~\$25–\$35**.
   - **Go/No-Go Gate:** Proceed to Tier 2 only if at least 2 of (a) 2D multiplicative frontier ($N_{\text{eff}}\cdot c$) + Tool-Offload shift, (b) endogenous within-trace Optimizer's Curse (`|e_i|` rising as $T_{\text{used}}/M$ drops), or (c) iso-grid Zebra split clearly emerge.
 
-### Tier 2: Full Paper Matrix — **~\$380–\$650 total**
-- **Models (7–8 across regimes):**
-  - *Open-weight thinking ladder (RunPod, full raw `<think>` traces):* `Qwen/Qwen3-4B` (36L×2560d), `Qwen/Qwen3-8B` (36L×4096d), `Qwen/Qwen3-32B`.
-  - *Frontier API reasoning across explicit budgets ($T_{\max} \in \{0, 512, 2048, 8192\}$):* Gemini 2.5 Pro/Flash (`thinking_budget`), Claude Sonnet (`budget_tokens`), and optional OpenAI `o4-mini` (`reasoning_effort`).
-  - *Single-pass Depth vs. Width ($T=0$ only):* `Llama-3.1-Minitron-4B-Depth-Base` (16L×4096d) vs. `Width-Base` (32L×3072d).
-  - *Optional Parallel/Diffusion Regime:* `LLaDA-8B-Instruct` on RunPod.
-- **Scale:** ~2,800 prompts × budgets ($\approx$ 18M–28M tokens API + ~45–65 RunPod GPU-hrs).
-- **Estimated Full Cost:** **~\$280–\$480 API** + **~\$100–\$170 RunPod** = **~\$380–\$650**.
+### Tier 2: Full Scaled Paper Matrix (Re-Calibrated From Real \$2.88 Pilot Pricing!) — **~\$80–\$135 total**
+Our 7-regime pilot (1,498 evaluations) actually cost only **\$2.88** on OpenRouter—far cheaper than initial estimates (`qwen3.7-flash` \$0.14/run, `claude-haiku-5.5` \$0.19/run, `gemini-2.5-flash-lite` \$0.32/run, `claude-sonnet-5.5` \$2.27/run).
+
+- **Scaled Suite (`build_scaled_suite`, ~530 prompts per run):**
+  - Transform Portfolio (`n=8,k=3`; `n=10,k=4`; `n=12,k=4`) × (`nonlinear mod`, `frust`) × `c_depth ∈ {1,2,4,8}` + `c_worlds ∈ {2,4}` + paired Tool-Offload (`c->1`, explicit 12-call budget) + paired Chemistry transfer: **~290 prompts**.
+  - Fixed-Grid Zebra: **4×4** (11 clues), **5×5** (19 clues), **6×6** (28 clues) × (`B=0`, `B>=1`) × 12 instances: **72 prompts**.
+  - Match-$k$: `k ∈ {2, 3, 4, 5}` × 12 instances: **48 prompts**.
+  - Sequential Depth ($S_5$ vs $\mathbb{Z}_5$): `L ∈ {4, 12, 24, 48}` × 12 instances: **96 prompts**.
+- **Full Model × Budget Matrix (~16–18 runs total, ~9,000 evaluations):**
+  - *4-Point Budget Sweep (`direct`, `B=512`, `B=2048`, `B=8192`) on 3 fast/mid-tier thinkers:* `qwen/qwen3.7-flash` (~\$2), `google/gemini-2.5-flash-lite` (~\$4), `anthropic/claude-haiku-5.5` (~\$5).
+  - *Frontier Flagships (`B=2048` and `B=8192`):* `anthropic/claude-sonnet-5.5` (~\$25–\$35), `google/gemini-2.5-pro` (~\$20–\$30), plus optional `deepseek/deepseek-r1-0528` (~\$8).
+  - *RunPod H5 Architecture Ablation (1× L40S/A100, ~6–8 hrs @ \$1.50–\$2.20/hr):* `Llama-3.1-Minitron-4B-Depth-Base` (`16L×4096d`) vs `Width-Base` (`32L×3072d`) + `Qwen/Qwen3-4B` (`36L×2560d`) vs `Qwen3-8B` (`36L×4096d`) + optional `LLaDA-8B-Instruct`: **~\$12–\$20**.
+- **Re-Calibrated Total Full Paper Cost:** **~\$65–\$115 API** + **~\$12–\$20 RunPod** = **~\$80–\$135 total**.
 
 ---
 

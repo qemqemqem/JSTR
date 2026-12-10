@@ -171,8 +171,157 @@ def build_pilot_suite(
     return manifest
 
 
+def build_scaled_suite(
+    output_path: str = "results/scaled_suite.jsonl",
+    seed: int = 1000,
+    n_transform: int = 10,
+    n_zebra: int = 12,
+    n_match_k: int = 12,
+    n_depth: int = 12,
+) -> Dict[str, object]:
+    """
+    Build the scaled-difficulty paper suite pushing frontier models (Claude Haiku/Sonnet 5.5,
+    Gemini 2.5 Pro, Qwen3-32B) off the 100% pilot ceiling:
+      - Zebra: fixed-grid 4x4 (11 clues), 5x5 (18 clues), and 6x6 (26 clues), B=0 vs B>=1
+      - Transform Portfolio: n=8,k=3 (56) and n=10,k=4 (210) and n=12,k=4 (495),
+        using the fixed nonlinear N_eff=1 zero-frustration control + paired Tool-Offload & Chem transfer
+      - Match-k: k in {2, 3, 4, 5} with planted near-sets
+      - Sequential Depth: S_5 vs cyclic Z_5 at L in {4, 12, 24, 48}
+    """
+    records: List[Dict[str, object]] = []
+    cur_seed = seed
+
+    # 1. Transform Portfolio across breadth tiers (n, k) and eval depths c_depth
+    for num_items, set_size, tag_sz in ((8, 3, "n8k3"), (10, 4, "n10k4"), (12, 4, "n12k4")):
+        for frust in (0.0, 0.8):
+            for c_depth in (1, 2, 4, 8):
+                # Keep n12k4 compact on frust only + d=1,4,8 so total suite stays crisp
+                if tag_sz == "n12k4" and (frust == 0.0 or c_depth == 2):
+                    continue
+                for i in range(n_transform):
+                    task = TransformPortfolioTask.generate(
+                        num_items=num_items,
+                        set_size=set_size,
+                        c_depth=c_depth,
+                        c_worlds=1,
+                        frustration=frust,
+                        min_greedy_gap=4.0 if frust > 0 else 0.0,
+                        skin="python",
+                        think_through=True,
+                        seed=cur_seed,
+                    )
+                    cur_seed += 1
+                    f_tag = "mod" if frust == 0.0 else "frust"
+                    suffix = f"{tag_sz}_{f_tag}_d{c_depth}_w1_{i}"
+                    rec = task.to_record(f"tp_py_{suffix}", tool_offload=False)
+                    rec["slice"] = "transform_2d_grid"
+                    records.append(rec)
+
+                    if frust > 0 and c_depth in (4, 8) and i < max(6, n_transform // 2):
+                        rec_tool = task.to_record(f"tp_py_tool_{suffix}", tool_offload=True)
+                        rec_tool["slice"] = "tool_offload_h6"
+                        records.append(rec_tool)
+
+                    if tag_sz == "n10k4" and frust > 0 and c_depth in (1, 4, 8) and i < max(6, n_transform // 2):
+                        chem = task.with_skin("chemistry")
+                        rec_chem = chem.to_record(f"tp_chem_{suffix}", tool_offload=False)
+                        rec_chem["slice"] = "chemistry_transfer"
+                        records.append(rec_chem)
+
+    # Multi-world focal-trap slice at n=10, k=4
+    for c_worlds in (2, 4):
+        for i in range(n_transform):
+            task = TransformPortfolioTask.generate(
+                num_items=10,
+                set_size=4,
+                c_depth=2,
+                c_worlds=c_worlds,
+                frustration=0.8,
+                min_greedy_gap=3.0,
+                min_focal_gap=4.0,
+                world_agg="min",
+                skin="python",
+                think_through=True,
+                seed=cur_seed,
+            )
+            cur_seed += 1
+            rec = task.to_record(f"tp_py_n10k4_frust_d2_w{c_worlds}_{i}", tool_offload=False)
+            rec["slice"] = "transform_worlds"
+            records.append(rec)
+
+    # 2. Fixed-grid Zebra across 4x4, 5x5, and 6x6 (strictly matched clue counts)
+    for n_h, n_a, t_clues, tol in ((4, 4, 11, 1), (5, 5, 19, 2), (6, 6, 28, 2)):
+        for req_bt, label in ((False, "bt0"), (True, "bt1plus")):
+            for i in range(n_zebra):
+                z = ZebraTask.generate(
+                    num_houses=n_h,
+                    num_attrs=n_a,
+                    require_backtracks=req_bt,
+                    min_backtracks=1,
+                    target_clues=t_clues,
+                    clue_tolerance=tol,
+                    think_through=True,
+                    seed=cur_seed,
+                )
+                cur_seed += 1
+                rec = z.to_record(f"zebra_{n_h}x{n_a}_{label}_{i}")
+                rec["slice"] = f"zebra_{n_h}x{n_a}"
+                records.append(rec)
+
+    # 3. Match-k across k in {2, 3, 4, 5}
+    for k, bsize, near in ((2, 10, 2), (3, 12, 3), (4, 12, 2), (5, 12, 2)):
+        for i in range(n_match_k):
+            g = MatchKGame.generate(
+                k=k,
+                board_size=bsize,
+                dim=4,
+                modulus=3,
+                num_near_sets=near,
+                think_through=True,
+                style="set" if k == 3 else "vector",
+                seed=cur_seed,
+            )
+            cur_seed += 1
+            rec = g.to_record(f"matchk_k{k}_n{bsize}_near{near}_{i}")
+            rec["slice"] = "match_k"
+            records.append(rec)
+
+    # 4. Sequential depth S_5 vs cyclic Z_5 up to L=48
+    for grp in ("s5", "cyclic"):
+        for depth in (4, 12, 24, 48):
+            for i in range(n_depth):
+                t = SequentialDepthTask.generate(
+                    depth=depth,
+                    group=grp,
+                    group_size=5,
+                    think_through=True,
+                    seed=cur_seed,
+                )
+                cur_seed += 1
+                rec = t.to_record(f"seq_{grp}_L{depth}_{i}")
+                rec["slice"] = "sequential_depth"
+                records.append(rec)
+
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w") as f:
+        for rec in records:
+            f.write(json.dumps(rec) + "\n")
+
+    counts: Dict[str, int] = {}
+    for r in records:
+        sl = str(r["slice"])
+        counts[sl] = counts.get(sl, 0) + 1
+    counts["total"] = len(records)
+
+    manifest = {"output_path": str(out), "seed": seed, "counts": counts}
+    (out.with_suffix(".manifest.json")).write_text(json.dumps(manifest, indent=2) + "\n")
+    return manifest
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build the unified JSTR evaluation suite")
+    parser.add_argument("--tier", choices=["pilot", "scaled"], default="pilot")
     parser.add_argument("-o", "--output", default="results/pilot_suite.jsonl")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n_transform", type=int, default=8)
@@ -181,7 +330,8 @@ def main():
     parser.add_argument("--n_depth", type=int, default=10)
     args = parser.parse_args()
 
-    manifest = build_pilot_suite(
+    fn = build_scaled_suite if args.tier == "scaled" else build_pilot_suite
+    manifest = fn(
         output_path=args.output,
         seed=args.seed,
         n_transform=args.n_transform,

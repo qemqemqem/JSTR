@@ -30,6 +30,12 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
 
+def _fmt_add(var: str, delta: int) -> str:
+    if delta >= 0:
+        return f"{var} + {delta}"
+    return f"{var} - {-delta}"
+
+
 @dataclass(frozen=True)
 class TransformSpec:
     """
@@ -43,6 +49,8 @@ class TransformSpec:
       - 'cond_x':    if x >= thresh: x += dx; y += dy       else: x += fallback
       - 'synergy':   if x >= t1 and y >= t2: x += bonus     else: y += fallback
       - 'hazard':    if y < thresh: x -= penalty            else: x += bonus
+      - 'osc':       if (x + y) % 2 == 0: (x + a, y + b)    else: (x + c, y + d)
+                     (nonlinear, non-commutative parity step for zero-frustration c_depth control)
     """
     idx: int  # 1-based index
     kind: str
@@ -54,9 +62,7 @@ class TransformSpec:
     def apply(self, x: int, y: int) -> Tuple[int, int]:
         p = self.params
         k = self.kind
-        if k == "linear":
-            return x + p["dx"], y + p["dy"]
-        if k == "prime":
+        if k in ("linear", "prime"):
             return x + p["dx"], y + p["dy"]
         if k == "catalyst":
             if y >= p["thresh"]:
@@ -74,6 +80,10 @@ class TransformSpec:
             if y < p["thresh"]:
                 return x - p["penalty"], y
             return x + p["bonus"], y - p.get("cost", 0)
+        if k == "osc":
+            if (x + y) % 2 == 0:
+                return x + p["a"], y + p["b"]
+            return x + p["c"], y + p["d"]
         raise ValueError(f"Unknown transform kind: {k}")
 
     def to_code(self, skin: str = "python") -> str:
@@ -82,26 +92,31 @@ class TransformSpec:
         nm = self.name(skin)
         if skin == "python":
             if k in ("linear", "prime"):
-                return f"def {nm}(x, y): return (x + {p['dx']}, y + {p['dy']})"
+                return f"def {nm}(x, y): return ({_fmt_add('x', p['dx'])}, {_fmt_add('y', p['dy'])})"
             if k == "catalyst":
                 return (
-                    f"def {nm}(x, y): return (x + {p['bonus']}, y - {p['cost']}) "
-                    f"if y >= {p['thresh']} else (x + {p['fallback']}, y)"
+                    f"def {nm}(x, y): return ({_fmt_add('x', p['bonus'])}, {_fmt_add('y', -p['cost'])}) "
+                    f"if y >= {p['thresh']} else ({_fmt_add('x', p['fallback'])}, y)"
                 )
             if k == "cond_x":
                 return (
-                    f"def {nm}(x, y): return (x + {p['dx']}, y + {p['dy']}) "
-                    f"if x >= {p['thresh']} else (x + {p['fallback']}, y)"
+                    f"def {nm}(x, y): return ({_fmt_add('x', p['dx'])}, {_fmt_add('y', p['dy'])}) "
+                    f"if x >= {p['thresh']} else ({_fmt_add('x', p['fallback'])}, y)"
                 )
             if k == "synergy":
                 return (
-                    f"def {nm}(x, y): return (x + {p['bonus']}, y - {p.get('cost', 0)}) "
-                    f"if (x >= {p['t1']} and y >= {p['t2']}) else (x, y + {p['fallback']})"
+                    f"def {nm}(x, y): return ({_fmt_add('x', p['bonus'])}, {_fmt_add('y', -p.get('cost', 0))}) "
+                    f"if (x >= {p['t1']} and y >= {p['t2']}) else (x, {_fmt_add('y', p['fallback'])})"
                 )
             if k == "hazard":
                 return (
-                    f"def {nm}(x, y): return (x - {p['penalty']}, y) "
-                    f"if y < {p['thresh']} else (x + {p['bonus']}, y - {p.get('cost', 0)})"
+                    f"def {nm}(x, y): return ({_fmt_add('x', -p['penalty'])}, y) "
+                    f"if y < {p['thresh']} else ({_fmt_add('x', p['bonus'])}, {_fmt_add('y', -p.get('cost', 0))})"
+                )
+            if k == "osc":
+                return (
+                    f"def {nm}(x, y): return ({_fmt_add('x', p['a'])}, {_fmt_add('y', p['b'])}) "
+                    f"if (x + y) % 2 == 0 else ({_fmt_add('x', p['c'])}, {_fmt_add('y', p['d'])})"
                 )
         else:
             # Isomorphic Chemical Reaction Network rendering (A = target yield, B = catalyst)
@@ -126,6 +141,11 @@ class TransformSpec:
                 return (
                     f"- {nm}: if B < {p['thresh']}, changes A by {-p['penalty']:+d} (B unchanged); "
                     f"otherwise changes A by {p['bonus']:+d} and B by {-p.get('cost', 0):+d}."
+                )
+            if k == "osc":
+                return (
+                    f"- {nm}: if (A + B) is even, changes A by {p['a']:+d} and B by {p['b']:+d}; "
+                    f"otherwise changes A by {p['c']:+d} and B by {p['d']:+d}."
                 )
         raise ValueError(f"Unsupported skin={skin!r}, kind={k!r}")
 
@@ -354,16 +374,27 @@ class TransformPortfolioTask:
 
             all_slots = list(range(1, num_items + 1))
             if frustration <= 0.0:
-                # Non-frustrated / additive control: pure linear transforms (Delta_greedy == 0!)
-                specs = [
-                    TransformSpec(
-                        idx=i,
-                        kind="linear",
-                        params={"dx": rng.randint(1, 9), "dy": rng.randint(0, 3)},
+                # Non-frustrated (Delta_greedy == 0) NONLINEAR control:
+                # Uses parity-dependent 'osc' transforms so single-candidate evaluation
+                # genuinely requires c_depth serial steps (cannot fold analytically to
+                # x0 + c_depth * sum(dx)), while greedy selection still finds S*!
+                specs = []
+                for i in all_slots:
+                    a = rng.randint(1, 8)
+                    c_val = rng.randint(1, 8)
+                    b = rng.randint(0, 3)
+                    d_val = rng.randint(0, 3)
+                    # Guarantee parity changes across states (non-trivial nonlinearity)
+                    if (a + b) % 2 == 0 and (c_val + d_val) % 2 == 0:
+                        b += 1
+                    specs.append(
+                        TransformSpec(
+                            idx=i,
+                            kind="osc",
+                            params={"a": a, "b": b, "c": c_val, "d": d_val},
+                        )
                     )
-                    for i in all_slots
-                ]
-                return cls(
+                cand_mod = cls(
                     transforms=specs,
                     set_size=set_size,
                     c_depth=c_depth,
@@ -373,6 +404,11 @@ class TransformPortfolioTask:
                     frustration=0.0,
                     think_through=think_through,
                 )
+                if cand_mod.exact_stats.greedy_gap == 0.0:
+                    return cand_mod
+                if best_fallback is None or cand_mod.exact_stats.greedy_gap < best_fallback.exact_stats.greedy_gap:
+                    best_fallback = cand_mod
+                continue
 
             # Plant a synergistic set S* ordered in ascending slots:
             # early slot primes y (slight negative/zero dx so greedy skips it!),
@@ -534,8 +570,9 @@ class TransformPortfolioTask:
         if tool_offload:
             prompt += (
                 "\n\nYou have access to the `eval_candidate` tool, which computes the exact score of any "
-                f"candidate subset of {self.set_size} items. Use it if helpful, then end your final line with:\n"
-                f"Answer: {example}"
+                f"candidate subset of {self.set_size} items. You have a budget of at most 12 tool calls—"
+                "analyze the functions strategically to prune poor subsets before calling the tool, "
+                f"then end your final line with:\nAnswer: {example}"
             )
         elif self.think_through:
             prompt += (
@@ -589,12 +626,12 @@ class TransformPortfolioTask:
 
 
 def parse_item_indices(text: str, skin: str, valid_indices: Sequence[int]) -> List[int]:
-    """Extract unique valid item indices (f1/R1) in order of appearance."""
+    """Extract unique valid item indices (f1/f_1 or R1/R_1) in order of appearance."""
     prefix = "f" if skin == "python" else "R"
     valid_set = set(valid_indices)
     found: List[int] = []
     seen = set()
-    for m in re.finditer(rf"\b{prefix}(\d+)\b", text, flags=re.IGNORECASE):
+    for m in re.finditer(rf"\b{prefix}_?(\d+)\b", text, flags=re.IGNORECASE):
         idx = int(m.group(1))
         if idx in valid_set and idx not in seen:
             seen.add(idx)

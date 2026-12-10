@@ -70,15 +70,13 @@ def analyze_model_rows(rows: List[Dict[str, Any]], label: str) -> Dict[str, Any]
     tp_worlds_opt: Dict[int, List[float]] = defaultdict(list)
     tp_worlds_focal: Dict[int, List[float]] = defaultdict(list)
 
-    # H6: Tool offload & Chemistry transfer
-    tool_on_opt: List[float] = []
-    tool_on_rho: List[float] = []
-    tool_off_opt: List[float] = []
-    tool_off_rho: List[float] = []
-    chem_opt: List[float] = []
-    chem_rho: List[float] = []
-    py_matched_opt: List[float] = []
-    py_matched_rho: List[float] = []
+    # H6: Strictly paired Tool-Offload & Chemistry Transfer maps (keyed by base instance suffix)
+    base_py_by_suffix: Dict[str, Tuple[float, float]] = {}
+    tool_by_suffix: Dict[str, Tuple[float, float]] = {}
+    chem_by_suffix: Dict[str, Tuple[float, float]] = {}
+
+    # H1 token-cost multiplicative fit arrays
+    h1_toks: List[float] = []
 
     # H3: Iso-grid Zebra
     zebra_bt0_em: List[float] = []
@@ -126,25 +124,27 @@ def analyze_model_rows(rows: List[Dict[str, Any]], label: str) -> Dict[str, Any]
                 tp_grid_opt[key].append(exact)
                 tp_grid_rho[key].append(rho)
                 tp_grid_toks[key].append(ctoks)
-                neff_proxy = 1.0 if frust == 0.0 else 8.0
+                n_it = int(g.get("num_items", 8))
+                k_sz = int(g.get("set_size", 3))
+                neff_proxy = 1.0 if frust == 0.0 else float(math.log2(max(2, math.comb(n_it, k_sz))))
                 h1_neff.append(neff_proxy)
                 h1_c.append(float(c_depth))
                 h1_y.append(exact)
+                h1_toks.append(ctoks)
 
-                if frust > 0 and c_depth in (4, 8):
-                    tool_off_opt.append(exact)
-                    tool_off_rho.append(rho)
-                if frust > 0 and c_depth in (1, 4, 8):
-                    py_matched_opt.append(exact)
-                    py_matched_rho.append(rho)
+                rid = str(r.get("id", ""))
+                if rid.startswith("tp_py_"):
+                    base_py_by_suffix[rid[len("tp_py_") :]] = (exact, rho)
 
             elif sl == "tool_offload_h6" or is_tool:
-                tool_on_opt.append(exact)
-                tool_on_rho.append(rho)
+                rid = str(r.get("id", ""))
+                sfx = rid[len("tp_py_tool_") :] if rid.startswith("tp_py_tool_") else rid
+                tool_by_suffix[sfx] = (exact, rho)
 
             elif sl == "chemistry_transfer" or skin == "chemistry":
-                chem_opt.append(exact)
-                chem_rho.append(rho)
+                rid = str(r.get("id", ""))
+                sfx = rid[len("tp_chem_") :] if rid.startswith("tp_chem_") else rid
+                chem_by_suffix[sfx] = (exact, rho)
 
             elif sl == "transform_worlds" or c_worlds > 1:
                 tp_worlds_opt[c_worlds].append(exact)
@@ -184,12 +184,28 @@ def analyze_model_rows(rows: List[Dict[str, Any]], label: str) -> Dict[str, Any]
             else:
                 cyc_by_L[L].append(float(m["exact_match"]))
 
-    # Fit Multiplicative vs Additive on H1 grid
+    # Strictly paired H6 Tool-Offload & Chemistry Transfer lists
+    paired_tool_keys = sorted(set(tool_by_suffix) & set(base_py_by_suffix))
+    tool_on_opt = [tool_by_suffix[k][0] for k in paired_tool_keys] or [v[0] for v in tool_by_suffix.values()]
+    tool_on_rho = [tool_by_suffix[k][1] for k in paired_tool_keys] or [v[1] for v in tool_by_suffix.values()]
+    tool_off_opt = [base_py_by_suffix[k][0] for k in paired_tool_keys]
+    tool_off_rho = [base_py_by_suffix[k][1] for k in paired_tool_keys]
+
+    paired_chem_keys = sorted(set(chem_by_suffix) & set(base_py_by_suffix))
+    chem_opt = [chem_by_suffix[k][0] for k in paired_chem_keys] or [v[0] for v in chem_by_suffix.values()]
+    chem_rho = [chem_by_suffix[k][1] for k in paired_chem_keys] or [v[1] for v in chem_by_suffix.values()]
+    py_matched_opt = [base_py_by_suffix[k][0] for k in paired_chem_keys]
+    py_matched_rho = [base_py_by_suffix[k][1] for k in paired_chem_keys]
+
+    # Fit Multiplicative vs Additive on H1 grid (both accuracy and token cost)
     neff_arr = np.array(h1_neff, dtype=float)
     c_arr = np.array(h1_c, dtype=float)
     y_arr = np.array(h1_y, dtype=float)
+    tok_arr = np.array(h1_toks, dtype=float)
     fit_mult = _fit_linear_bic(neff_arr * c_arr, y_arr)
     fit_add = _fit_linear_bic(neff_arr + c_arr, y_arr)
+    fit_tok_mult = _fit_linear_bic(neff_arr * c_arr, tok_arr)
+    fit_tok_add = _fit_linear_bic(neff_arr + c_arr, tok_arr)
 
     # Correlation of MAE vs per-candidate tokens tau (H2)
     mae_tau_corr = (
@@ -236,6 +252,13 @@ def analyze_model_rows(rows: List[Dict[str, Any]], label: str) -> Dict[str, Any]
                 if (fit_add["bic"] is not None and fit_mult["bic"] is not None)
                 else None
             ),
+            "fit_tokens_multiplicative": fit_tok_mult,
+            "fit_tokens_additive": fit_tok_add,
+            "delta_bic_tokens_add_minus_mult": (
+                fit_tok_add["bic"] - fit_tok_mult["bic"]
+                if (fit_tok_add["bic"] is not None and fit_tok_mult["bic"] is not None)
+                else None
+            ),
             "worlds_exact_opt": {str(w): _safe_mean(v) for w, v in sorted(tp_worlds_opt.items())},
             "worlds_focal_collapse": {str(w): _safe_mean(v) for w, v in sorted(tp_worlds_focal.items())},
         },
@@ -272,10 +295,12 @@ def analyze_model_rows(rows: List[Dict[str, Any]], label: str) -> Dict[str, Any]
             "cyclic_by_L": {str(L): _safe_mean(v) for L, v in sorted(cyc_by_L.items())},
         },
         "h6_tool_and_transfer": {
+            "n_tool_paired": len(paired_tool_keys),
             "no_tool_hard_exact": _safe_mean(tool_off_opt),
             "no_tool_hard_rho": _safe_mean(tool_off_rho),
             "tool_offload_exact": _safe_mean(tool_on_opt),
             "tool_offload_rho": _safe_mean(tool_on_rho),
+            "n_chem_paired": len(paired_chem_keys),
             "python_matched_exact": _safe_mean(py_matched_opt),
             "python_matched_rho": _safe_mean(py_matched_rho),
             "chemistry_transfer_exact": _safe_mean(chem_opt),

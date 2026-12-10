@@ -240,7 +240,15 @@ def evaluate_single_record(
             if not budget_tracker.can_spend():
                 error_str = "budget_cap_reached_mid_turn"
                 break
-            allow_tools = is_tool_offload and len(tool_calls_log) < max_tool_calls_total
+            is_last_turn = (_turn == turns - 1)
+            allow_tools = is_tool_offload and (not is_last_turn) and (len(tool_calls_log) < max_tool_calls_total)
+            if is_tool_offload and is_last_turn and messages[-1].get("role") == "tool":
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "Tool budget exhausted. Output your final 'Answer: ...' line now.",
+                    }
+                )
             data = chat_fn(
                 api_key=api_key,
                 model=model,

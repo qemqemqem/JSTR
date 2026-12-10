@@ -41,15 +41,25 @@ def audit_transform_trace(
         else max(1, len(full_trace) // 4)
     )
 
-    # Match k-tuples of item names such as {f1, f3, f5}, (f1, f3, f5), [f1, f3, f5], or f1, f3, f5
-    item_tok = rf"{prefix}(\d+)"
+    # Match k-tuples of item names such as {f1, f3, f5}, $f_1, f_3, f_5$, (R1, R3, R5)
+    item_tok = rf"{prefix}_?(\d+)"
     sep = r"\s*(?:,|&|\+|and)\s*"
     tuple_pattern = re.compile(
-        r"[\{\(\[]?\s*" + sep.join([item_tok] * k) + r"\s*[\}\)\]]?",
+        r"[\{\(\[\$]?\s*" + sep.join([item_tok] * k) + r"\s*[\}\)\]\$]?",
         flags=re.IGNORECASE,
     )
-    score_after_pattern = re.compile(
-        r"(?:=|->|=>|:|gives?|yields?|score\s*(?:=|is|of)?|min\s*(?:=|is|of)?|returns?|total\s*(?:=|is|of)?|final\s*(?:x|A)\s*(?:=|is)?)\s*(-?\d+(?:\.\d+)?)",
+    # Require explicit final-score phrasing to avoid matching intermediate Round 1 / adds N / (x,y) numbers
+    final_score_pattern = re.compile(
+        r"(?:"
+        r"final\s*(?:x|A|value|score|yield)\s*(?:of|is|=|:)?\s*|"
+        r"(?:total\s+)?(?:score|yield|result)\s*(?:of|is|=|:)\s*|"
+        r"(?:reaches?|comes\s+out\s+to|gives?|yields?|returns?|equals?)\s+(?:a\s+(?:final\s+)?(?:x|A|score|yield|value)\s+of\s+)?|"
+        r"(?:->|=>)\s*(?:score|yield|final\s*(?:x|A))\s*(?:=|:)?\s*"
+        r")(-?\d+(?:\.\d+)?)\b",
+        flags=re.IGNORECASE,
+    )
+    intermediate_step_pattern = re.compile(
+        r"\b(?:round|loop|cycle|step|iteration)\s*[1-" + str(max(1, task.c_depth - 1)) + r"]\b",
         flags=re.IGNORECASE,
     )
 
@@ -61,9 +71,17 @@ def audit_transform_trace(
         key = tuple(sorted(idxs))
         if key not in candidates_seen:
             candidates_seen[key] = []
-        # Look within the same line / next 80 chars for an explicit self-computed score
-        tail = full_trace[m.end() : m.end() + 90].split("\n")[0]
-        sm = score_after_pattern.search(tail)
+        # Inspect the same sentence/clause (up to 110 chars, not crossing newline)
+        tail = full_trace[m.end() : m.end() + 110].split("\n")[0]
+        # Skip intermediate step lines when c_depth > 1
+        line_start = full_trace.rfind("\n", 0, m.start()) + 1
+        line_prefix = full_trace[line_start : m.start()]
+        if task.c_depth > 1 and (
+            intermediate_step_pattern.search(line_prefix)
+            or intermediate_step_pattern.search(tail[:40])
+        ):
+            continue
+        sm = final_score_pattern.search(tail)
         if sm:
             try:
                 val = float(sm.group(1))

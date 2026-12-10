@@ -262,7 +262,11 @@ class MatchKGame:
                 "Express your answer as 3 card codes separated by commas."
             )
         else:
-            example = ", ".join("-".join("0" for _ in range(self.dim)) for _ in range(self.k))
+            example_vecs = [
+                tuple((i // (self.modulus ** j)) % self.modulus for j in range(self.dim))
+                for i in range(self.k)
+            ]
+            example = ", ".join("-".join(str(x) for x in v) for v in example_vecs)
             prompt = (
                 f"Here is a board with {len(self.board)} vectors in Z_{self.modulus}^{self.dim}:\n\n"
                 f"{cards_formatted}\n\n"
@@ -322,12 +326,16 @@ def score_match_k_response(record: Dict[str, object], response_text: str) -> Dic
     board = [MatchKCard.from_dict(c) for c in guide["board"]]
     board_set = set(board)
 
-    # Extract card codes cleanly even if wrapped in backticks or prose
+    # Extract card codes cleanly even if wrapped in backticks, parens, or prose
     if style == "set":
         raw_codes = re.findall(r"\b[RGP]-[OSD]-[123]-[SHO]\b", extracted)
     else:
         coord_re = r"\b" + "-".join([rf"[0-{modulus - 1}]"] * dim) + r"\b"
         raw_codes = re.findall(coord_re, extracted)
+        if not raw_codes:
+            # Fallback for tuple notation like (0, 0, 2, 1)
+            tup_re = r"\(\s*" + r"\s*,\s*".join([rf"([0-{modulus - 1}])"] * dim) + r"\s*\)"
+            raw_codes = ["-".join(groups) for groups in re.findall(tup_re, extracted)]
 
     selected_cards: List[MatchKCard] = []
     for code in raw_codes[:k]:

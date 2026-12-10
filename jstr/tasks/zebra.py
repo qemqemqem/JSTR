@@ -29,6 +29,7 @@ DEFAULT_CATEGORIES: List[Tuple[str, List[str]]] = [
     ("Drink", ["Tea", "Coffee", "Milk", "Juice", "Water", "Cocoa"]),
     ("Pet", ["Cat", "Dog", "Bird", "Fish", "Fox", "Horse"]),
     ("Hobby", ["Chess", "Music", "Art", "Hiking", "Baking", "Cycling"]),
+    ("Sport", ["Tennis", "Soccer", "Golf", "Boxing", "Skiing", "Rowing"]),
 ]
 
 
@@ -464,11 +465,11 @@ class ZebraTask:
             if trace is None or trace.num_solutions != 1:
                 continue
 
-            # Prune redundant clues while preserving uniqueness and target backtrack regime
-            indices = list(range(len(clues)))
-            rng.shuffle(indices)
+            # Prune redundant clues in randomized order while preserving uniqueness & backtrack regime
+            prune_order = list(clues)
+            rng.shuffle(prune_order)
             pruned = list(clues)
-            for clue in list(clues):
+            for clue in prune_order:
                 if target_clues is not None and len(pruned) <= target_clues:
                     break
                 cand = [c for c in pruned if c != clue]
@@ -481,15 +482,18 @@ class ZebraTask:
                         pruned = cand
                         trace = cand_trace
 
-            # If we need a few extra harmless clues to match exact target_clues (e.g. for iso-grid pairing)
+            # Pad gently if below target_clues, avoiding trivial pos+pos+same redundancy
             if target_clues is not None and len(pruned) < target_clues:
-                for _pad in range(40):
+                pinned_vars = {str(c.args[0]) for c in pruned if c.kind == "pos"}
+                for _pad in range(60):
                     if len(pruned) >= target_clues:
                         break
                     extra = _sample_true_clue(
                         rng, solution, categories, num_houses, prefer_disjunctive=require_backtracks
                     )
                     if extra in pruned:
+                        continue
+                    if extra.kind == "same" and str(extra.args[0]) in pinned_vars and str(extra.args[1]) in pinned_vars:
                         continue
                     cand = pruned + [extra]
                     cand_trace = solve_zebra(num_houses, categories, cand, max_solutions=2)
@@ -498,9 +502,13 @@ class ZebraTask:
                     if not require_backtracks and cand_trace.backtracks == 0:
                         pruned = cand
                         trace = cand_trace
+                        if extra.kind == "pos":
+                            pinned_vars.add(str(extra.args[0]))
                     elif require_backtracks and cand_trace.backtracks >= min_backtracks:
                         pruned = cand
                         trace = cand_trace
+                        if extra.kind == "pos":
+                            pinned_vars.add(str(extra.args[0]))
 
             # Check target constraints
             if require_backtracks and trace.backtracks < min_backtracks:

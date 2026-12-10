@@ -172,6 +172,4 @@ lm_eval/tasks/dinner_party/old_dinner_parties/*
 lm_eval/tasks/dinner_party/dinner_party.jsonl
 
 # Raw sweep outputs & generated suites
-results/*.jsonl
-results/*.manifest.json
-results/raw/
+results/

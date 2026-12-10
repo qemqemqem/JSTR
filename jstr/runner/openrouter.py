@@ -12,6 +12,7 @@ import argparse
 import concurrent.futures
 import json
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -201,7 +202,28 @@ def evaluate_single_record(
     is_tool_offload = bool(guide.get("tool_offload", False)) and record["task_family"] == "transform_portfolio"
     disable_reasoning = regime == "direct"
 
-    messages: List[Dict[str, Any]] = [{"role": "user", "content": str(record["question"])}]
+    user_prompt = str(record["question"])
+    if disable_reasoning:
+        # Strip CoT invitation lines so direct (T=0) tests genuine single-pass answering
+        user_prompt = re.sub(
+            r"\n\n(?:Think carefully|Work through|Trace the state)[^\n]*\n",
+            "\n\nAnswer IMMEDIATELY with ONLY the final answer line (zero explanation):\n",
+            user_prompt,
+        )
+        sys_msg = (
+            "Output ONLY the single final 'Answer: ...' line immediately. "
+            "Do NOT output any reasoning, steps, or explanation."
+        )
+    else:
+        sys_msg = (
+            "Do all deliberation cleanly inside your thinking/reasoning trace. "
+            "Keep your final visible reply concise (at most a few lines) and end with the exact 'Answer: ...' line."
+        )
+
+    messages: List[Dict[str, Any]] = [
+        {"role": "system", "content": sys_msg},
+        {"role": "user", "content": user_prompt},
+    ]
     total_cost = 0.0
     total_prompt_toks = 0
     total_completion_toks = 0
@@ -210,6 +232,7 @@ def evaluate_single_record(
     tool_calls_log: List[Dict[str, Any]] = []
     final_content = ""
     error_str: Optional[str] = None
+    max_tool_calls_total = 12
 
     turns = max_tool_turns if is_tool_offload else 1
     try:
@@ -217,6 +240,7 @@ def evaluate_single_record(
             if not budget_tracker.can_spend():
                 error_str = "budget_cap_reached_mid_turn"
                 break
+            allow_tools = is_tool_offload and len(tool_calls_log) < max_tool_calls_total
             data = chat_fn(
                 api_key=api_key,
                 model=model,
@@ -225,7 +249,7 @@ def evaluate_single_record(
                 reasoning_budget=reasoning_budget,
                 reasoning_effort=reasoning_effort,
                 disable_reasoning=disable_reasoning,
-                tools=EVAL_CANDIDATE_TOOL_SCHEMA if is_tool_offload else None,
+                tools=EVAL_CANDIDATE_TOOL_SCHEMA if allow_tools else None,
             )
             usage = data.get("usage") or {}
             pt = int(usage.get("prompt_tokens") or 0)
@@ -264,8 +288,14 @@ def evaluate_single_record(
                     except json.JSONDecodeError:
                         parsed_args = {}
                     sel = parsed_args.get("selected_items") or []
-                    tool_out = eval_candidate_tool(record, sel)
-                    tool_calls_log.append({"args": sel, "result": tool_out})
+                    if len(tool_calls_log) >= max_tool_calls_total:
+                        tool_out = {
+                            "valid": False,
+                            "error": f"Tool call limit ({max_tool_calls_total}) reached. Provide your final Answer now.",
+                        }
+                    else:
+                        tool_out = eval_candidate_tool(record, sel)
+                        tool_calls_log.append({"args": sel, "result": tool_out})
                     messages.append(
                         {
                             "role": "tool",

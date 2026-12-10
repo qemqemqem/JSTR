@@ -65,54 +65,56 @@
         <span class="text-xs"><sup>1</sup>Working Draft — JSTR Project · December 2026</span>
       </p>
       <nav class="flex flex-wrap justify-center gap-x-3.5 gap-y-1 text-xs text-blue-400 pt-1">
-        <a href="#sec-compute" class="hover:underline">1. Expected Compute</a>
-        <a href="#sec-intro" class="hover:underline">2. Motivation</a>
-        <a href="#sec-task" class="hover:underline">3. Task Design</a>
-        <a href="#sec-results" class="hover:underline">4. Results (Pending)</a>
-        <a href="#sec-open" class="hover:underline">5. Open Questions</a>
+        <a href="#sec-intro" class="hover:underline">1. Introduction &amp; Compute Model</a>
+        <a href="#sec-task" class="hover:underline">2. Task Design</a>
+        <a href="#sec-results" class="hover:underline">3. Results (Pending)</a>
+        <a href="#sec-open" class="hover:underline">4. Open Questions</a>
         <a href="#appendix-a" class="hover:underline">App. A (Greedy Diagnostic)</a>
         <a href="#appendix-b" class="hover:underline">App. B (Cross-Domain Map)</a>
         <a href="#appendix-c" class="hover:underline">App. C (Glossary)</a>
       </nav>
     </header>
 
-    <!-- Top-of-Paper Theoretical Compute Summary -->
-    <section id="sec-compute" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-5 space-y-3">
-      <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Abstract &amp; Core Expected-Compute Equation</h2>
+    <!-- Proper Abstract (No Equations) -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-5 space-y-2">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Abstract</h2>
       <p class="text-sm">
-        Many reasoning problems ask an agent to choose a subset of <code>subset_size</code> (<em>k</em>) interacting items from a pool of <code>num_items</code> (<em>n</em>) candidates, where scoring any candidate subset requires executing <code>eval_steps_per_input</code> sequential steps. Because we generate these tasks synthetically with exact brute-force solvers, we can state the <strong>theoretical compute</strong> required to solve an instance directly in terms of three clean task knobs—and compare each LLM's accuracy and realized thinking-token usage (<code>tokens_used</code>) against that baseline:
+        Large language models (LLMs) trained for Chain-of-Thought reasoning often excel at competition math and coding yet fail abruptly on moderately sized combinatorial selection problems—tasks requiring a model to choose a subset of interacting items jointly rather than picking items one at a time. On existing benchmarks, scaling puzzle size simultaneously changes prompt length, search-space size, evaluation depth, and domain knowledge, making it hard to see which factors actually drive accuracy collapse and token growth.
       </p>
-      <div class="math-display">
-        expected_compute<sub>no_tool</sub>  =  α  ·  C(num_items, subset_size)  ×  eval_steps_per_input
-      </div>
-      <p class="text-xs text-[var(--muted-foreground)]">
-        Here <code>C(n, k)</code> is the number of candidate subsets, <code>eval_steps_per_input</code> is the sequential evaluation cost of scoring one candidate subset, and <code>α ∈ (0, 1]</code> is the solver's <strong>pruning fraction</strong> (<code>α = 1.0</code> for exhaustive brute force; <code>α &lt;&lt; 1</code> when a model narrows down the candidate pool analytically before simulating).
-      </p>
-      <p class="text-sm">
-        To separate the cost of <em>choosing which subsets to inspect</em> from the cost of <em>mentally executing the evaluation steps</em>, we pair every task with a causal <strong>evaluator-tool intervention</strong> (<code>has_eval_tool = True</code>) that computes the exact score of any candidate subset in one call. With an unbounded tool budget (<code>tool_call_budget = ∞</code>), <code>eval_steps_per_input</code> collapses to <code>1</code>:
-      </p>
-      <div class="math-display">
-        expected_compute<sub>with_tool (∞ budget)</sub>  =  α  ·  C(num_items, subset_size)  ×  1
-      </div>
-      <p class="text-xs text-[var(--muted-foreground)] mb-0">
-        Comparing <code>has_eval_tool = False</code> vs. <code>True</code> (under both unbounded and capped tool budgets) lets us directly measure (1) how much accuracy improves when evaluation steps are offloaded, and (2) each model's empirical pruning fraction <code>α = calls_used / C(n, k)</code>. <em>[Full empirical findings TBD after running the redesigned task suite.]</em>
+      <p class="text-sm mb-0">
+        We introduce a clean, deterministic Python function-selection benchmark designed to isolate three orthogonal task knobs—candidate pool breadth (<code>num_items</code>), joint selection size (<code>subset_size</code>), and per-candidate sequential evaluation cost (<code>eval_steps_per_input</code>)—together with a causal evaluator-tool intervention (<code>has_eval_tool</code>) that offloads per-candidate evaluation to a single exact call. Because every instance is solved exhaustively, we compare each model's exact accuracy, scale-free percentile rank, realized thinking tokens (<code>tokens_used</code>), and tool-call efficiency directly against the task's theoretical compute baseline. <em>[Empirical findings TBD after executing the redesigned benchmark suite.]</em>
       </p>
     </section>
 
-    <!-- Section 2: Motivation -->
+    <!-- Section 1: Introduction & Theoretical Compute Baseline -->
     <section id="sec-intro" class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">2. Introduction &amp; Empirical Strategy</h2>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">1. Introduction &amp; Theoretical Expected-Compute Baseline</h2>
       <p>
         Large language models trained for Chain-of-Thought (CoT) reasoning show strong performance on competition math and coding, yet still fail abruptly on moderately sized combinatorial selection problems (Lin et al., 2025; Shojaee et al., 2025). On complex benchmarks, scaling up a problem typically changes many factors simultaneously—prompt length, search-space size, evaluation depth, and domain knowledge—obscuring which variables actually drive accuracy drops and token growth.
       </p>
       <p>
-        We take a deliberately bottom-up empirical approach. Rather than committing upfront to a mechanistic theory of transformer internals, we isolate <strong>three orthogonal task knobs</strong> plus <strong>one causal tool intervention</strong> inside a clean, deterministic Python function-selection domain, and systematically map out patterns in accuracy, percentile quality, thinking-token spend (<code>tokens_used</code>), and tool-call behavior. Higher-level theoretical interpretations are deferred until empirical patterns are established across models and budgets (candidate hypotheses are tracked separately in <code>paper/INSIGHTS.md</code>).
+        We take a deliberately bottom-up empirical approach. Rather than committing upfront to a mechanistic theory of transformer internals, we isolate <strong>three orthogonal task knobs</strong> plus <strong>one causal tool intervention</strong> inside a clean, deterministic Python function-selection domain. Because we generate these problems synthetically with exact brute-force solvers, we can write down the <strong>theoretical expected compute</strong> directly as a function of the task parameters:
+      </p>
+      <div class="math-display">
+        expected_compute<sub>no_tool</sub>  =  α  ·  C(num_items, subset_size)  ×  eval_steps_per_input
+      </div>
+      <p class="text-sm">
+        Here <code>C(num_items, subset_size)</code> is the number of candidate subsets, <code>eval_steps_per_input</code> is the sequential evaluation cost of scoring one candidate subset, and <code>α ∈ (0, 1]</code> is the solver's <strong>pruning fraction</strong> (<code>α = 1.0</code> for exhaustive brute force; <code>α &lt;&lt; 1</code> when a model narrows down the candidate pool analytically before simulating).
+      </p>
+      <p class="text-sm">
+        To separate the cost of <em>deciding which subsets to inspect</em> from the cost of <em>mentally simulating the evaluation steps</em>, we pair every task with an exact evaluator tool (<code>has_eval_tool = True</code>). Under an unbounded tool budget (<code>tool_call_budget = ∞</code>), <code>eval_steps_per_input</code> collapses to <code>1</code>:
+      </p>
+      <div class="math-display">
+        expected_compute<sub>with_tool (∞ budget)</sub>  =  α  ·  C(num_items, subset_size)  ×  1
+      </div>
+      <p class="text-sm">
+        Comparing <code>has_eval_tool = False</code> against <code>True</code> (under both unbounded and capped tool budgets) lets us directly measure (1) how much performance improves when mental evaluation is offloaded, and (2) each model's empirical pruning fraction <code>α = calls_used / C(n, k)</code>. Higher-level theoretical interpretations are deferred until empirical patterns are established across models and budgets (candidate hypotheses are tracked separately in <code>paper/INSIGHTS.md</code>).
       </p>
     </section>
 
-    <!-- Section 3: Redesigned Task Suite -->
+    <!-- Section 2: Redesigned Task Suite -->
     <section id="sec-task" class="space-y-5">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Task Design: The Three Manipulated Knobs &amp; Tool Intervention</h2>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">2. Task Design: The Three Manipulated Knobs &amp; Tool Intervention</h2>
       <p class="text-sm">
         In our primary task, the model is given <code>num_items</code> (<em>n</em>) small, deterministic Python functions operating on a pair of integers <code>(x, y)</code>. Starting from a fixed deterministic initial state <code>(x, y) = (1, 1)</code> (avoiding zero-multiplication degeneracy), the model must choose a subset <code>S</code> of exactly <code>subset_size</code> (<em>k</em>) distinct functions. The chosen functions are applied once in ascending index order, and the score of <code>S</code> is the final value of <code>x</code>:
       </p>
@@ -181,30 +183,30 @@
       </div>
     </section>
 
-    <!-- Section 4: Clean Results Scaffold (Invalidated Pilot Results Removed) -->
+    <!-- Section 3: Clean Results Scaffold -->
     <section id="sec-results" class="space-y-4">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Experimental Results</h2>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Experimental Results</h2>
       <div class="tbd-box rounded p-4 text-sm space-y-2">
         <div><strong>[Results Pending — Previous Prototype Pilot Removed After Task Redesign]</strong></div>
         <p class="text-xs sm:text-sm mb-1">
-          Earlier pilot runs used an initial prototype with 3 nested loops (multiple starting inputs × loop cycles × chosen subset) and planted synergy templates. Those results are omitted here so the final paper reports clean, unconfounded data from the redesigned 3-knob generator. Once the generator design (Section 5) is finalized and evaluated, this section will report four core empirical analyses:
+          Earlier pilot runs used an initial prototype with 3 nested loops (multiple starting inputs × loop cycles × chosen subset) and planted synergy templates. Those results are omitted here so the final paper reports clean, unconfounded data from the redesigned 3-knob generator. Once the generator design (Section 4) is finalized and evaluated, this section will report four core empirical analyses:
         </p>
         <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm mb-0">
-          <li><strong>4.1 Effect of Candidate Breadth (<code>num_items</code>) and Joint Arity (<code>subset_size</code>):</strong> <code>exact_optimal</code>, <code>percentile_rank</code>, and <code>tokens_used</code> as <code>C(n, k)</code> scales.</li>
-          <li><strong>4.2 Effect of Evaluation Depth (<code>eval_steps_per_input</code>):</strong> Accuracy and token scaling as per-candidate evaluation steps increase (and interaction with <code>C(n, k)</code>).</li>
-          <li><strong>4.3 Realized <code>tokens_used</code> vs. Theoretical <code>expected_compute</code>:</strong> Direct comparison of measured thinking tokens against <code>C(n, k) × eval_steps_per_input</code> across thinking-budget cutoffs (<code>direct</code>, soft/hard caps, and generous budgets).</li>
-          <li><strong>4.4 Exact Evaluator Tool Intervention (<code>has_eval_tool</code>):</strong> Comparing No-Tool vs. Unbounded Tool (measuring empirical pruning fraction <code>α = calls_used / C(n, k)</code>) vs. Capped Tool, plus scratchpad-vs-final-pick auditing.</li>
+          <li><strong>3.1 Effect of Candidate Breadth (<code>num_items</code>) and Joint Arity (<code>subset_size</code>):</strong> <code>exact_optimal</code>, <code>percentile_rank</code>, and <code>tokens_used</code> as <code>C(n, k)</code> scales.</li>
+          <li><strong>3.2 Effect of Evaluation Depth (<code>eval_steps_per_input</code>):</strong> Accuracy and token scaling as per-candidate evaluation complexity (e.g., AST depth / lines per function) increases, and its interaction with <code>C(n, k)</code>.</li>
+          <li><strong>3.3 Realized <code>tokens_used</code> vs. Theoretical <code>expected_compute</code>:</strong> Direct comparison of measured thinking tokens against <code>C(n, k) × eval_steps_per_input</code> across thinking-budget cutoffs (<code>direct</code>, informed soft budgets, and hard caps).</li>
+          <li><strong>3.4 Exact Evaluator Tool Intervention (<code>has_eval_tool</code>):</strong> Comparing No-Tool vs. Unbounded Tool (measuring empirical pruning fraction <code>α = calls_used / C(n, k)</code>) vs. Capped Tool, plus scratchpad-vs-final-pick auditing.</li>
         </ul>
       </div>
     </section>
 
-    <!-- Section 5: Open Design Questions -->
+    <!-- Section 4: Open Design Questions -->
     <section id="sec-open" class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">5. Open Design Questions Before Running Experiments</h2>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Open Design Questions Before Running Experiments</h2>
       <ul class="list-disc pl-6 space-y-1.5 text-sm">
-        <li><strong>Operationalizing <code>eval_steps_per_input</code>:</strong> Finalizing whether to vary function length (<code>1</code>-liners → <code>m</code>-liners) as the primary knob, and whether to pair it with a prompt-length-invariant control (such as a fixed simulator tick count).</li>
-        <li><strong>Random Python grammar calibration:</strong> Verifying (via pure-Python simulation, zero API spend) that purely random <code>m</code>-line functions starting from <code>(1, 1)</code> produce bounded integer outputs, non-trivial score spread, and a healthy natural distribution of greedy difficulty.</li>
-        <li><strong>Thinking-budget cutoffs:</strong> Deciding whether to test informed soft budgets (telling models their token limit so they can prioritize) alongside hard API cutoffs.</li>
+        <li><strong>Operationalizing <code>eval_steps_per_input</code>:</strong> Choosing between multi-line statements (<code>lines_per_func</code>), AST complexity inside each function (<code>ast_depth</code> / <code>ast_nodes</code>), or a hybrid, and verifying resistance to algebraic shortcuts.</li>
+        <li><strong>Random Python grammar calibration:</strong> Verifying (via pure-Python simulation, zero API spend) that purely random functions starting from <code>(1, 1)</code> produce bounded integer outputs, non-trivial score spread, and a healthy natural distribution of greedy difficulty.</li>
+        <li><strong>Thinking-budget cutoffs:</strong> Deciding what concrete empirical questions to ask around informed soft budgets vs. hard token cutoffs (e.g., whether models prioritize better when warned of a tight budget).</li>
       </ul>
     </section>
 

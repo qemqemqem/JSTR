@@ -1,5 +1,7 @@
 import json
 import argparse
+import copy
+import itertools
 from pathlib import Path
 from datetime import datetime
 import shutil
@@ -15,33 +17,60 @@ def parse_range(arg: str) -> List[int]:
 
 def produce_and_save_games(n: int, output_file: str, **kwargs):
     """
-    Produce N Set game boards with exactly one valid set and save them to a .jsonl file.
+    Produce N Set game boards with exactly one valid set for each parameter combination
+    and save them to a .jsonl file. Boards are reused across `think_through` values for
+    paired evaluation.
 
     Args:
     n (int): The number of game boards to produce for each combination of parameters.
     output_file (str): The path to the output .jsonl file, relative to the project root.
-    **kwargs: Keyword arguments for game parameters
+    **kwargs: Keyword arguments for game parameters (int or List[int]).
     """
     full_output_path = Path(output_file)
 
     # Ensure the directory exists
     full_output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    param_names = list(kwargs.keys())
+    param_values = [kwargs[name] if isinstance(kwargs[name], list) else [kwargs[name]] for name in param_names]
+    combinations = list(itertools.product(*param_values))
+
+    base_games_by_key: Dict[str, GameOfSet] = {}
+
     # Open the file in write mode to start with an empty file
     with open(full_output_path, 'w') as f:
-        for i in range(n):
-            # TODO: Implement the actual game board generation algorithm
-            game = GameOfSet.random_game(**kwargs)
+        for combo in combinations:
+            params = dict(zip(param_names, combo))
+            for i in range(n):
+                base_params = {k: v for k, v in params.items() if k != "think_through"}
+                base_params["index"] = i
+                base_key = json.dumps(base_params, sort_keys=True)
 
-            json_obj = {
-                "question": game.to_prompt(),
-                "scoring_guide": {
-                    "board": [card.to_dict() for card in game.board],
-                    "valid_set": [card.to_dict() for card in game.valid_set],
-                    "parameters": kwargs
+                think_through_val = bool(params.get("think_through", False))
+
+                if base_key in base_games_by_key:
+                    base_game = base_games_by_key[base_key]
+                    game = GameOfSet(
+                        board=copy.deepcopy(base_game.board),
+                        valid_set=copy.deepcopy(base_game.valid_set),
+                        think_through=think_through_val,
+                    )
+                else:
+                    game = GameOfSet.random_game(
+                        board_size=params.get("board_size", 12),
+                        think_through=think_through_val,
+                    )
+                    base_games_by_key[base_key] = game
+
+                json_obj = {
+                    "question": game.to_prompt(),
+                    "scoring_guide": {
+                        "board": [card.to_dict() for card in game.board],
+                        "valid_set": [card.to_dict() for card in game.valid_set],
+                        "parameters": params,
+                    }
                 }
-            }
-            f.write(json.dumps(json_obj) + '\n')
+                f.write(json.dumps(json_obj) + '\n')
 
     # Create backup directory
     backup_dir = Path("lm_eval/tasks/game_of_set/old_games")
@@ -63,8 +92,8 @@ def main():
     parser.add_argument("-o", "--output", type=str, 
                        default="lm_eval/tasks/game_of_set/game_of_set.jsonl",
                        help="Output file path")
-    parser.add_argument("--board_size", type=int, default=12,
-                       help="Number of cards to display on the board")
+    parser.add_argument("--board_size", type=parse_range, default="12",
+                       help="Number of cards to display on the board (can be a comma-separated range)")
     parser.add_argument("--think_through", type=parse_range, default="0",
                        help="Optional thinking prompt to add before the answer")
 

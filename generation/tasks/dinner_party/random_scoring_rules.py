@@ -107,7 +107,7 @@ class ScoringRule(ABC):
         if not interests:
             return None
             
-        return max(interests.items(), key=lambda x: (x[1], -ord(x[0][0])))
+        return min(interests.items(), key=lambda x: (-x[1], x[0]))
 
     def _calculate_scores_for_interest(self, people: List["Person"], interest: str) -> Dict[str, float]:
         """
@@ -150,6 +150,9 @@ class FewestInterestsLargestValueRule(ScoringRule):
         return cls(dinner_party=dinner_party)
     
     def score_round(self, people: List["Person"], game_scoring: "GameScoring") -> tuple[Dict[str, float], Dict[str, Any]]:
+        if not people:
+            return {}, {}
+
         # Select host with fewest interests
         host = self._select_host_from_available(
             people, 
@@ -192,6 +195,9 @@ class FewestInterestsHostRule(ScoringRule):
         return instance
     
     def score_round(self, people: List["Person"], game_scoring: "GameScoring") -> tuple[Dict[str, float], Dict[str, Any]]:
+        if not people:
+            return {}, {}
+
         # Initialize previous_hosts if needed
         if game_scoring.previous_hosts is None:
             game_scoring.previous_hosts = []
@@ -333,6 +339,9 @@ class AlphabeticHostInterestRule(ScoringRule):
         return cls(dinner_party=dinner_party)
     
     def score_round(self, people: List["Person"], game_scoring: "GameScoring") -> tuple[Dict[str, float], Dict[str, Any]]:
+        if not people:
+            return {}, {}
+
         # Initialize previous_hosts if needed
         if game_scoring.previous_hosts is None:
             game_scoring.previous_hosts = []
@@ -396,7 +405,7 @@ class LargestInterestValueRule(ScoringRule):
         if not interest_values:
             return {person.name: 0 for person in people}, {}
             
-        max_interest = max(interest_values.items(), key=lambda x: (x[1], -ord(x[0][0])))
+        max_interest = min(interest_values.items(), key=lambda x: (-x[1], x[0]))
         chosen_interest = max_interest[0]
         
         # Score each person based on their value in that interest
@@ -440,7 +449,7 @@ class EachPersonSpeaksRule(ScoringRule):
             
             if available_interests:
                 # Get the highest value undiscussed interest, breaking ties alphabetically
-                top_interest = max(available_interests.items(), key=lambda x: (x[1], -ord(x[0][0])))
+                top_interest = min(available_interests.items(), key=lambda x: (-x[1], x[0]))
                 scores[person.name] = top_interest[1]
                 interests_used.append(top_interest[0])
             else:
@@ -460,9 +469,9 @@ class EachPersonSpeaksRule(ScoringRule):
 
 
 class SingleInterestRule(ScoringRule):
-    def __init__(self, dinner_party: "DinnerParty"):
+    def __init__(self, dinner_party: "DinnerParty", interest: Optional[str] = None):
         super().__init__(dinner_party)
-        self.interest = random.choice(dinner_party.all_interests)
+        self.interest = interest if interest is not None else random.choice(dinner_party.all_interests)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -472,9 +481,7 @@ class SingleInterestRule(ScoringRule):
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any], dinner_party) -> "SingleInterestRule":
-        instance = cls(dinner_party=dinner_party)  # Replace with actual initialization logic
-        instance.interest = data["interest"]
-        return instance
+        return cls(dinner_party=dinner_party, interest=data["interest"])
 
     def score_round(self, people: List["Person"], game_scoring: "GameScoring") -> tuple[Dict[str, float], Dict[str, Any]]:
         scores = {}
@@ -522,7 +529,7 @@ class MostCommonInterestRule(ScoringRule):
             return {person.name: 0 for person in people}, {}
             
         # Find the most common interest (breaking ties alphabetically)
-        most_common = max(interest_counts.items(), key=lambda x: (x[1], -ord(x[0][0])))
+        most_common = min(interest_counts.items(), key=lambda x: (-x[1], x[0]))
         most_common_interest = most_common[0]
         
         # Award points for the most common interest
@@ -621,7 +628,8 @@ class GameScoring:
                 if "host" in notes:
                     if verbose:
                         print(f"Host: {notes['host']}")
-                    self.previous_hosts.append(notes["host"])
+                    if notes["host"] not in self.previous_hosts:
+                        self.previous_hosts.append(notes["host"])
             if verbose:
                 print("Scores this round:")
                 for name, score in round_scores.items():
@@ -654,7 +662,6 @@ class GameScoring:
         prompt += f"\nHere are the rules for each round:\n\n"
         for i, rule in enumerate(self.rules, 1):
             prompt += f"Round {i}: {rule.get_description()}\n\n"
-        prompt += f"\nThe final score is the sum of all interest levels for these top 3 interests.\n"
         prompt += f"In all cases, if there is a tie between valid options, it goes to the interest or person with the name closest to the beginning of the alphabet.\n"
         prompt += f"Your goal is to maximize the total score of the dinner party, by choosing just the right group of people.\n"
         return prompt

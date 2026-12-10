@@ -15,8 +15,19 @@ class Card:
     @classmethod
     def from_code(cls, code: str) -> 'Card':
         """Create a card from a code string like 'R-O-1-S' """
-        color, shape, number, shading = code.split('-')
-        return cls(color, shape, int(number), shading)
+        parts = code.strip().rstrip('.').split('-')
+        if len(parts) != 4:
+            raise ValueError(f"Invalid card code: {code!r}")
+        color, shape, number_str, shading = parts
+        number = int(number_str)
+        if (
+            color not in GameOfSet.COLORS
+            or shape not in GameOfSet.SHAPES
+            or number not in GameOfSet.NUMBERS
+            or shading not in GameOfSet.SHADINGS
+        ):
+            raise ValueError(f"Card attributes out of range: {code!r}")
+        return cls(color, shape, number, shading)
     
     def to_code(self) -> str:
         """Convert card to code string"""
@@ -82,10 +93,24 @@ class GameOfSet:
     
     @staticmethod
     def is_valid_set(cards: List[Card]) -> bool:
-        """Check if three cards form a valid set"""
+        """Check if three distinct cards form a valid set"""
         if len(cards) != 3:
             return False
-            
+
+        # All three cards must be distinct
+        if len({card.to_code() for card in cards}) != 3:
+            return False
+
+        # Validate attribute domains
+        for card in cards:
+            if (
+                card.color not in GameOfSet.COLORS
+                or card.shape not in GameOfSet.SHAPES
+                or card.number not in GameOfSet.NUMBERS
+                or card.shading not in GameOfSet.SHADINGS
+            ):
+                return False
+
         # For each attribute, all cards must be either all same or all different
         for attr in ['color', 'shape', 'number', 'shading']:
             values = [getattr(card, attr) for card in cards]

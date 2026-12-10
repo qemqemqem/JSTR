@@ -5,7 +5,6 @@ from collections import defaultdict
 import os
 from pathlib import Path
 import numpy as np
-import seaborn as sns
 from scipy import stats
 
 def get_latest_file(directory):
@@ -36,12 +35,41 @@ def create_graph(results, param, y_value, args):
         except KeyError as e:
             print(f"  KeyError: {e}")
 
-    x_data = list(param_values.keys())
+    if param == "think_through":
+        think_order = ["No thinking through", "Brief thought", "Deep thought"]
+        x_data = [label for label in think_order if label in param_values] + [
+            k for k in param_values.keys() if k not in think_order
+        ]
+    elif all(isinstance(k, (int, float)) for k in param_values.keys()):
+        x_data = sorted(param_values.keys())
+    else:
+        x_data = sorted(param_values.keys(), key=str)
+
+    is_numeric = len(x_data) > 0 and all(isinstance(k, (int, float)) for k in x_data)
+    if is_numeric:
+        x_positions = list(x_data)
+        if len(x_positions) > 1:
+            min_gap = min(x_positions[i + 1] - x_positions[i] for i in range(len(x_positions) - 1))
+            box_width = max(min_gap * 0.5, 0.2)
+            jitter_scale = max(min_gap * 0.08, 0.02)
+        else:
+            box_width = 0.5
+            jitter_scale = 0.08
+    else:
+        x_positions = list(range(1, len(x_data) + 1))
+        box_width = 0.5
+        jitter_scale = 0.1
 
     plt.figure(figsize=(14, 8))
     
-    # Create box plot
-    box_plot = plt.boxplot([param_values[x] for x in x_data], patch_artist=True, medianprops={'color': "#D81B60"})
+    # Create box plot at true numeric x positions (when numeric) so regression scale matches axes
+    box_plot = plt.boxplot(
+        [param_values[x] for x in x_data],
+        positions=x_positions,
+        widths=box_width,
+        patch_artist=True,
+        medianprops={'color': "#D81B60"},
+    )
     
     # Customize box plot colors
     if args.use_multiple_colors:
@@ -57,19 +85,19 @@ def create_graph(results, param, y_value, args):
     # Plot individual data points with jitter
     all_x = []
     all_y = []
-    for i, x in enumerate(x_data):
+    for pos, x in zip(x_positions, x_data):
         y = param_values[x]
-        jitter = np.random.normal(0, 0.1, len(y))
-        plt.scatter(np.array([i+1] * len(y)) + jitter, y, color='#888888', alpha=0.3, s=30, zorder=2)
+        jitter = np.random.normal(0, jitter_scale, len(y))
+        plt.scatter(np.array([pos] * len(y)) + jitter, y, color='#888888', alpha=0.3, s=30, zorder=2)
         all_x.extend([x] * len(y))
         all_y.extend(y)
     
     # Compute best fit line
-    # all_x will be non-numeric if it's string values
-    if all(isinstance(i, (int, float)) for i in all_x):
+    if is_numeric and len(x_data) > 1:
         slope, intercept, r_value, p_value, std_err = stats.linregress(all_x, all_y)
-        line = slope * np.array(x_data) + intercept
-        plt.plot(range(1, len(x_data) + 1), line, color='red', linestyle='--', label=f'Best Fit Line (R² = {r_value**2:.3f})')
+        line_x = np.array(x_positions, dtype=float)
+        line = slope * line_x + intercept
+        plt.plot(line_x, line, color='red', linestyle='--', label=f'Best Fit Line (R² = {r_value**2:.3f})')
         r_value_legend = [f'Best Fit Line (slope = {slope:.3f}) (R² = {r_value**2:.3f})']
     else:
         r_value_legend = []
@@ -78,12 +106,12 @@ def create_graph(results, param, y_value, args):
     plt.ylabel(f'{y_value.replace("_", " ").title()}', fontsize=11, fontweight='bold')
     plt.title(f'Impact of {param.replace("_", " ").title()} on {y_value.replace("_", " ").title()}', fontsize=13, fontweight='bold')
     
-    plt.xticks(range(1, len(x_data) + 1), x_data, rotation=0, ha='center', fontsize=9)
+    plt.xticks(x_positions, x_data, rotation=0, ha='center', fontsize=9)
     
     # Print median horizontally below the x-axis labels
-    for i, x in enumerate(x_data):
+    for pos, x in zip(x_positions, x_data):
         median_value = np.median(param_values[x])
-        plt.text(i+1, plt.gca().get_ylim()[0] - 0.03 * (plt.gca().get_ylim()[1] - plt.gca().get_ylim()[0]),
+        plt.text(pos, plt.gca().get_ylim()[0] - 0.03 * (plt.gca().get_ylim()[1] - plt.gca().get_ylim()[0]),
                  f'Median: {median_value:.2f}', rotation=0, va='top', ha='center', fontsize=8)
         # Check if median is nan
         if np.isnan(median_value):
@@ -120,10 +148,9 @@ def create_graph(results, param, y_value, args):
 
 def main():
     default_input_dir = Path(__file__).parents[3] / "tasks" / "dinner_party" / "results"
-    default_input_file = get_latest_file(default_input_dir)
 
     parser = argparse.ArgumentParser(description="Create a graph from dinner party evaluation results")
-    parser.add_argument("--input_file", default=default_input_file, 
+    parser.add_argument("--input_file", default=None,
                         help="Path to the input JSONL file with evaluation results")
     all_params = ['bimodal_discount', 'set_size', 'num_people', 'num_interests', 'avg_points', 'think_through', 'percent_chain_of_thought', 'scoring_complexity']
     parser.add_argument("--param", choices=['all'] + all_params,
@@ -135,6 +162,9 @@ def main():
     parser.add_argument("--use_multiple_colors", action="store_true", default=True,
                         help="Use different colors for each box in the plot (default: True)")
     args = parser.parse_args()
+
+    if args.input_file is None:
+        args.input_file = get_latest_file(default_input_dir)
 
     print(f"Input file: {args.input_file}")
     print(f"Param: {args.param}")

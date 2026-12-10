@@ -26,14 +26,17 @@ Before spending API/GPU budget, we audited all 4 claimed novelties against 2024�
 - [x] **Dissociation Analyzer** (`evaluation/analyze_dissociation.py`): JDI, $\Delta\text{JDI}$, token-scaling slopes, 4-panel plots.
 
 ### Remaining Engineering Work (Est. ~3–5 Focused Days)
-1. **Minimal Symbolic Autobattler (`generation/tasks/autobattler/`) — Priority 1 (1.5 days)**
-   - Roster of $n$ units (each with `(HP, ATK, tag/trigger)`), choose a team of $k$ units against enemy comp(s) to maximize surviving HP / win-rate.
+1. **Complex-Eval Selection Engine (`generation/tasks/transform_portfolio/`) — Priority 1 (1.5 days)**
+   - **One unified exact-solvable mathematical engine** with **two surface skins**:
+     - *Primary Flagship Skin:* **Tiny Python Transform Portfolio** — choose $k$ of $n$ short 3-line pure-Python state transforms $g_1, \dots, g_n$ to maximize final output across $c_{\text{worlds}}$ test inputs (zero unfamiliar-rule confound; immediately relevant to coding agents).
+     - *Secondary Robustness Transfer Skin:* **Chemical Reaction Network** — isomorphic non-CS surface rendering (reagents + sequential reaction steps + temperature/catalyst conditions) on a compact matched slice to prove the frontier is **domain-invariant** rather than Python-specific.
    - Orthogonal knobs:
-     - Selection frustration ($\Delta_{\text{greedy}} > 0$ via planted synergy comps with weak individual stats),
-     - Evaluation depth $c_{\text{depth}} \in \{1, 2, 4, 8\}$ (deterministic combat ticks with ordered death/buff triggers),
-     - Alternative worlds $c_{\text{worlds}} \in \{1, 2, 4\}$ (evaluate team against $W_{\text{alt}}$ equally likely enemy comps or turn orders — exact ETR alternative-worlds knob!).
-   - Exhaustive exact solver over $\binom{n}{k}$ (for $n \le 12, k \le 4$: $\le 495$ teams $\implies$ exact $f^*, f_{\text{greedy}}, \rho_{\text{greedy}}$ in <50 ms).
-   - **CoT Trace Parser** (`evaluation/trace_audit.py`): extracts candidate sets $\{S_1, \dots, S_M\}$ mentioned in the trace, model's self-computed scores $\{\hat{f}(S_i)\}$, true scores $\{f(S_i)\}$, `recall@trace`, per-candidate token allocation $T_{\text{used}}/M$, per-candidate MAE $|\hat{f}(S_i)-f(S_i)|$, and post-decision surprise $\hat{f}(\hat{S}) - f(\hat{S})$.
+     - Selection frustration ($\Delta_{\text{greedy}} > 0$ via planted synergistic compositions whose individual functions hurt or score poorly alone),
+     - Evaluation depth $c_{\text{depth}} \in \{1, 2, 4, 8\}$ (sequential composition / loop steps),
+     - Alternative worlds $c_{\text{worlds}} \in \{1, 2, 4\}$ (evaluate candidate $S$ across $W_{\text{alt}}$ test inputs / reaction conditions — min or mean score).
+   - Exhaustive exact solver over $\binom{n}{k}$ (for $n \le 12, k \le 4$: $\le 495$ portfolios $\implies$ exact $f^*, f_{\text{greedy}}, \rho_{\text{greedy}}$ in <50 ms).
+   - **Tool-Offloaded Verification Intervention (`c -> 1`):** Give the exact same model at the exact same token budget access to a 1-line exact evaluator tool `eval_candidate(S)` returning exact $f(S)$, testing whether offloading $c$ shifts the collapsed $(N_{\text{eff}}, c)$ quadrant straight into the solvable $(N_{\text{eff}}, 1)$ regime and recovers accuracy toward `recall@trace`.
+   - **CoT Trace Auditor** (`evaluation/trace_audit.py`): extracts candidate sets $\{S_1, \dots, S_M\}$ mentioned in raw `<think>` traces, model's self-computed scores $\{\hat{f}(S_i)\}$, true scores $\{f(S_i)\}$, `recall@trace`, per-candidate token allocation $T_{\text{used}}/M$, per-candidate MAE $|\hat{f}(S_i)-f(S_i)|$, and post-decision surprise $\hat{f}(\hat{S}) - f(\hat{S})$.
 2. **Backtrack-Stratified Zebra Generator (`generation/tasks/zebra/`) — Priority 2 (1 day)**
    - Generate unique-solution grids at **fixed** $(N, M, \text{num\_clues})$ (e.g., $4 \times 4$ and $5 \times 5$).
    - Run a deterministic **AC-3 + unit-propagation + DPLL/CP solver** (using `z3-solver` or pure-Python exact AC-3 + backtracking) to record:
@@ -55,27 +58,29 @@ Before spending API/GPU budget, we audited all 4 claimed novelties against 2024�
 
 ## 3. Evaluation Matrix & Cost Estimates
 
-### Tier 1: Fast Pilot (Validate All 4 Shapes Before Scaling) — **~\$50–\$85 total**
-- **Models (3):** 1 frontier non-reasoning/direct model (e.g., `gpt-4o-mini` / `claude-haiku` or `gpt-4o`), 1 RL reasoning model with tunable budget (e.g., `o4-mini` / `claude-sonnet` with `budget_tokens` or `Qwen3-8B` on RunPod), plus the **Minitron-4B Depth vs. Width** pair on RunPod.
-- **Tasks & Counts (~1,200 prompts per model):**
-  - **Autobattler 2D grid:** 4 frustration/breadth levels × 4 eval depths $c_{\text{depth}} \in \{1,2,4,8\}$ × 20 instances = **320** (+ 120 for $c_{\text{worlds}} \in \{1,2,4\}$) = **440 prompts**.
+### Tier 1: Fast Pilot (Validate All Core Shapes Before Scaling) — **~\$55–\$90 total**
+- **Models (4):**
+  - Open-weight raw-trace thinking models (RunPod): `Qwen/Qwen3-4B` (36L×2560d) and `Qwen/Qwen3-8B` (36L×4096d, iso-depth width pair + full `<think>` traces).
+  - Frontier API controllable-budget models: **Gemini 2.5 Flash** (`thinking_budget` = `0, 512, 2048`) and **Claude Sonnet** (`budget_tokens` = `1024, 4096`, visible thinking traces).
+  - `Minitron-4B` Depth vs. Width pair on RunPod (ONLY on $T=0$ single-pass tests).
+- **Tasks & Counts (~1,400 prompts per model):**
+  - **Python Transform Portfolio 2D grid:** 4 frustration/breadth levels × 4 eval depths $c_{\text{depth}} \in \{1,2,4,8\}$ × 20 instances = **320** (+ 120 for $c_{\text{worlds}} \in \{1,2,4\}$ + 120 **Tool-Offload `c->1`** paired ablation + 120 **Chemical Reaction Network** transfer slice) = **680 prompts**.
   - **Iso-grid Zebra:** $4 \times 4$ & $5 \times 5$ × (`B=0`, `B=1`, `B>=2`) × 30 instances = **180 prompts**.
   - **Match-$k$:** $k \in \{2,3,4\}$ × `near_sets` $\in \{0,3\}$ × 30 instances × (`direct`, `CoT`) = **360 prompts**.
   - **$S_5$ vs. $\mathbb{Z}_5$ control:** $L \in \{4,8,16,32\}$ × 2 groups × 15 instances × (`direct`, `CoT`) = **240 prompts**.
 - **Estimated Pilot Cost:**
-  - Avg ~600 input tokens + ~1,500 output/thinking tokens per CoT prompt $\approx$ 2.5M tokens per model.
-  - Budget API reasoning model + direct model: **~\$25–\$45**.
-  - RunPod 1× L40S/A100 (48–80GB, ~\$1.20–\$2.00/hr) for Minitron-4B pair + Qwen3-4B/8B (~10–15 GPU-hrs): **~\$20–\$35**.
-  - **Go/No-Go Gate:** Proceed to Tier 2 only if at least 2 of (a) iso-grid Zebra split, (b) 2D multiplicative frontier in Autobattler, or (c) within-trace Optimizer's Curse (`recall@trace >> accuracy` + error rising with $M$) clearly emerge.
+  - Frontier APIs (Gemini 2.5 Flash + Claude Sonnet pilot slice): **~\$30–\$55**.
+  - RunPod 1× L40S/A100 (48–80GB, ~\$1.20–\$2.00/hr) for Qwen3-4B/8B + Minitron-4B $T=0$ (~12–16 GPU-hrs): **~\$25–\$35**.
+  - **Go/No-Go Gate:** Proceed to Tier 2 only if at least 2 of (a) 2D multiplicative frontier ($N_{\text{eff}}\cdot c$) + Tool-Offload shift, (b) endogenous within-trace Optimizer's Curse (`|e_i|` rising as $T_{\text{used}}/M$ drops), or (c) iso-grid Zebra split clearly emerge.
 
-### Tier 2: Full Paper Matrix — **~\$350–\$600 total**
-- **Models (7–8 across 4 regimes):**
-  - *Frontier AR direct & prompted CoT:* `gpt-4o` (or current flagship), `claude-sonnet`.
-  - *RL Reasoning across 4 token budgets ($T_{\max} \in \{0, 512, 2048, 8192\}$):* 2 distinct families (e.g., OpenAI reasoning + Claude extended thinking, or DeepSeek-R1 / Qwen3-32B).
-  - *Depth vs. Width Architecture Ablation:* `Llama-3.1-Minitron-4B-Depth-Base` (16L×4096d) vs. `Width-Base` (32L×3072d); `Qwen3-4B` (36L×2560d) vs. `Qwen3-8B` (36L×4096d).
+### Tier 2: Full Paper Matrix — **~\$380–\$650 total**
+- **Models (7–8 across regimes):**
+  - *Open-weight thinking ladder (RunPod, full raw `<think>` traces):* `Qwen/Qwen3-4B` (36L×2560d), `Qwen/Qwen3-8B` (36L×4096d), `Qwen/Qwen3-32B`.
+  - *Frontier API reasoning across explicit budgets ($T_{\max} \in \{0, 512, 2048, 8192\}$):* Gemini 2.5 Pro/Flash (`thinking_budget`), Claude Sonnet (`budget_tokens`), and optional OpenAI `o4-mini` (`reasoning_effort`).
+  - *Single-pass Depth vs. Width ($T=0$ only):* `Llama-3.1-Minitron-4B-Depth-Base` (16L×4096d) vs. `Width-Base` (32L×3072d).
   - *Optional Parallel/Diffusion Regime:* `LLaDA-8B-Instruct` on RunPod.
-- **Scale:** ~2,500 prompts × budgets ($\approx$ 15M–25M tokens API + ~40–60 RunPod GPU-hrs).
-- **Estimated Full Cost:** **~\$250–\$450 API** + **~\$80–\$150 RunPod** = **~\$330–\$600**.
+- **Scale:** ~2,800 prompts × budgets ($\approx$ 18M–28M tokens API + ~45–65 RunPod GPU-hrs).
+- **Estimated Full Cost:** **~\$280–\$480 API** + **~\$100–\$170 RunPod** = **~\$380–\$650**.
 
 ---
 
@@ -110,3 +115,8 @@ Instead of committing to one hoped-for outcome, we pre-register **5 quantitative
 - **Shape A (Expected — Double Dissociation at $T=0$):** Deep–Narrow outperforms Shallow–Wide on $c_{\text{depth}}$ ($S_5$ / shallow propagation), while Shallow–Wide matches or outperforms Deep–Narrow on Match-$k$ / static coupling (and CoT narrows the gap). $\to$ **Direct causal validation of RASP-L's $(L, W)$ separation in real 4B LLMs!**
 - **Shape B (Depth Wins Everywhere):** 32L×3072d beats 16L×4096d on *both* depth and Match-$k$ (consistent with multi-layer attention simulating higher-order matching via sequential composition). $\to$ Still theoretically clean: shows transformers trade extra layers for effective interaction order (consistent with Sanford et al. 2024 log-depth MPC).
 - **Shape C (Noise Floor on 4B Base):** Both Minitron base models score near chance on zero-shot puzzles. $\to$ Apply identical lightweight LoRA SFT (same 2k general CoT examples) to both checkpoints or shift the architecture test to synthetic small transformers trained on the exact organisms (classic RASP-L style).
+
+### H6 — Tool-Offloaded Verification Intervention ($c \to 1$) & Domain Transfer
+- **Metric:** On the collapsed upper-right quadrant of the Python Transform Portfolio (moderate/high $N_{\text{eff}}$ × high $c_{\text{depth}}$ or $c_{\text{worlds}}$), compare pure CoT against the exact same model at the exact same token budget given a 1-line `eval_candidate(S)` verifier tool (collapsing $c \to 1$). Also compare Python Transform Portfolio vs. matched Chemical Reaction Network skin.
+- **Shape A (Expected — Causal Phase Shift & Skin Invariance):** Offloading $c \to 1$ eliminates the multiplicative cliff, pushes $\rho_{\text{greedy}}$ sharply upward toward `recall@trace`, and removes positive post-decision surprise $\Delta_{\text{surprise}} \to 0$; meanwhile the Chemical Reaction Network reproduces the same multiplicative frontier without Python syntax. $\to$ **Direct causal confirmation that $c$ (not candidate generation alone) drives the cliff, yielding an actionable design law for tool-using agents.**
+- **Shape B (Tool-Offload Fails to Help):** Even with an exact `eval_candidate(S)` tool, accuracy stays low because the model fails to propose non-greedy candidates or wastes calls on minor tweaks. $\to$ Proves the bottleneck is **search-policy / proposal collapse ($N_{\text{eff}}$)** rather than evaluation noise ($c$)—an equally crisp, actionable negative finding for agent designers!

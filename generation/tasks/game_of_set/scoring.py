@@ -35,12 +35,16 @@ def score_answer(question, answer):
         answer_text = match.group(1).strip()
     else:
         # If no "Answer:" found, try to find card codes at the end
-        lines = answer_text.split('\n')
-        answer_text = lines[-1].strip()
+        lines = [line.strip() for line in answer_text.split('\n') if line.strip()]
+        answer_text = lines[-1] if lines else ""
+
+    # Strip trailing stop marker such as "Done."
+    answer_text = re.sub(r'\s*Done\.?\s*$', '', answer_text).strip()
 
     # Parse the selected cards from the answer
     try:
-        selected_cards = [Card.from_code(code.strip()) for code in answer_text.split(',')]
+        tokens = [code.strip().rstrip('.') for code in answer_text.split(',') if code.strip()]
+        selected_cards = [Card.from_code(code) for code in tokens]
     except Exception as e:
         print(f"Error parsing cards: {e}")
         selected_cards = []
@@ -50,18 +54,18 @@ def score_answer(question, answer):
     valid_set = [Card(**card_dict) for card_dict in scoring_guide['valid_set']]
     game = GameOfSet(board, valid_set)
 
-    # Check if the selected cards form a valid set
-    is_valid = len(selected_cards) == 3 and game.is_valid_set(selected_cards)
-
-    # Check if the selected cards are in the board
-    is_in_board = all(card in board for card in selected_cards)
+    # Check if the selected cards form a valid set AND are all present on the board
+    has_three_cards = len(selected_cards) == 3
+    is_valid_trio = has_three_cards and game.is_valid_set(selected_cards)
+    is_in_board = has_three_cards and all(card in board for card in selected_cards)
 
     # Calculate various validity metrics
-    valid_but_not_present = float(is_valid and not is_in_board)
-    present_but_invalid = float(is_in_board and not is_valid)
+    valid_and_present = float(is_valid_trio and is_in_board)
+    valid_but_not_present = float(is_valid_trio and not is_in_board)
+    present_but_invalid = float(is_in_board and not is_valid_trio)
 
     return {
-        "valid_set": float(is_valid),  # Convert bool to float for metrics
+        "valid_set": valid_and_present,  # Must be both a valid Set and present on the board
         "len_response": len(str(answer)),
         "valid_but_not_present": valid_but_not_present,
         "present_but_invalid": present_but_invalid,

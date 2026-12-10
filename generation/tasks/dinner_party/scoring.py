@@ -34,8 +34,8 @@ def score_answer(question, answer):
         answer_text = match.group(1).strip()
     else:
         # If no "Answer:" found, try to find names at the end of the response
-        lines = answer_text.split('\n')
-        answer_text = lines[-1].strip()  # Take the last non-empty line
+        lines = [line.strip() for line in answer_text.split('\n') if line.strip()]
+        answer_text = lines[-1] if lines else ""
 
     scoring_guide = question['scoring_guide']
 
@@ -45,9 +45,19 @@ def score_answer(question, answer):
     dinner_party = DinnerParty.from_dict(scoring_guide)
     # print(f"DINNER PARTY: {dinner_party.random_scoring_rules}")
 
-    # Extract names from the answer
-    names = re.findall(r'\b[A-Z][a-z]*\b', answer_text)
-    selected_set = names[:dinner_party.set_size]  # Take only the required number of names
+    # Extract valid unique guest names in order of appearance, ignoring prose words like "I" or "Done"
+    valid_names = sorted(dinner_party.options, key=len, reverse=True)
+    if valid_names:
+        name_pattern = re.compile(r'\b(?:' + '|'.join(re.escape(name) for name in valid_names) + r')\b')
+        seen = set()
+        names = []
+        for name in name_pattern.findall(answer_text):
+            if name not in seen:
+                seen.add(name)
+                names.append(name)
+    else:
+        names = []
+    selected_set = names[:dinner_party.set_size]  # Take only the required number of unique valid names
 
     # Score the selected set
     score = dinner_party.score_set(selected_set, debug=False)

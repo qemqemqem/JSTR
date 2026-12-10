@@ -381,12 +381,12 @@ class DinnerParty(TaskSpecification):
         people = [Person(name=p['name'], interests=p['interests']) for p in data['people']]
         filtered_data['people'] = people
 
+        # Load scoring rules before initializing so __post_init__ uses the serialized rules
+        if 'scoring_rules' in data and data['scoring_rules'] is not None:
+            filtered_data['random_scoring_rules'] = GameScoring.from_dict(data["scoring_rules"], dinner_party=None)
+
         # Initialize the DinnerParty instance with the filtered data
         dinner_party = cls(**filtered_data)
-
-        # Load scoring rules if they exist in the data
-        if 'scoring_rules' in data and data['scoring_rules'] is not None:
-            dinner_party.random_scoring_rules = GameScoring.from_dict(data["scoring_rules"], dinner_party=dinner_party)
 
         return dinner_party
 

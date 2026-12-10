@@ -1,5 +1,6 @@
 import json
 import argparse
+import copy
 import inspect
 from pathlib import Path
 import itertools
@@ -53,18 +54,20 @@ def produce_and_save_dinner_parties(n: int, output_file: str, **kwargs):
                 params_dup["percent_chain_of_thought"] = first_percent_chain_of_thought
                 params_key: str = json.dumps(params_dup)
                 if params_key in dinner_parties_by_param:
-                    # Deep copy the existing dinner party and update think_through
+                    # Deep copy the existing dinner party and update think_through / percent_chain_of_thought
                     base_party = dinner_parties_by_param[params_key]
                     party = DinnerParty(
                         task_description=base_party.task_description,
-                        people=base_party.people.copy(),
+                        people=copy.deepcopy(base_party.people),
                         set_size=base_party.set_size,
-                        stored_scores=base_party.stored_scores,
+                        stored_scores=base_party.stored_scores.copy(),
                         target_score=base_party.target_score,
                         think_through=params["think_through"],
                         full_chain_of_thought=base_party.full_chain_of_thought,
                         percent_chain_of_thought=params["percent_chain_of_thought"],
+                        all_interests=base_party.all_interests.copy(),
                         scoring_complexity=params["scoring_complexity"],
+                        random_scoring_rules=copy.deepcopy(base_party.random_scoring_rules),
                     )
                     party.options = base_party.options.copy()
                 else:

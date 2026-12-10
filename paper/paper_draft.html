@@ -8,6 +8,29 @@
   <style>
     .paper-prose p { margin-bottom: 0.9rem; line-height: 1.65; }
     .eq-block { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .math-display {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: center;
+      padding: 0.65rem 1rem;
+      margin: 0.75rem 0;
+      border-radius: 0.5rem;
+      background: color-mix(in srgb, var(--foreground, #f3f4f6) 5%, transparent);
+      border: 1px solid var(--border, #374151);
+      font-size: 0.88rem;
+      overflow-x: auto;
+    }
+    .code-block {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      line-height: 1.5;
+      padding: 0.8rem 0.95rem;
+      border-radius: 0.5rem;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      overflow-x: auto;
+      white-space: pre;
+    }
     .tbd-box {
       border-left: 3px solid var(--warning, #d97706);
       background: color-mix(in srgb, var(--warning, #d97706) 10%, transparent);
@@ -16,17 +39,54 @@
       border-left: 3px solid var(--primary, #3b82f6);
       background: color-mix(in srgb, var(--primary, #3b82f6) 8%, transparent);
     }
+    .insight-box {
+      border-left: 3px solid #10b981;
+      background: color-mix(in srgb, #10b981 9%, transparent);
+    }
+    .example-card {
+      border: 1px solid var(--border, #374151);
+      border-radius: 0.65rem;
+      padding: 1rem 1.15rem;
+      background: var(--card, #111827);
+    }
+    .fig-card {
+      border: 1px solid var(--border, #374151);
+      border-radius: 0.65rem;
+      overflow: hidden;
+      background: var(--card, #111827);
+    }
+    .fig-canvas-wrap {
+      background: #ffffff;
+      padding: 0.75rem 0.75rem 0.5rem 0.75rem;
+      display: flex;
+      justify-content: center;
+    }
+    .fig-canvas-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .fig-caption {
+      padding: 0.75rem 1rem;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--muted-foreground, #9ca3af);
+      border-top: 1px solid var(--border, #374151);
+    }
+    .fig-caption strong {
+      color: var(--foreground, #f3f4f6);
+    }
     table { border-collapse: collapse; width: 100%; }
     th, td { border-bottom: 1px solid var(--border, #374151); padding: 0.45rem 0.6rem; }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
-  <main class="max-w-4xl mx-auto px-5 py-8 space-y-8 paper-prose">
+  <main class="max-w-4xl mx-auto px-5 py-8 space-y-9 paper-prose">
 
     <!-- Title Header -->
     <header class="text-center pb-6 border-b border-[var(--border)] space-y-3">
       <div class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
-        Working Draft · Populated with Initial Pilot Data (N = 1,498 Evaluations, $2.88 Spend)
+        Working Draft · Pilot Data (N = 1,498 Evals, $2.88 Spend) · 5 Figures + Full Appendix A
       </div>
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
         Resource-Bounded CoT-RASP: Explaining LLM Reasoning Cliffs via Selection Breadth and Evaluation Complexity
@@ -35,6 +95,15 @@
         Andrew Keenan Richardson<sup>1</sup> · <em>[Additional Co-Authors TBD]</em><br />
         <span class="text-xs"><sup>1</sup>Working Draft — JSTR Project · December 2026</span>
       </p>
+      <nav class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-blue-400 pt-1">
+        <a href="#sec-intro" class="hover:underline">1. Intro</a>
+        <a href="#sec-theory" class="hover:underline">2. CoT-RASP Theory</a>
+        <a href="#sec-organisms" class="hover:underline">3. Model Organisms</a>
+        <a href="#sec-python-task" class="hover:underline">3.1 Python Task &amp; Examples</a>
+        <a href="#sec-results" class="hover:underline">4. Pilot Results (Figs 1–4)</a>
+        <a href="#sec-discussion" class="hover:underline">5. Discussion</a>
+        <a href="#appendix-a" class="hover:underline">Appendix A (Proofs &amp; RASP-L)</a>
+      </nav>
     </header>
 
     <!-- Abstract -->
@@ -44,16 +113,16 @@
         Prior work on large language model (LLM) reasoning splits into two disconnected regimes: formal expressivity results prove that unbounded Chain-of-Thought (CoT) makes transformers Turing-complete (<em>CoT C-RASP</em>; Merrill &amp; Sabharwal, 2024; Jiang et al., 2025), while empirical benchmarks (<em>ZebraLogic</em>; Lin et al., 2025) document abrupt accuracy cliffs as coarse puzzle size grows—without explaining <em>where</em> or <em>why</em> finite-budget models break.
       </p>
       <p class="text-sm">
-        We bridge both literatures with <strong>Resource-Bounded CoT-RASP</strong>, <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, ε)</span>, an iterated causal RASP-L/C-RASP machine with layer depth <em>L</em>, residual width <em>W</em>, CoT token budget <em>T<sub>max</sub></em>, and per-step error <em>ε</em>. Under the <strong>Joint Selection Theory of Reasoning (JSTR)</strong>, we decompose reasoning difficulty into <strong>Effective Selection Breadth</strong> (<em>N<sub>eff</sub></em>) and <strong>Single-Candidate Evaluation Complexity</strong> (<em>c</em> = (<em>c<sub>depth</sub></em>, <em>c<sub>worlds</sub></em>, <em>c<sub>arity</sub></em>)). We evaluate four non-redundant model organisms across 7 model/budget regimes (1,498 initial pilot evaluations):
-        (1) <strong>Match-<em>k</em> / Set</strong> reveals a universal single-pass cliff at <em>k</em>=2→3 (60%→10% on Claude Haiku 5.5 direct; 30%→0% on Qwen 3.7 Flash direct) and a CoT cliff at <em>k</em>=3→4 (90%→0% on Qwen 3.7 Flash);
-        (2) <strong>Fixed-grid 4×4 Zebra</strong> splits sharply across AC-3 propagation (<code>B=0</code>) vs. irreducible branching (<code>B≥1</code>) at <em>identical</em> grid size and clue count (50%→0% on Gemini 2.5 Flash-Lite; 92%→58% + 1.82× tokens on Qwen 3.7 Flash; 1.73–1.93× tokens on Claude Haiku/Sonnet 5.5);
-        (3) <strong>Python Transform Portfolio</strong> (+ isomorphic Chemical Reaction transfer) reveals a 6–8× token jump under frustration, severe multi-world collapse (50%→0% on Qwen 3.7 Flash for <em>c<sub>worlds</sub></em>=1→2), and a persistent <code>Recall@Trace &gt;&gt; Exact</code> gap (40%→25% on Qwen 3.7 Flash; 35%→22% on Gemini 2.5 Flash-Lite); and
-        (4) <strong>Tool-Offload (<em>c</em>→1)</strong> lifts Claude Haiku 5.5 direct from 0%→38% while exposing pure search-proposal collapse on weaker CoT models. Full-scale sweeps (5×5/6×6 Zebra, nonlinear <em>N<sub>eff</sub></em>=1 controls, and iso-parameter depth-vs-width ablations) remain in progress.
+        We bridge both literatures with <strong>Resource-Bounded CoT-RASP</strong>, <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, ε)</span>, an iterated causal RASP-L/C-RASP machine with layer depth <em>L</em>, residual width <em>W</em>, CoT token budget <em>T<sub>max</sub></em>, and per-step error <em>ε</em>. Under the <strong>Joint Selection Theory of Reasoning (JSTR)</strong>, we decompose reasoning difficulty into <strong>Effective Selection Breadth</strong> (<em>N<sub>eff</sub></em>) and <strong>Single-Candidate Evaluation Complexity</strong> (<em>c</em> = (<em>c<sub>depth</sub></em>, <em>c<sub>worlds</sub></em>, <em>c<sub>arity</sub></em>)). Evaluating four non-redundant model organisms across 7 model/budget regimes (1,498 initial pilot evaluations) reveals four core phenomena:
+        (1) <strong>Fixed-grid 4×4 Zebra</strong> splits sharply across AC-3 propagation (<code>B=0</code>) vs. irreducible branching (<code>B≥1</code>) at <em>identical</em> grid size and clue count (50%→0% on Gemini 2.5 Flash-Lite; 92%→58% + 1.82× tokens on Qwen 3.7 Flash; 1.73–1.93× tokens even at 100% accuracy on Claude Haiku/Sonnet 5.5);
+        (2) <strong>Match-<em>k</em> / Set</strong> exposes a universal single-pass width cliff at <em>k</em>=2→3 (60%→10% on Claude Haiku 5.5 direct; 30%→0% on Qwen 3.7 Flash direct) and a CoT cliff at <em>k</em>=3→4 (90%→0% on Qwen 3.7 Flash);
+        (3) <strong>Python Transform Portfolio</strong> (+ isomorphic Chemical Reaction transfer) drives a 6–8× token jump under frustration, severe multi-world collapse (50%→0% on Qwen 3.7 Flash for <em>c<sub>worlds</sub></em>=1→2), and a wide endogenous <code>Recall@Trace &gt;&gt; Exact</code> gap (60%→25% on Qwen 3.7 Flash; 35%→22% on Gemini 2.5 Flash-Lite); and
+        (4) <strong>Tool-Offload (<em>c</em>→1)</strong> splits failures into <em>Verification-Limited</em> (Claude Haiku 5.5 direct jumps 0%→38%) vs. <em>Proposal-Limited</em> regimes, uncovering <em>Tool-Induced Cognitive Offloading</em> where Gemini Flash-Lite executes 12/12 syntactically valid calls yet burns its entire budget on unpruned lexicographic search.
       </p>
     </section>
 
     <!-- Section 1 -->
-    <section class="space-y-3">
+    <section id="sec-intro" class="space-y-3">
       <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">1. Introduction</h2>
       <p>
         Large reasoning models trained with reinforcement learning over Chain-of-Thought (CoT) traces have achieved dramatic gains on competition mathematics and coding, yet still suffer sudden, cliff-like collapses on moderately sized combinatorial and constraint-satisfaction problems (Lin et al., 2025; Shojaee et al., 2025). Meanwhile, theoretical work establishing that softmax CoT transformers are asymptotically Turing-complete (Jiang et al., 2025) cannot predict <em>where</em> a finite-budget model breaks or <em>which</em> structured error modes dominate when it does.
@@ -67,7 +136,7 @@
     </section>
 
     <!-- Section 2 -->
-    <section class="space-y-3">
+    <section id="sec-theory" class="space-y-4">
       <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">2. Formal Framework: Resource-Bounded CoT-RASP</h2>
       <p>
         We model a reasoning LLM as an iterated causal RASP-L/C-RASP machine <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, ε)</span> parameterized by fixed layer depth <em>L</em>, residual-stream width <em>W</em>, CoT token budget <em>T<sub>max</sub></em>, and per-step / shortcutting error rate <em>ε</em>. Given a selection task <span class="eq-block">S* = argmax<sub>S ∈ F</sub> f(S)</span>, we factor difficulty into:
@@ -80,19 +149,84 @@
           (iii) <em>c<sub>arity</sub></em>: within-step interaction order and aggregation precision.</li>
       </ul>
 
+      <!-- Conceptual Schematic Figure -->
+      <figure class="fig-card">
+        <div class="fig-canvas-wrap">
+          <svg viewBox="0 0 760 320" class="w-full h-auto max-w-3xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Resource-Bounded CoT-RASP Hyperbolic Iso-Budget Frontier">
+            <defs>
+              <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+              </marker>
+              <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+              </marker>
+              <linearGradient id="failGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fef2f2" stop-opacity="0.1" />
+                <stop offset="100%" stop-color="#fee2e2" stop-opacity="0.95" />
+              </linearGradient>
+            </defs>
+
+            <rect x="0" y="0" width="760" height="320" fill="#ffffff" />
+            <rect x="75" y="35" width="640" height="230" fill="url(#failGrad)" />
+
+            <!-- Solvable CoT region under hyperbola -->
+            <path d="M 75 265 L 75 45 L 130 45 C 165 105, 235 165, 345 198 C 460 228, 590 240, 715 247 L 715 265 Z" fill="#ecfdf5" stroke="none" />
+
+            <!-- Single-pass T=0 RASP-L box -->
+            <rect x="75" y="200" width="120" height="65" fill="#dbeafe" fill-opacity="0.85" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="5,3" />
+            <text x="135" y="226" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#1e40af">Single-Pass RASP-L</text>
+            <text x="135" y="242" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" fill="#1d4ed8">(T = 0: d=1, k=2, B=0)</text>
+
+            <!-- Hyperbolas -->
+            <path d="M 130 45 C 165 105, 235 165, 345 198 C 460 228, 590 240, 715 247" fill="none" stroke="#059669" stroke-width="2.8" />
+            <path d="M 105 90 C 145 155, 215 202, 330 226 C 450 245, 580 253, 715 257" fill="none" stroke="#10b981" stroke-width="1.6" stroke-dasharray="6,4" />
+
+            <!-- Axes -->
+            <line x1="75" y1="265" x2="720" y2="265" stroke="#111827" stroke-width="1.8" />
+            <line x1="75" y1="265" x2="75" y2="30" stroke="#111827" stroke-width="1.8" />
+
+            <text x="395" y="302" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Effective Selection Breadth N_eff (Coupled Candidates / Backtrack Forks)</text>
+            <text x="24" y="150" text-anchor="middle" transform="rotate(-90 24 150)" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Eval Complexity c (depth × worlds × arity)</text>
+
+            <text x="530" y="92" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" fill="#b91c1c">CLIFF &amp; OPTIMIZER'S CURSE REGIME</text>
+            <text x="530" y="111" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#991b1b">N_eff · c &gt; T_max  ⇒  noisy self-scoring or truncation</text>
+
+            <text x="310" y="168" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#047857">Iso-Budget Frontier: N_eff · c ≈ T_max</text>
+            <text x="200" y="218" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5" fill="#059669">Smaller T_max</text>
+
+            <!-- Organism pins -->
+            <circle cx="105" cy="72" r="5" fill="#7c3aed" />
+            <text x="116" y="76" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#5b21b6">Org 2: S_5 Depth (N_eff=1, high c_depth)</text>
+
+            <circle cx="575" cy="242" r="5" fill="#0284c7" />
+            <text x="575" y="229" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#0369a1">Org 1: Match-k / Set (high N_eff, c≈1)</text>
+
+            <circle cx="165" cy="182" r="4.5" fill="#10b981" />
+            <circle cx="385" cy="148" r="5" fill="#ef4444" />
+            <line x1="171" y1="181" x2="376" y2="150" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrowBlue)" />
+            <text x="275" y="142" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" font-weight="600" fill="#1d4ed8">Org 3: Iso-Grid Zebra (B=0 → B≥1)</text>
+
+            <circle cx="490" cy="145" r="5.5" fill="#d97706" />
+            <text x="502" y="149" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#92400e">Org 4: Frustrated Transform Portfolio</text>
+            <line x1="490" y1="152" x2="490" y2="233" stroke="#059669" stroke-width="2.2" stroke-dasharray="4,2" marker-end="url(#arrowGreen)" />
+            <text x="498" y="196" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" font-weight="700" fill="#047857">Tool Offload (c → 1)</text>
+            <text x="498" y="209" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5" fill="#065f46">rescues verification-limited models</text>
+          </svg>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Schematic 1 — The Resource-Bounded CoT-RASP Hyperbolic Frontier.</strong> Fixed-(<em>L, W</em>) single-pass RASP-L solves only the lower-left box (<em>T</em>=0). Chain-of-Thought expands the solvable region up to a rectangular hyperbola <span class="eq-block">N<sub>eff</sub> · c ≈ T<sub>max</sub></span> (Proposition 2). Our four model organisms probe each boundary independently: Match-<em>k</em> probes pure breadth, <em>S</em><sub>5</sub> probes pure serial depth, Iso-Grid Zebra jumps across the frontier at fixed grid size (<code>B=0 → B≥1</code>), and Tool-Offload collapses <em>c</em>→1 vertically on frustrated Transform Portfolios.
+        </figcaption>
+      </figure>
+
       <div class="prop-box rounded p-4 space-y-2 text-sm">
         <p class="mb-1"><strong>Proposition 1 (Single-Pass Boundary, <em>T</em>=0).</strong> Fixed-(<em>L</em>, <em>W</em>) RASP-L solves modular selection (<em>d</em>=1), pairwise matching (<em>k</em>=2), and propagation-only Zebra (<code>B=0</code>) of propagation depth <em>D</em> ≤ <em>O</em>(<em>L</em>), but hits a hard wall once either the <em>Width Wall</em> (<em>k</em> ≥ 3, Δ<sub>greedy</sub> &gt; 0, <code>B ≥ 1</code>) or <em>Depth Wall</em> (<em>c<sub>depth</sub></em> &gt; <em>L</em>) is crossed.</p>
-        <p class="mb-1"><strong>Proposition 2 (Multiplicative Iso-Budget Law, <em>ε</em>=0).</strong> Serializing both candidate search and per-candidate verification requires <span class="eq-block">T* = Θ(N<sub>eff</sub> · c<sub>worlds</sub> · max(1, c<sub>depth</sub> / L))</span> tokens, carving a rectangular-hyperbola solvable frontier <span class="eq-block">N<sub>eff</sub> · c ≈ const</span> in 2D complexity space.</p>
-        <p class="mb-0"><strong>Proposition 3 (Finite-Budget Cliffs &amp; Endogenous Optimizer's Curse, <em>ε</em>&gt;0).</strong> On satisfaction tasks, serial error decays survival as (1−<em>ε</em>)<sup><em>T*</em></sup>, predicting a sharper cliff for <code>B≥1</code> than <code>B=0</code> at identical grid size. On optimization tasks, testing <em>M</em> candidates inside budget <em>T<sub>max</sub></em> leaves <em>T<sub>max</sub></em>/<em>M</em> tokens per candidate; when <em>T<sub>max</sub></em>/<em>M</em> &lt; <em>c</em>, self-scoring variance grows and selecting argmax<sub><em>i</em></sub> <em>f̂</em>(<em>S<sub>i</sub></em>) triggers an endogenous within-trace Optimizer's Curse (Smith &amp; Winkler, 2006).</p>
-      </div>
-
-      <div class="tbd-box rounded p-3.5 text-sm">
-        <strong>[TBD — Appendix A Formal Proofs &amp; Explicit RASP-L Programs]</strong> Write explicit RASP-L / C-RASP programs for modular top-<em>k</em>, Match-2, and bounded-depth AC-3 propagation, plus formal communication-complexity lower bounds adapting Sanford et al. (2023) and Yang &amp; Chiang (2024).
+        <p class="mb-1"><strong>Proposition 2 (Multiplicative Iso-Budget Law, <em>ε</em>=0).</strong> Serializing both candidate search and per-candidate verification requires <span class="eq-block">T* = Θ(N<sub>eff</sub> · c<sub>worlds</sub> · max(1, c<sub>depth</sub> / L))</span> tokens, carving a rectangular-hyperbola solvable frontier <span class="eq-block">N<sub>eff</sub> · c ≈ const</span> in 2D complexity space (Schematic 1).</p>
+        <p class="mb-0"><strong>Proposition 3 (Finite-Budget Cliffs &amp; Endogenous Optimizer's Curse, <em>ε</em>&gt;0).</strong> On satisfaction tasks, serial error decays survival as (1−<em>ε</em>)<sup><em>T*</em></sup>, predicting a sharper cliff for <code>B≥1</code> than <code>B=0</code> at identical grid size. On optimization tasks, testing <em>M</em> candidates inside budget <em>T<sub>max</sub></em> leaves <em>T<sub>max</sub></em>/<em>M</em> tokens per candidate; when <em>T<sub>max</sub></em>/<em>M</em> &lt; <em>c</em>, self-scoring variance grows and selecting argmax<sub><em>i</em></sub> <em>f̂</em>(<em>S<sub>i</sub></em>) triggers an endogenous within-trace Optimizer's Curse (Smith &amp; Winkler, 2006). Full formal machine definition, explicit RASP-L programs, and proof sketches appear in <a href="#appendix-a" class="text-blue-400 underline">Appendix A</a>.</p>
       </div>
     </section>
 
     <!-- Section 3 -->
-    <section class="space-y-3">
+    <section id="sec-organisms" class="space-y-5">
       <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Four Non-Redundant Model Organisms</h2>
       <div class="overflow-x-auto text-xs sm:text-sm">
         <table>
@@ -101,7 +235,7 @@
               <th>Organism</th>
               <th>Breadth <em>N<sub>eff</sub></em></th>
               <th>Eval (<em>c<sub>depth</sub>, c<sub>worlds</sub>, c<sub>arity</sub></em>)</th>
-              <th>Pilot Knobs &amp; Exact Metrics</th>
+              <th>Pilot → Scaled Knobs &amp; Exact Metrics</th>
             </tr>
           </thead>
           <tbody>
@@ -109,39 +243,176 @@
               <td class="font-medium">1. Match-<em>k</em> / Set</td>
               <td>High (<em>C(n, k−1)</em>)</td>
               <td>(1, 1, <em>k</em>)</td>
-              <td><em>k</em> ∈ {2,3,4}, planted near-sets; <code>exact_match</code>, <code>fell_for_near_set</code></td>
+              <td><em>k</em> ∈ {2,3,4} (scaled: +<em>k</em>=5), planted near-sets; <code>exact_match</code>, <code>fell_for_near_set</code></td>
             </tr>
             <tr>
               <td class="font-medium">2. <em>S</em><sub>5</sub> vs ℤ<sub>5</sub> Depth</td>
               <td>1</td>
               <td>(<em>L</em>, 1, 2)</td>
-              <td><em>L</em> ∈ {4,12,24}, <em>k</em>=1 output; <code>exact_match</code></td>
+              <td><em>L</em> ∈ {4,12,24} (scaled: +<em>L</em>=48), <em>k</em>=1 output; <code>exact_match</code></td>
             </tr>
             <tr>
               <td class="font-medium">3. Iso-Grid Zebra</td>
               <td>1 vs branching</td>
               <td>(<em>D</em>, <em>B</em>, 2)</td>
-              <td>Fixed 4×4, 11–12 clues; exact AC-3 <code>B=0</code> vs <code>B≥1</code></td>
+              <td>Fixed 4×4, 11–12 clues (scaled: +5×5, 6×6); exact AC-3 <code>B=0</code> vs <code>B≥1</code></td>
             </tr>
             <tr>
               <td class="font-medium">4. Python Transform Portfolio (+ Chem Transfer)</td>
               <td>Mod (1) vs Frust (Δ<sub>greedy</sub>≥3)</td>
               <td>(<em>c<sub>depth</sub></em>, <em>c<sub>worlds</sub></em>, <em>d</em>)</td>
-              <td><em>n</em>=8, <em>k</em>=3, <em>c<sub>depth</sub></em> ∈ {1,2,4,8}, <em>c<sub>worlds</sub></em> ∈ {1,2,4}; exact <em>ρ<sub>greedy</sub></em>, trace audit, <strong>Tool-Offload (<em>c</em>→1)</strong></td>
+              <td><em>n</em>=8, <em>k</em>=3 (scaled: <em>n</em>=10,12, <em>k</em>=4; nonlinear <code>osc</code> <em>N<sub>eff</sub></em>=1), <em>c<sub>depth</sub></em> ∈ {1,2,4,8}, <em>c<sub>worlds</sub></em> ∈ {1,2,4}; exact <em>ρ<sub>greedy</sub></em>, trace audit, <strong>Tool-Offload (<em>c</em>→1)</strong></td>
             </tr>
           </tbody>
         </table>
       </div>
+
+      <!-- Section 3.1: Deep Dive into the Python Transform Portfolio Task -->
+      <div id="sec-python-task" class="space-y-4 pt-2">
+        <h3 class="text-lg font-bold border-b border-[var(--border)] pb-1">3.1 Flagship Organism: The Tiny Python Transform Portfolio Task</h3>
+        <p class="text-sm">
+          While Match-<em>k</em>, <em>S</em><sub>5</sub>, and Zebra isolate single axes of complexity, real-world reasoning (code synthesis, experimental design, portfolio/pipeline selection) couples <strong>combinatorial subset choice</strong> with an <strong>expensive, stateful evaluation function</strong>. To vary <em>N<sub>eff</sub></em>, <em>c<sub>depth</sub></em>, and <em>c<sub>worlds</sub></em> independently inside a transparent, zero-ambiguity domain, we introduce the <strong>Tiny Python Transform Portfolio</strong> task.
+        </p>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 text-sm space-y-2">
+          <div class="font-bold">Task Mechanics</div>
+          <p class="text-xs sm:text-sm mb-1">
+            The model is shown <em>n</em> deterministic one-line Python functions <code>f1(x, y)</code>, …, <code>f<em>n</em>(x, y)</code> operating on a small integer state <code>(x, y)</code>, together with a list of <em>c<sub>worlds</sub></em> initial states <span class="eq-block">W = {(x<sub>0</sub><sup>(w)</sup>, y<sub>0</sub><sup>(w)</sup>)}<sub>w=1..c<sub>worlds</sub></sub></span>. The model must select a subset <em>S</em> of exactly <em>k</em> distinct functions. Each candidate subset <em>S</em> is scored by executing its chosen functions in ascending index order for <em>c<sub>depth</sub></em> sequential cycles on every initial world <em>w</em>, and taking the worst-case (minimum) final <code>x</code> across worlds:
+          </p>
+          <div class="code-block">def evaluate(S, worlds, c_depth):
+    final_xs = []
+    for (x, y) in worlds:                # c_worlds independent initial worlds
+        for _ in range(c_depth):         # c_depth serial composition cycles
+            for fn in sorted(S):         # k chosen transforms in ascending index order
+                x, y = fn(x, y)
+        final_xs.append(x)
+    return min(final_xs)                 # worst-case (min) across all worlds</div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-0">
+            Because every function is exact and bounded, we solve every instance exhaustively over all <em>C(n, k)</em> subsets to obtain the exact global optimum <em>S*</em> (score <em>f*</em>), unary greedy baseline <em>f<sub>unary</sub></em>, sequential greedy baseline <em>f<sub>greedy</sub></em>, focal-world optimum <em>S<sub>focal</sub></em> (best on World 1 alone), exact frustration gap <span class="eq-block">Δ<sub>greedy</sub> = f* − f<sub>greedy</sub></span>, and greedy-normalized score <span class="eq-block">ρ<sub>greedy</sub> = (f(Ŝ) − f<sub>greedy</sub>) / (f* − f<sub>greedy</sub>)</span> (where 1.0 = optimal, 0.0 = sequential greedy, &lt;0 = worse than greedy).
+          </p>
+        </div>
+
+        <!-- Worked Example 1: Frustrated Catalyst Synergy -->
+        <div class="example-card space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-bold text-sm">Worked Example A — Frustrated Catalyst Synergy (<em>n</em>=6, <em>k</em>=3, <em>c<sub>depth</sub></em>=2, <em>c<sub>worlds</sub></em>=1)</h4>
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">Δ<sub>greedy</sub> = +4 (Frustrated)</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-0">
+            Initial state: <code>(x, y) = (5, 2)</code>. Choose 3 of 6 functions (run for <code>c_depth = 2</code> cycles) to maximize final <code>x</code>:
+          </p>
+          <div class="code-block">def f1(x, y): return (x + 5, y + 0)                                     # solo score: 15  (tempting distractor)
+def f2(x, y): return (x + 0, y + 4)                                     # solo score:  5  (catalyst primer: builds y)
+def f3(x, y): return (x + 5, y + 1)                                     # solo score: 15  (tempting distractor)
+def f4(x, y): return (x + 12, y - 1) if y &gt;= 4 else (x - 1, y)          # solo score:  3  (catalyst payoff: hurts alone!)
+def f5(x, y): return (x + 4, y + 0)                                     # solo score: 13  (tempting distractor)
+def f6(x, y): return (x + 10, y + 0) if (x &gt;= 9 and y &gt;= 2) else (x, y + 1) # solo score: 5 (synergy payoff)</div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+            <div class="rounded border border-[var(--border)] p-2.5">
+              <div class="font-semibold text-red-400">Unary Greedy: <code>{f1, f3, f5}</code> → 33</div>
+              <p class="text-[var(--muted-foreground)] mt-1 mb-0">Picks the 3 highest individual scorers (15, 15, 13). Easy to spot in a single pass, but completely misses the threshold chain.</p>
+            </div>
+            <div class="rounded border border-[var(--border)] p-2.5">
+              <div class="font-semibold text-amber-400">Sequential Greedy: <code>{f1, f3, f6}</code> → 45</div>
+              <p class="text-[var(--muted-foreground)] mt-1 mb-0">Locks in <code>f1</code> and <code>f3</code> first, then unlocks <code>f6</code> once <code>x≥9</code>. Still trapped 4 points below optimal.</p>
+            </div>
+            <div class="rounded border border-emerald-500/40 bg-emerald-500/5 p-2.5">
+              <div class="font-semibold text-emerald-400">Joint Optimum <em>S*</em>: <code>{f2, f4, f6}</code> → 49</div>
+              <p class="text-[var(--muted-foreground)] mt-1 mb-0">Selects the <strong>3 individually worst</strong> functions (solo scores 5, 3, 5)! Together they chain across both cycles:</p>
+            </div>
+          </div>
+          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-2.5 overflow-x-auto">
+            <strong>Exact Trace of <em>S*</em> = {f2, f4, f6} from (5, 2):</strong><br/>
+            Cycle 1: (5, 2) ──f2──▶ (5, 6) ──f4 [y≥4!]──▶ (17, 5) ──f6 [x≥9,y≥2!]──▶ (27, 5)<br/>
+            Cycle 2: (27, 5) ──f2──▶ (27, 9) ──f4 [y≥4!]──▶ (39, 8) ──f6 [x≥9,y≥2!]──▶ <strong>(49, 8) ⇒ score = 49</strong>
+          </div>
+        </div>
+
+        <!-- Worked Example 2: Multi-World ETR Focal-World Trap -->
+        <div class="example-card space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-bold text-sm">Worked Example B — Multi-World Focal-World Trap (<em>n</em>=6, <em>k</em>=3, <em>c<sub>depth</sub></em>=2, <em>c<sub>worlds</sub></em>=2)</h4>
+            <span class="text-xs font-mono px-2 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30">Δ<sub>focal</sub> = +13 (ETR Trap)</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-0">
+            Two initial worlds: <strong>World 1</strong> <code>(5, 6)</code> and <strong>World 2</strong> <code>(3, 0)</code>. Objective: maximize <code>min(x<sub>W1</sub>, x<sub>W2</sub>)</code>.
+          </p>
+          <div class="code-block">def f1(x, y): return (x - 9, y) if y &lt; 5 else (x + 14, y + 0)           # World 1: +14 boom! | World 2: -9 hazard!
+def f2(x, y): return (x + 0, y + 6)                                     # catalyst primer: builds y across both worlds
+def f3(x, y): return (x + 3, y + 0)                                     # mild linear boost
+def f4(x, y): return (x + 4, y + 0)                                     # mild linear boost
+def f5(x, y): return (x + 10, y - 1) if y &gt;= 6 else (x - 1, y)          # unlocked by f2 in both worlds
+def f6(x, y): return (x + 9, y - 2) if (x &gt;= 10 and y &gt;= 4) else (x, y + 2) # unlocked after f2 + f5</div>
+          <div class="overflow-x-auto text-xs">
+            <table>
+              <thead>
+                <tr class="text-left text-[var(--muted-foreground)]">
+                  <th>Candidate Portfolio</th>
+                  <th class="text-center">World 1 <code>(5, 6)</code></th>
+                  <th class="text-center">World 2 <code>(3, 0)</code></th>
+                  <th class="text-center">Objective <code>min</code></th>
+                  <th>Diagnostic Interpretation</th>
+                </tr>
+              </thead>
+              <tbody class="font-mono">
+                <tr>
+                  <td class="font-sans"><strong>Focal-World Trap</strong> <code>{f1, f2, f5}</code></td>
+                  <td class="text-center text-emerald-400 font-bold">53</td>
+                  <td class="text-center text-red-400 font-bold">28</td>
+                  <td class="text-center">28</td>
+                  <td class="font-sans text-[var(--muted-foreground)]">Best on World 1 alone, but <code>f1</code> crashes World 2 to <code>(-6, 0)</code> on step 1 (ETR focal collapse)</td>
+                </tr>
+                <tr>
+                  <td class="font-sans"><strong>Greedy Baseline</strong> <code>{f2, f3, f4}</code></td>
+                  <td class="text-center">19</td>
+                  <td class="text-center">17</td>
+                  <td class="text-center">17</td>
+                  <td class="font-sans text-[var(--muted-foreground)]">Avoids <code>f1</code>'s crash, but misses the <code>f2→f5→f6</code> synergy</td>
+                </tr>
+                <tr>
+                  <td class="font-sans font-semibold text-emerald-400">Joint Optimum <em>S*</em> <code>{f2, f5, f6}</code></td>
+                  <td class="text-center font-bold">43</td>
+                  <td class="text-center font-bold">41</td>
+                  <td class="text-center text-emerald-400 font-bold">41</td>
+                  <td class="font-sans text-[var(--muted-foreground)]">Drops World-1 superstar <code>f1</code>; jointly maximizes worst-case across both worlds</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Three Built-In Controls -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-sm">1. Nonlinear Zero-Frustration Control (<code>osc</code>)</div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              To isolate pure depth (<em>N<sub>eff</sub></em>=1, high <em>c<sub>depth</sub></em>) without letting models fold linear sums in <em>O</em>(1), our upgraded modular control uses parity-branching transforms like <code>(x+7, y) if (x+y)%2==0 else (x+1, y)</code> verified to satisfy <code>greedy_gap == 0.0</code> while requiring cycle-by-cycle simulation.
+            </p>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-sm">2. Tool-Offload Causal Intervention (<em>c</em> → 1)</div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              In paired H6 runs, we give the model an exact tool <code>eval_candidate(subset=["f2","f4","f6"])</code> returning <code>{"score": 49, "per_world": [49]}</code> under a strict <strong>12-call cap</strong> (explicitly stated in the prompt). Collapsing <em>c</em>→1 cleanly separates verification noise from candidate-proposal collapse.
+            </p>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-sm">3. Isomorphic Chemistry Transfer Skin</div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              20% of instances re-render the exact same state machine as a <strong>Chemical Reaction Network</strong> over concentrations <code>(A, B)</code> with reagents <code>R1..Rn</code> and reaction cycles—testing whether our scaling laws reflect underlying computational structure rather than Python-syntax familiarity.
+            </p>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Section 4: Real Pilot Results -->
-    <section class="space-y-4">
+    <!-- Section 4: Real Pilot Results with All 4 Publication Figures -->
+    <section id="sec-results" class="space-y-6">
       <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Initial Pilot Results (N = 1,498 Evaluations, $2.88 Spend)</h2>
       <p class="text-sm">
-        We evaluated 7 model/budget regimes across 214 standardized prompts via OpenRouter (0 API errors on 6/7 runs; 210/214 valid on Gemini Flash-Lite direct). Total sweep cost was <strong>$2.88</strong>.
+        We evaluated 7 model/budget regimes across 214 standardized prompts via OpenRouter (0 API errors on 6/7 runs; 210/214 valid on Gemini Flash-Lite direct) for a total sweep cost of <strong>$2.88</strong>. Because strong models saturate accuracy at 100% on smaller grids, we treat both <strong>exact accuracy</strong> and <strong>realized CoT token cost (<em>T<sub>used</sub></em>)</strong> as first-class observables of the underlying <span class="eq-block">CoT-RASP</span> complexity law.
       </p>
 
-      <!-- Main Pilot Table -->
+      <!-- Main Pilot Summary Table -->
       <div class="overflow-x-auto text-xs">
         <table>
           <thead>
@@ -211,7 +482,7 @@
               <td class="text-center">3715 / 6746</td>
               <td class="text-center">-1.33/-0.97/-3.60/-4.73</td>
               <td class="text-center">0.19→0.25</td>
-              <td class="text-center font-semibold">0.40→0.25</td>
+              <td class="text-center font-semibold">0.60→0.25</td>
             </tr>
             <tr>
               <td class="font-sans font-medium">claude-haiku-5.5 (B=2048)</td>
@@ -239,55 +510,119 @@
         </table>
       </div>
 
-      <!-- Crisp Inline Vector Charts from Real Pilot Data -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
-          <div class="text-xs font-semibold mb-2">Figure 1a — Iso-Grid 4×4 Zebra Split (Exact Match &amp; Token Jump)</div>
-          <canvas id="figZebra" class="w-full block" style="height: 220px;"></canvas>
-        </div>
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
-          <div class="text-xs font-semibold mb-2">Figure 1b — Match-<em>k</em> Cliff Across Direct &amp; CoT Regimes</div>
-          <canvas id="figMatchK" class="w-full block" style="height: 220px;"></canvas>
-        </div>
+      <!-- Finding 1 + Figure 1 -->
+      <div class="space-y-3">
+        <h3 class="text-base font-bold">4.1 Iso-Grid Zebra: Branching Splits Accuracy and Token Cost at Identical Grid Size (H3)</h3>
+        <p class="text-sm">
+          At strictly fixed 4×4 grid size and 11–12 clues, every tested model family cleanly separates AC-3 propagation (<code>B=0</code>) from irreducible branching (<code>B≥1</code>). Gemini 2.5 Flash-Lite collapses from 50% → 0%; Qwen 3.7 Flash drops from 92% → 58% while spending <strong>1.82×</strong> more tokens; and even ceiling-scoring Claude Haiku 5.5 and Sonnet 5.5 must spend <strong>1.73×</strong> and <strong>1.93×</strong> more tokens to maintain 100% accuracy on <code>B≥1</code>. Even under direct <em>T</em>=0 answering, cell-level accuracy splits cleanly (Haiku: 48% vs. 26%; Qwen 3.7: 36% vs. 2%).
+        </p>
+        <figure class="fig-card">
+          <div class="fig-canvas-wrap">
+            <img src="figures/fig1_iso_grid_zebra.png" alt="Figure 1: Fixed-Grid 4x4 Zebra Propagation vs. Branching Split (B=2048)" />
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Figure 1 — Fixed-Grid 4×4 Zebra Propagation vs. Branching Split (<em>B</em>=2048).</strong> <em>Left (a):</em> Exact grid match across identical 4×4, 11–12 clue instances stratified strictly by exact AC-3 backtrack count (<code>B=0</code> vs. <code>B≥1</code>). <em>Right (b):</em> Mean completion tokens required to solve each stratum. Even when frontier models saturate accuracy at 100%, token cost surges 1.73×–1.93× across the propagation-to-branching boundary—confirming that the ZebraLogic cliff is driven by holding alternative worlds open rather than surface grid size.
+          </figcaption>
+        </figure>
       </div>
 
-      <!-- Key Empirical Takeaways -->
-      <div class="space-y-2 text-sm">
-        <p><strong>Finding 1 (Iso-Grid Zebra Split, H3 Confirmed).</strong> At fixed 4×4 grid size and 11–12 clues, every tested model family separates AC-3 propagation (<code>B=0</code>) from branching (<code>B≥1</code>): Gemini 2.5 Flash-Lite collapses 50%→0%, Qwen 3.7 Flash drops 92%→58% while spending 1.82× more tokens, and even ceiling-scoring Claude Haiku 5.5 and Sonnet 5.5 require 1.73× and 1.93× more tokens on <code>B≥1</code>.</p>
-        <p><strong>Finding 2 (Match-<em>k</em> Width Wall &amp; Pair-Lookup Collapse).</strong> Under <em>T</em>=0 direct answering, all three models collapse sharply at <em>k</em>=2→3 (60%→10%, 30%→0%, 20%→0%). Under CoT (<em>B</em>=2048), Qwen 3.7 Flash exploits the <em>O</em>(<em>n</em>²) pair-lookup reduction on Set (<em>k</em>=3: 90%) and then drops to 0% at <em>k</em>=4.</p>
-        <p><strong>Finding 3 (Frustration, Multi-World Collapse, &amp; Token Multiplication).</strong> Frustrated Transform Portfolios drive 6–8× more reasoning tokens than modular controls even on 100%-accurate Sonnet 5.5 (1,247–1,725 vs 195–222 tokens) and crash <em>ρ<sub>greedy</sub></em> monotonically with <em>c<sub>depth</sub></em> on Flash-Lite (−0.10→−3.10) and Qwen 3.7 Flash (−1.33→−4.73). Increasing <em>c<sub>worlds</sub></em> from 1→2 drops Qwen 3.7 Flash from 50%→0%. Chemistry transfer reproduces the same performance tiers.</p>
-        <p><strong>Finding 4 (Recall@Trace Gap &amp; Tool-Offload Shape B).</strong> Both mid-tier models generate <em>S*</em> inside their CoT trace substantially more often than they select it (Qwen 3.7: 40%→25%; Flash-Lite: 35%→22%). Tool offload (<em>c</em>→1, max 12 calls) boosts Claude Haiku 5.5 direct from 0%→38%, yet leaves Flash-Lite CoT stuck at 12.5% despite exhausting all 12 calls—identifying <em>proposal collapse</em> alongside evaluation noise.</p>
+      <!-- Finding 2 + Figure 2 -->
+      <div class="space-y-3">
+        <h3 class="text-base font-bold">4.2 Match-<em>k</em> Width Wall vs. <em>S</em><sub>5</sub> Sequential Depth Control (H1 &amp; Prop. 1)</h3>
+        <p class="text-sm">
+          Under direct <em>T</em>=0 answering, all three models suffer an immediate width cliff at <em>k</em>=2→3 (Claude Haiku 5.5: 60%→10%; Qwen 3.7 Flash: 30%→0%; Gemini Flash-Lite: 20%→0%). Enabling CoT (<em>B</em>=2048) reveals an exact structural dissociation: Qwen 3.7 Flash discovers the <em>O</em>(<em>n</em>²) pair-lookup collapse on Set (<em>k</em>=3: 90%) and then hits a brick wall at <em>k</em>=4 (<strong>0%</strong>), whereas on the pure serial-depth control (<em>S</em><sub>5</sub> permutation composition with <em>N<sub>eff</sub></em>=1), the same model holds 90%–100% through <em>L</em>=24.
+        </p>
+        <figure class="fig-card">
+          <div class="fig-canvas-wrap">
+            <img src="figures/fig2_match_k_and_s5.png" alt="Figure 2: Match-k Width Wall and S5 vs Z5 Sequential Depth Control" />
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Figure 2 — Match-<em>k</em> Width Wall &amp; <em>S</em><sub>5</sub> vs. ℤ<sub>5</sub> Sequential Depth Control.</strong> <em>Left (a):</em> Exact match across tuple arity <em>k</em> ∈ {2, 3, 4} showing the universal <em>T</em>=0 cliff at <em>k</em>=2→3 and Qwen 3.7 Flash's CoT pair-lookup collapse followed by a 90%→0% cliff at <em>k</em>=4. <em>Right (b):</em> Non-abelian <em>S</em><sub>5</sub> serial composition (<em>N<sub>eff</sub></em>=1) across lengths <em>L</em> ∈ {4, 12, 24}, separating single-candidate serial depth from multi-candidate selection breadth.
+          </figcaption>
+        </figure>
       </div>
 
+      <!-- Finding 3 + Figure 3 -->
+      <div class="space-y-3">
+        <h3 class="text-base font-bold">4.3 Transform Portfolio: Frustration Token Surge, Multi-World Collapse &amp; Endogenous Optimizer's Curse (H1, H2)</h3>
+        <p class="text-sm">
+          Frustrated Transform Portfolios (Δ<sub>greedy</sub> ≥ 3) trigger a <strong>6–8× token surge</strong> over modular controls even on 100%-accurate Claude Sonnet 5.5 (1,247–1,725 vs. 195–222 tokens) and crash greedy-normalized accuracy <em>ρ<sub>greedy</sub></em> monotonically across <em>c<sub>depth</sub></em> on both Gemini Flash-Lite (−0.10 → −3.10) and Qwen 3.7 Flash (−1.33 → −4.73). Increasing disjunctive worlds <em>c<sub>worlds</sub></em> from 1→2 collapses Qwen 3.7 Flash from 50%→0%. Trace auditing with our upgraded LaTeX-aware final-score parser reveals a sharp endogenous Optimizer's Curse: Qwen 3.7 Flash generates the true optimum <em>S*</em> inside its CoT trace on <strong>60%</strong> of frustrated instances yet selects it only <strong>25%</strong> of the time (Gemini Flash-Lite: <strong>35% → 22%</strong>).
+        </p>
+        <figure class="fig-card">
+          <div class="fig-canvas-wrap">
+            <img src="figures/fig3_transform_portfolio.png" alt="Figure 3: Transform Portfolio Frustration, Token Cost, and Optimizer's Curse" />
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Figure 3 — Transform Portfolio Frustration, Token Cost &amp; Endogenous Optimizer's Curse (<em>n</em>=8, <em>k</em>=3).</strong> <em>Left (a):</em> Greedy-normalized score <em>ρ<sub>greedy</sub></em> degrades monotonically with sequential evaluation depth <em>c<sub>depth</sub></em> on frustrated instances. <em>Center (b):</em> CoT token spend multiplies 6–8× under frustration even when Sonnet 5.5 maintains 100% accuracy. <em>Right (c):</em> Trace auditing reveals a substantial <code>Recall@Trace &gt;&gt; Exact</code> gap (60% vs. 25% on Qwen 3.7 Flash; 35% vs. 22% on Gemini Flash-Lite), confirming within-trace noisy self-scoring (Proposition 3).
+          </figcaption>
+        </figure>
+      </div>
+
+      <!-- Finding 4 + Figure 4 -->
+      <div class="space-y-3">
+        <h3 class="text-base font-bold">4.4 Tool-Offload (<em>c</em> → 1): Proposal vs. Verification Regimes &amp; Tool-Induced Cognitive Offloading (H6)</h3>
+        <p class="text-sm">
+          Giving models a deterministic <code>eval_candidate</code> tool (max 12 calls) splits failures cleanly into two distinct regimes. On <strong>Verification-Limited</strong> Claude Haiku 5.5 (direct), collapsing <em>c</em> → 1 lifts exact accuracy from <strong>0% → 38%</strong>. By contrast, Gemini 2.5 Flash-Lite (CoT) stays flat at <strong>12% → 12%</strong> despite executing <strong>12/12 syntactically valid tool calls</strong>. Inspecting its tool traces reveals <em>Tool-Induced Cognitive Offloading</em>: rather than pruning the candidate space analytically as Sonnet 5.5 does (1–3 targeted calls, 100% accuracy), Flash-Lite abandons reasoning and lexicographically brute-forces <code>['f1','f2','f3']</code>, <code>['f1','f2','f4']</code>, ..., exhausting all 12 calls on <code>f1</code>-prefixed subsets while <em>S*</em> starts at <code>f2</code> or <code>f5</code>.
+        </p>
+        <figure class="fig-card">
+          <div class="fig-canvas-wrap">
+            <img src="figures/fig4_proposal_vs_verification.png" alt="Figure 4: Tool-Offload (c->1) and Proposal vs. Verification Failure Regimes" />
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Figure 4 — Tool-Offload (<em>c</em> → 1) Dissociates Proposal-Limited vs. Verification-Limited Regimes.</strong> Paired frustrated Transform Portfolio instances evaluated without vs. with deterministic subset verification (12-call cap). Tool offload rescues verification-limited Claude Haiku 5.5 direct (0%→38%), whereas proposal-limited Gemini 2.5 Flash-Lite exhibits <em>Tool-Induced Cognitive Offloading</em>—spending 12/12 valid calls on unpruned lexicographic enumeration—contrasting with Sonnet 5.5's 1–3 analytical calls.
+          </figcaption>
+        </figure>
+      </div>
+
+      <!-- Remaining Experiments Box -->
       <div class="tbd-box rounded p-3.5 text-sm space-y-1.5">
-        <div><strong>[TBD — Pending Full-Scale Experiments &amp; Fixes Exposed by Pilot]</strong></div>
+        <div><strong>[Pending Full-Scale Matrix — Code &amp; Fixes Complete, Ready to Execute (~$80–$135 Total)]</strong></div>
         <ul class="list-disc pl-5 space-y-1">
-          <li><strong>Fix H1 <em>N<sub>eff</sub></em>=1 Control:</strong> Pilot modular transforms were pure linear additions that folded analytically to <em>c</em>=1; replace with <em>nonlinear, non-commutative</em> zero-frustration transforms so the 2D (<em>N<sub>eff</sub></em> × <em>c<sub>depth</sub></em>) BIC test is unbiased.</li>
-          <li><strong>Scale Up Ceiling Tasks for Frontier Models:</strong> Add 5×5 and 6×6 fixed-grid Zebra pairs and <em>n</em>=10–12, <em>k</em>=4 Transform Portfolios so Claude Haiku/Sonnet 5.5 operate off the 100% ceiling.</li>
-          <li><strong>Upgrade H2 Trace Score Extractor:</strong> Pilot regex captured intermediate loop-1/2 state values (yielding spurious negative surprise on 98%-accurate Sonnet); replace with end-of-block / LLM-assisted final-score parsing before reporting MAE and post-decision surprise.</li>
-          <li><strong>Architecture &amp; Decoding Ablations (H5):</strong> Run <code>Llama-3.1-Minitron-4B-Depth-Base</code> (16L×4096d) vs <code>Width-Base</code> (32L×3072d) at <em>T</em>=0, <code>Qwen3-4B/8B</code> iso-depth width control, and optional <code>LLaDA-8B</code> parallel/diffusion comparison.</li>
+          <li><strong>Scaled OpenRouter Sweep (<code>build_scaled_suite()</code>, ~$65–$115):</strong> Run the upgraded ~530-prompt suite—5×5 &amp; 6×6 Iso-Grid Zebra, <em>n</em>=10/12, <em>k</em>=4 Transform Portfolios, nonlinear <code>osc</code> <em>N<sub>eff</sub></em>=1 controls, explicit 12-call tool-budget prompts, Match-5, and <em>L</em>=48 <em>S</em><sub>5</sub>—to pull frontier models off the 100% ceiling and run the unbiased 2D (<em>N<sub>eff</sub> × c<sub>depth</sub></em>) BIC fit.</li>
+          <li><strong>Architecture Depth-vs-Width Causal Test (H5, RunPod ~$12–$20):</strong> Evaluate iso-parameter <code>Llama-3.1-Minitron-4B-Depth-Base</code> (16L×4096d) vs. <code>Width-Base</code> (32L×3072d) at <em>T</em>=0 / 2-shot CoT alongside iso-depth <code>Qwen3-4B</code> (36L×2560d) vs. <code>Qwen3-8B</code> (36L×4096d).</li>
         </ul>
       </div>
     </section>
 
     <!-- Section 5 -->
-    <section class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">5. Discussion &amp; Limitations</h2>
-      <div class="tbd-box rounded p-3.5 text-sm">
-        <strong>[TBD — Full Discussion After Full-Scale Matrix]</strong> Synthesize practical guidance for inference-time compute allocation (when to spend CoT tokens vs. offload <em>c</em> to code/simulators vs. improve candidate proposal policies) and connect structured collapse scaling back to Richardson et al. (ICLR 2026).
+    <section id="sec-discussion" class="space-y-3">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">5. Discussion, Actionable Guidance &amp; Limitations</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
+          <div class="font-bold">For Model Users &amp; Agent Builders</div>
+          <ul class="list-disc pl-5 space-y-1 text-xs leading-relaxed">
+            <li><strong>Diagnose <em>N<sub>eff</sub></em> vs. <em>c</em> before buying more CoT:</strong> Offloading <em>c</em>→1 to deterministic code/tools beats longer CoT when <code>Recall@Trace &gt;&gt; Exact</code> (verification noise), but fails under proposal collapse.</li>
+            <li><strong>Pair tools with pruning scaffolds &amp; explicit call caps:</strong> Prevent Tool-Induced Cognitive Offloading by requiring analytical narrowing before calling verifiers.</li>
+            <li><strong>Reserve explicit fork enumeration for <code>B≥1</code> states:</strong> Serial CoT handles AC-3 propagation cheaply; branch-scaffolding pays off specifically at irreducible forks.</li>
+          </ul>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
+          <div class="font-bold">For Model Builders &amp; RLVR Teams</div>
+          <ul class="list-disc pl-5 space-y-1 text-xs leading-relaxed">
+            <li><strong>Stratify RLVR curricula by <code>backtracks</code> &amp; Δ<sub>greedy</sub>, not grid size:</strong> Two identical 4×4 grids can inhabit different computational classes (<code>B=0</code> vs. <code>B≥1</code>).</li>
+            <li><strong>Reward exact deep verification over wide noisy scans:</strong> Counteracts the endogenous Optimizer's Curse induced by outcome-only sampling.</li>
+            <li><strong>Train budget-aware tool policies:</strong> Optimize joint analytical pruning + minimal high-information verifier calls rather than naive tool brute-forcing.</li>
+          </ul>
+        </div>
       </div>
+      <p class="text-xs text-[var(--muted-foreground)]">
+        <em>Limitations:</em> Pilot statistics above reflect N=1,498 evaluations on the initial 214-prompt suite where Claude Haiku/Sonnet 5.5 saturated 4×4 Zebra and <em>n</em>=8, <em>k</em>=3 Transform Portfolios, and where modular controls permitted linear folding. All generator fixes and scaled difficulty tiers are implemented and verified (18/18 unit tests); full-scale runs and H5 iso-parameter ablations will populate the final camera-ready figures and BIC model-comparison tables.
+      </p>
     </section>
 
     <!-- References -->
-    <section class="space-y-2">
+    <section id="sec-refs" class="space-y-2">
       <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">References (Selected — Full 39-Paper Bibliography in <code>paper/references.md</code>)</h2>
       <ol class="list-decimal pl-6 space-y-1 text-xs text-[var(--muted-foreground)]">
+        <li>Barrington, D. A. M. (1989). <em>Bounded-Width Polynomial-Size Branching Programs Recognize Exactly Those Languages in NC<sup>1</sup></em>. JCSS, 38(1):150–164.</li>
         <li>Caldarella et al. (2026). <em>Thinking Past the Answer: Evaluating Harmful Overthinking in Large Reasoning Models</em>. arXiv:2606.02835.</li>
         <li>Hu &amp; Tang (2026). <em>The Winner's Curse in LLM Self-Improvement Loops</em>. arXiv:2610.09239.</li>
         <li>Jiang, Hahn, Zetzsche, &amp; Lin (2025). <em>Softmax Transformers are Turing-Complete</em>. arXiv:2511.20038.</li>
         <li>Koralus &amp; Mascarenhas (2013). <em>The Erotetic Theory of Reasoning</em>. Philosophical Perspectives, 27(1):312–365.</li>
         <li>Lin et al. (2025). <em>ZebraLogic: On the Scaling Limits of LLMs for Logical Reasoning</em>. ICML 2025. arXiv:2502.01100.</li>
+        <li>Liu, Ash, Goel, Krishnamurthy, &amp; Zhang (2023). <em>Transformers Learn Shortcuts to Automata</em>. ICLR 2023. arXiv:2210.10749.</li>
         <li>Merrill &amp; Sabharwal (2024). <em>The Expressive Power of Transformers with Chain of Thought</em>. ICLR 2024. arXiv:2310.07923.</li>
+        <li>Merrill, Petty, &amp; Sabharwal (2024). <em>The Illusion of State in State-Space Models</em>. ICML 2024. arXiv:2404.08819.</li>
         <li>Ni et al. (2026). <em>The Flexibility Trap: Rethinking the Value of Arbitrary Order in Diffusion Language Models</em>. ICML 2026. arXiv:2601.15165.</li>
         <li>Richardson, Kearns, Moss, Wang-Maścianica, &amp; Koralus (2026). <em>Theory-Grounded Evaluation of Human-Like Fallacy Patterns in LLM Reasoning</em>. ICLR 2026. arXiv:2506.11128.</li>
         <li>Sanford, Hsu, &amp; Telgarsky (2023). <em>Representational Strengths and Limitations of Transformers</em>. NeurIPS 2023. arXiv:2306.02896.</li>
@@ -298,149 +633,146 @@
       </ol>
     </section>
 
+    <!-- Appendix A -->
+    <section id="appendix-a" class="pt-6 border-t-2 border-[var(--border)] space-y-5">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-blue-400">Appendix A</div>
+        <h2 class="text-xl font-bold pb-1">Formal CoT-RASP(<em>L</em>, <em>W</em>, <em>T<sub>max</sub></em>, <em>ε</em>) Framework, Explicit RASP-L Programs &amp; Proof Sketches</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          This appendix formalizes the <strong>Resource-Bounded CoT-RASP</strong> machine model referenced in Section 2, gives three explicit RASP-L constructions for the single-pass solvable regimes (Proposition 1), and provides proof sketches for Propositions 1–3.
+        </p>
+      </div>
+
+      <!-- A.1 -->
+      <div class="space-y-2.5 text-sm">
+        <h3 class="text-base font-bold">A.1 Machine Model: CoT-RASP(<em>L</em>, <em>W</em>, <em>T<sub>max</sub></em>, <em>ε</em>)</h3>
+        <p>
+          Building on <strong>RASP-L</strong> (Zhou et al., ICLR 2024) and <strong>C-RASP / CoT C-RASP</strong> (Yang &amp; Chiang, COLM 2024; Jiang et al., 2025), we define a <strong>Resource-Bounded CoT-RASP</strong> machine <span class="eq-block">M(L, W, T<sub>max</sub>, ε)</span> over token sequences <span class="eq-block">x = (x<sub>1</sub>, …, x<sub>n</sub>) ∈ Σ<sup>n</sup></span>:
+        </p>
+        <ol class="list-decimal pl-6 space-y-2">
+          <li>
+            <strong>Single-Pass Causal RASP-L Primitive:</strong> Each forward pass consists of <em>L</em> layers operating on <em>W</em>-dimensional (or <em>O</em>(<em>W</em>)-bit-capacity) per-position residual streams <span class="eq-block">s<sub>i</sub><sup>(ℓ)</sup></span> via:
+            <ul class="list-disc pl-5 mt-1 space-y-0.5 text-xs sm:text-sm">
+              <li><strong>Causal Pairwise Selectors:</strong> <span class="eq-block">sel(q(s<sub>i</sub>), k(s<sub>j</sub>)) ∈ {0, 1}</span> for <em>j</em> ≤ <em>i</em> (or softmax-normalized attention weights over <em>j</em> ≤ <em>i</em>);</li>
+              <li><strong>Counting / Mean Aggregates:</strong> <span class="eq-block">agg(sel, v(s))</span> computing bounded counts or averages over attended positions;</li>
+              <li><strong>Elementwise MLPs:</strong> <span class="eq-block">s<sub>i</sub><sup>(ℓ+1)</sup> = φ<sub>ℓ</sub>(s<sub>i</sub><sup>(ℓ)</sup>, agg<sub>1</sub>, …, agg<sub>H</sub>)</span>.</li>
+            </ul>
+          </li>
+          <li>
+            <strong>Autoregressive CoT Iteration (<em>T</em> ≤ <em>T<sub>max</sub></em>):</strong> At step <em>t</em> = 1, …, <em>T</em>, <em>M</em> runs one <em>L</em>-layer causal pass over <span class="eq-block">(x<sub>1</sub>, …, x<sub>n</sub>, y<sub>1</sub>, …, y<sub>t−1</sub>)</span> and emits token <em>y<sub>t</sub></em> from the final stream <span class="eq-block">s<sub>n+t−1</sub><sup>(L)</sup></span>, terminating with an answer in at most <em>T<sub>max</sub></em> generated tokens.
+          </li>
+          <li>
+            <strong>Finite-Precision / Shortcutting Error (<em>ε</em> ≥ 0):</strong>
+            <ul class="list-disc pl-5 mt-1 space-y-0.5 text-xs sm:text-sm">
+              <li>Each serialized atomic state transition incurs independent failure probability <em>ε</em> ∈ [0, 1).</li>
+              <li>For a scalar evaluation <em>f</em>(<em>S</em>) requiring <em>c<sub>eval</sub></em> exact sequential transitions, estimating <em>f</em>(<em>S</em>) in <em>τ</em> &lt; <em>c<sub>eval</sub></em> / <em>L</em> CoT tokens produces a noisy estimate <span class="eq-block">f̂(S) = f(S) + η(τ, c<sub>eval</sub>)</span> with variance <span class="eq-block">σ<sup>2</sup>(τ, c<sub>eval</sub>) &gt; 0</span> strictly decreasing in <em>τ</em> and strictly increasing in <em>c<sub>eval</sub></em>.</li>
+            </ul>
+          </li>
+        </ol>
+      </div>
+
+      <!-- A.2 -->
+      <div class="space-y-4 text-sm">
+        <h3 class="text-base font-bold">A.2 Explicit RASP-L Programs for Single-Pass Solvable Regimes (Proposition 1)</h3>
+
+        <div class="space-y-1.5">
+          <div class="font-semibold">Program A.1 — Modular Subset Selection (<em>d</em> = 1, <em>c<sub>depth</sub></em> = 1) · Depth <em>L</em> = 2</div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-1">Input tokens encode items <em>i</em> ∈ {1, …, <em>n</em>} with scalar unary weights <em>w<sub>i</sub></em> and tie-breaking index <em>i</em>.</p>
+          <div class="code-block"># Layer 1: Compute exact rank of every item via pairwise counting selector
+higher_sel = select(key=w, query=w, pred=lambda k_w, q_w: k_w &gt; q_w)
+tie_sel    = select(key=(w, idx), query=(w, idx),
+                    pred=lambda k, q: (k[0] == q[0]) and (k[1] &lt; q[1]))
+rank       = count(higher_sel) + count(tie_sel)          # 0-indexed exact rank in [0, n-1]
+
+# Layer 2: Emit the k items with rank &lt; k (one per output slot t = 0..k-1)
+is_t_th    = select(key=rank, query=output_slot_t, pred=lambda r, t: r == t)
+selected_t = aggregate(is_t_th, item_id)                 # Exact optimal S* with Delta_greedy = 0</div>
+          <p class="text-xs text-[var(--muted-foreground)]"><em>Complexity:</em> <em>L</em> = 2 layers, <em>W</em> = <em>O</em>(log <em>n</em>) bits per stream, <em>T</em> = 0 CoT tokens.</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="font-semibold">Program A.2 — Pairwise Match-2 over 𝔽<sub><em>q</em></sub><sup><em>m</em></sup> (<em>k</em> = 2, <em>c</em> = 1) · Depth <em>L</em> = 2</div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-1">Input tokens encode distinct board vectors <em>v<sub>1</sub>, …, v<sub>n</sub></em> ∈ 𝔽<sub><em>q</em></sub><sup><em>m</em></sup> with a unique pair {<em>v<sub>i*</sub>, v<sub>j*</sub></em>} satisfying <em>v<sub>i*</sub></em> + <em>v<sub>j*</sub></em> ≡ <strong>0</strong> (mod <em>q</em>).</p>
+          <div class="code-block"># Layer 1: Pairwise exact additive-inverse selector (native to O(1)-width bilinear attention)
+neg_v       = elementwise(v, lambda vec: tuple((-x) % q for x in vec))
+partner_sel = select(key=v, query=neg_v, pred=lambda k, q_vec: k == q_vec)
+has_partner = (count(partner_sel) &gt;= 1) and (v != neg_v)  # 1 iff token i belongs to the unique Match-2 pair
+partner_id  = aggregate(partner_sel, item_id)
+
+# Layer 2: Route the two matched tokens (has_partner == 1) to output slots 0 and 1
+match_sel   = select(key=has_partner, query=1, pred=lambda hp, _: hp == 1)
+# Output slot 0 reads min(matched ids); output slot 1 reads its partner_id</div>
+          <p class="text-xs text-[var(--muted-foreground)]"><em>Complexity:</em> <em>L</em> = 2 layers, <em>W</em> = <em>O</em>(<em>m</em> log <em>q</em> + log <em>n</em>) bits, <em>T</em> = 0 CoT tokens.</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="font-semibold">Program A.3 — Bounded-Depth AC-3 / Unit-Propagation Zebra (<code>backtracks = 0</code>) · Depth <em>L</em> = 2<em>D</em></div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-1">Encode the <em>N</em> × <em>M</em> grid variables <em>u</em> ∈ <em>V</em> as tokens carrying a bitmask domain <em>d<sub>u</sub></em><sup>(<em>r</em>)</sup> ∈ {0, 1}<sup><em>N</em></sup> initialized to 1<sup><em>N</em></sup>, plus clue tokens encoding binary relations (<em>u</em>, <em>v</em>, rel).</p>
+          <div class="code-block"># Initialize (Layer 0): Apply unary pos/not_pos masks directly to d_u^(0)
+# Repeat for propagation rounds r = 1 .. D (2 RASP-L layers per round):
+
+# Layer 2r - 1 (AllDifferent singleton &amp; hidden-single elimination within each category):
+same_cat_single = select(key=(cat, is_singleton(d)), query=cat,
+                         pred=lambda k, q: (k[0] == q) and k[1])
+taken_mask      = bitwise_or_aggregate(same_cat_single, d)   # houses claimed by other singletons
+d_mid           = d &amp; ~taken_mask if not is_singleton(d) else d
+
+# Layer 2r (Binary clue arc-consistency: same, not_same, left_of, imm_left, next_to):
+# Each variable token u attends to clue-linked neighbors v and intersects d_mid[u] with
+# the relational image R(d_mid[v]) (e.g., bit-shift &lt;&lt;1 for imm_left, (&lt;&lt;1 | &gt;&gt;1) for next_to).
+supported_mask  = bitwise_and_aggregate(clue_neighbor_sel, rel_image(d_mid_neighbor))
+d_next          = d_mid &amp; supported_mask</div>
+          <p class="text-xs text-[var(--muted-foreground)]"><em>Complexity:</em> Each AC-3 propagation round compiles into 2 RASP-L layers of width <em>W</em> = <em>O</em>(<em>N</em> + log(<em>NM</em>)). Any <code>backtracks = 0</code> Zebra puzzle solvable in <em>D</em> ≤ <em>L</em> / 2 rounds is solved at <em>T</em> = 0; for <em>D</em> &gt; <em>L</em> / 2, it requires <em>T</em> = Θ(<em>D</em> / <em>L</em>) CoT tokens.</p>
+        </div>
+      </div>
+
+      <!-- A.3 -->
+      <div class="space-y-4 text-sm">
+        <h3 class="text-base font-bold">A.3 Proof Sketches for Propositions 1–3</h3>
+
+        <div class="prop-box rounded p-4 space-y-2">
+          <div class="font-bold">Proposition 1 (Single-Pass Width &amp; Depth Walls, <em>T</em> = 0)</div>
+          <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm">
+            <li><strong>Positive side:</strong> Follows directly from explicit Programs A.1, A.2, and A.3.</li>
+            <li><strong>Width Wall (<em>k</em> ≥ 3 Match-<em>k</em>, <code>backtracks ≥ 1</code> Zebra, frustrated Δ<sub>greedy</sub> &gt; 0):</strong>
+              By reduction from <code>Match3</code> (Sanford, Hsu, &amp; Telgarsky, NeurIPS 2023, Theorem 3), deciding whether <em>n</em> tokens in 𝔽<sub><em>q</em></sub><sup><em>m</em></sup> contain a triple summing to <strong>0</strong> requires single-layer attention capacity <em>H</em> · <em>d<sub>head</sub></em> = Ω(<em>n</em>) via a two-party set-disjointness communication lower bound across the sequence split—generalizing immediately to <em>k</em> ≥ 3 by padding <em>k</em>−3 fixed zero-sum tokens. On <code>backtracks ≥ 1</code> Zebra, once AC-3 reaches a non-singleton fixed point, every local relational aggregate is invariant across at least two partial worlds; resolving global consistency reduces to 3-SAT / CSP satisfiability, lying outside TC<sup>0</sup> (unless NP ⊆ TC<sup>0</sup>) and thus unsolvable in fixed depth <em>L</em> and width <em>O</em>(log <em>n</em>).</li>
+            <li><strong>Depth Wall (<em>c<sub>depth</sub></em> &gt; <em>L</em>):</strong> For non-solvable group word problems (<em>S</em><sub>5</sub>; Barrington, 1989; Merrill, Petty, &amp; Sabharwal, 2024; Liu et al., 2023), composing <em>c<sub>depth</sub></em> permutations is NC<sup>1</sup>-complete and admits no constant-depth TC<sup>0</sup> shortcut (under TC<sup>0</sup> ⊊ NC<sup>1</sup>). Likewise, non-commutative parity-dependent <code>osc</code> transforms require Ω(<em>c<sub>depth</sub></em> / <em>L</em>) serial compositions.</li>
+          </ul>
+        </div>
+
+        <div class="prop-box rounded p-4 space-y-2">
+          <div class="font-bold">Proposition 2 (Multiplicative Iso-Budget Token Law, <em>ε</em> = 0)</div>
+          <p class="text-xs sm:text-sm mb-1">
+            Suppose an iterated <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, 0)</span> machine evaluates candidates in a frustrated space where <em>N<sub>eff</sub></em> distinct candidate subsets survive single-pass pruning, and each candidate requires evaluating <em>c<sub>worlds</sub></em> independent input worlds of non-shortcuttable sequential depth <em>c<sub>depth</sub></em>:
+          </p>
+          <ol class="list-decimal pl-5 space-y-1 text-xs sm:text-sm">
+            <li>Evaluating one world of one candidate requires at least ⌈<em>c<sub>depth</sub></em> / <em>L</em>⌉ sequential forward passes (each emitting at least one state-checkpoint token readable by downstream layers).</li>
+            <li>Evaluating <em>c<sub>worlds</sub></em> independent worlds aggregated by min<sub><em>w</em></sub> <em>f</em>(<em>S</em>, <em>w</em>) cannot omit any world without losing worst-case exactness (by an adversary planting a focal-world trap on any omitted world <em>w*</em>), multiplying per-candidate tokens by Θ(<em>c<sub>worlds</sub></em>).</li>
+            <li>Without shared substructure (frustrated / non-submodular objective with Δ<sub>greedy</sub> &gt; 0), each of the <em>N<sub>eff</sub></em> unpruned candidates must be evaluated separately, yielding:</li>
+          </ol>
+          <div class="math-display">
+            T*  =  Θ( N<sub>eff</sub>  ×  c<sub>worlds</sub>  ×  max(1, c<sub>depth</sub> / L) )
+          </div>
+          <p class="text-xs sm:text-sm mb-0">
+            Holding <em>T*</em> ≤ <em>T<sub>max</sub></em> carves the <strong>rectangular-hyperbola iso-budget frontier</strong> <span class="eq-block">N<sub>eff</sub> · c ≈ κ T<sub>max</sub></span> (Schematic 1).
+          </p>
+        </div>
+
+        <div class="prop-box rounded p-4 space-y-2">
+          <div class="font-bold">Proposition 3 (Finite-Budget Cliffs &amp; Endogenous Within-Trace Optimizer's Curse, <em>ε</em> &gt; 0)</div>
+          <ol class="list-decimal pl-5 space-y-1.5 text-xs sm:text-sm">
+            <li><strong>Serial Satisfaction Cliff (Set, Zebra):</strong> If each serialized step of a length-<em>T*</em> chain succeeds independently with probability 1 − <em>ε</em> (and unrecovered errors corrupt downstream state), end-to-end exact accuracy is bounded above by (1 − <em>ε</em>)<sup><em>T*</em></sup> ≈ exp(−<em>ε T*</em>), transitioning sharply around <em>T*</em> ~ 1/<em>ε</em>. At identical grid size <em>N</em> × <em>M</em>, <code>backtracks = 0</code> has linear <em>T*</em> = <em>O</em>(<em>D</em>), whereas <code>backtracks ≥ 1</code> multiplies <em>T*</em> by the explored branch count, producing a steeper cliff at the exact same (<em>N</em>, <em>M</em>).</li>
+            <li><strong>Endogenous Breadth–Depth Trade-Off &amp; Within-Trace Optimizer's Curse:</strong> Suppose a model evaluates <em>M</em> candidates inside fixed budget <em>T<sub>max</sub></em>, allocating <em>τ</em> = <em>T<sub>max</sub></em> / <em>M</em> tokens per candidate, with noisy self-scores <span class="eq-block">f̂(S<sub>i</sub>) = f(S<sub>i</sub>) + η<sub>i</sub></span> and Var(<em>η<sub>i</sub></em>) = <em>σ</em><sup>2</sup>(<em>τ</em>, <em>c</em>) increasing as <em>τ</em> falls below <em>c</em> / <em>L</em>. By Smith &amp; Winkler (2006, Theorem 1), for <em>Ŝ</em> = argmax<sub><em>i</em></sub> <em>f̂</em>(<em>S<sub>i</sub></em>), expected post-decision surprise satisfies:
+              <div class="math-display">
+                E[ f̂(Ŝ) − f(Ŝ) ]  &gt;  0   (≈  σ(T<sub>max</sub> / M, c) · √(2 ln M)  under Gaussian noise)
+              </div>
+              Because <em>τ</em> = <em>T<sub>max</sub></em> / <em>M</em> <em>decreases</em> as <em>M</em> grows, widening search breadth <em>M</em> inside a fixed CoT budget simultaneously increases <strong>both</strong> √(2 ln <em>M</em>) and <em>σ</em>(<em>T<sub>max</sub></em>/<em>M</em>, <em>c</em>), producing an inverted-U accuracy curve in <em>M</em> and causing the model to reject an optimal <em>S*</em> already generated in its trace (<code>Recall@Trace &gt;&gt; Exact</code>). Offloading <em>f</em>(<em>S</em>) to an exact oracle tool sets <em>σ</em>(<em>τ</em>, 1) = 0 (collapsing <em>c</em> → 1), eliminating the Optimizer's Curse whenever <em>S*</em> lies in the model's proposal distribution while exposing pure proposal collapse whenever <em>S*</em> is never queried.
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
   </main>
-
-  <script>
-    function cssVar(name, fallback) {
-      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-    }
-
-    function drawZebraChart() {
-      const c = document.getElementById('figZebra');
-      const ctx = c.getContext('2d');
-      const rect = c.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      c.width = Math.round(rect.width * dpr);
-      c.height = Math.round(rect.height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const W = rect.width, H = rect.height;
-      const pad = { l: 40, r: 12, t: 22, b: 44 };
-      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-      const fg = cssVar('--foreground', '#e5e7eb');
-      const muted = cssVar('--muted-foreground', '#9ca3af');
-      const border = cssVar('--border', '#374151');
-
-      ctx.clearRect(0, 0, W, H);
-      const data = [
-        { name: 'Flash-Lite', b0: 0.50, b1: 0.00, tok: '0%' },
-        { name: 'Qwen3.7-F', b0: 0.92, b1: 0.58, tok: '1.82× tok' },
-        { name: 'Haiku 5.5', b0: 1.00, b1: 1.00, tok: '1.73× tok' },
-        { name: 'Sonnet 5.5', b0: 1.00, b1: 1.00, tok: '1.93× tok' }
-      ];
-
-      // Horizontal grid
-      ctx.strokeStyle = border; ctx.lineWidth = 0.7; ctx.globalAlpha = 0.45;
-      for (const yv of [0, 0.25, 0.5, 0.75, 1.0]) {
-        const py = pad.t + ph * (1 - yv);
-        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-
-      const step = pw / data.length;
-      const bw = Math.min(26, step * 0.30);
-      data.forEach((d, i) => {
-        const cx = pad.l + step * (i + 0.5);
-        const h0 = d.b0 * ph, h1 = d.b1 * ph;
-        ctx.fillStyle = '#10b981';
-        ctx.fillRect(cx - bw - 2, pad.t + ph - h0, bw, h0);
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(cx + 2, pad.t + ph - h1, bw, h1);
-
-        ctx.fillStyle = fg; ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.fillText(d.name, cx, pad.t + ph + 6);
-        ctx.fillStyle = muted; ctx.font = '11px ui-monospace, monospace';
-        ctx.fillText(d.tok, cx, pad.t + ph + 22);
-      });
-
-      // Y ticks & legend
-      ctx.fillStyle = muted; ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
-      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      for (const yv of [0, 0.5, 1.0]) {
-        ctx.fillText(Math.round(yv * 100) + '%', pad.l - 6, pad.t + ph * (1 - yv));
-      }
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillStyle = '#10b981'; ctx.fillRect(pad.l, 4, 10, 10);
-      ctx.fillStyle = fg; ctx.fillText('B=0 (AC-3)', pad.l + 14, 3);
-      ctx.fillStyle = '#ef4444'; ctx.fillRect(pad.l + 96, 4, 10, 10);
-      ctx.fillStyle = fg; ctx.fillText('B≥1 (Branching)', pad.l + 110, 3);
-    }
-
-    function drawMatchKChart() {
-      const c = document.getElementById('figMatchK');
-      const ctx = c.getContext('2d');
-      const rect = c.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      c.width = Math.round(rect.width * dpr);
-      c.height = Math.round(rect.height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const W = rect.width, H = rect.height;
-      const pad = { l: 40, r: 14, t: 24, b: 36 };
-      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-      const fg = cssVar('--foreground', '#e5e7eb');
-      const muted = cssVar('--muted-foreground', '#9ca3af');
-      const border = cssVar('--border', '#374151');
-
-      ctx.clearRect(0, 0, W, H);
-      ctx.strokeStyle = border; ctx.lineWidth = 0.7; ctx.globalAlpha = 0.45;
-      for (const yv of [0, 0.25, 0.5, 0.75, 1.0]) {
-        const py = pad.t + ph * (1 - yv);
-        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-
-      const xs = [2, 3, 4];
-      const toX = (k) => pad.l + ((k - 2) / 2) * pw * 0.86 + pw * 0.07;
-      const toY = (v) => pad.t + ph * (1 - v);
-
-      const series = [
-        { label: 'Haiku direct', color: '#94a3b8', dash: [4, 3], ys: [0.60, 0.10, 0.00] },
-        { label: 'Flash-Lite CoT', color: '#f59e0b', dash: [], ys: [0.90, 0.20, 0.00] },
-        { label: 'Qwen3.7 CoT', color: '#3b82f6', dash: [], ys: [1.00, 0.90, 0.00] },
-        { label: 'Sonnet 5.5 CoT', color: '#10b981', dash: [], ys: [1.00, 1.00, 0.90] }
-      ];
-
-      series.forEach((s) => {
-        ctx.strokeStyle = s.color; ctx.lineWidth = 2.2; ctx.setLineDash(s.dash);
-        ctx.beginPath();
-        xs.forEach((k, idx) => {
-          const px = toX(k), py = toY(s.ys[idx]);
-          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        });
-        ctx.stroke();
-        ctx.setLineDash([]);
-        xs.forEach((k, idx) => {
-          ctx.beginPath(); ctx.arc(toX(k), toY(s.ys[idx]), 4, 0, Math.PI * 2);
-          ctx.fillStyle = s.color; ctx.fill();
-        });
-      });
-
-      ctx.fillStyle = muted; ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      xs.forEach((k) => ctx.fillText(`k = ${k}`, toX(k), pad.t + ph + 8));
-
-      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      for (const yv of [0, 0.5, 1.0]) {
-        ctx.fillText(Math.round(yv * 100) + '%', pad.l - 6, toY(yv));
-      }
-
-      // Compact inline legend at top
-      let lx = pad.l;
-      ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      series.forEach((s) => {
-        ctx.fillStyle = s.color; ctx.fillRect(lx, 5, 9, 9);
-        ctx.fillStyle = fg; ctx.fillText(s.label, lx + 12, 4);
-        lx += ctx.measureText(s.label).width + 20;
-      });
-    }
-
-    function drawAll() { drawZebraChart(); drawMatchKChart(); }
-    window.addEventListener('resize', drawAll);
-    window.addEventListener('themechange', drawAll);
-    drawAll();
-  </script>
 </body>
 </html>

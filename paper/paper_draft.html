@@ -86,7 +86,7 @@
     <!-- Title Header -->
     <header class="text-center pb-6 border-b border-[var(--border)] space-y-3">
       <div class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
-        Working Draft · Pilot Data (N = 1,498 Evals, $2.88 Spend) · 5 Figures + Full Appendix A
+        Working Draft · Pilot Data (N = 1,498 Evals, $2.88 Spend) · 5 Figures + Appendices A–E
       </div>
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
         Resource-Bounded CoT-RASP: Explaining LLM Reasoning Cliffs via Selection Breadth and Evaluation Complexity
@@ -95,6 +95,19 @@
         Andrew Keenan Richardson<sup>1</sup> · <em>[Additional Co-Authors TBD]</em><br />
         <span class="text-xs"><sup>1</sup>Working Draft — JSTR Project · December 2026</span>
       </p>
+      <nav class="flex flex-wrap justify-center gap-x-3.5 gap-y-1 text-xs text-blue-400 pt-1">
+        <a href="#sec-intro" class="hover:underline">1. Intro</a>
+        <a href="#sec-theory" class="hover:underline">2. Compute Model</a>
+        <a href="#sec-organisms" class="hover:underline">3. Tasks</a>
+        <a href="#sec-python-task" class="hover:underline">3.1 Python Task</a>
+        <a href="#sec-results" class="hover:underline">4. Pilot Results</a>
+        <a href="#sec-discussion" class="hover:underline">5. Discussion</a>
+        <a href="#appendix-a" class="hover:underline">App. A (Proofs)</a>
+        <a href="#appendix-b" class="hover:underline">App. B (Domain Map)</a>
+        <a href="#appendix-c" class="hover:underline">App. C (Glossary)</a>
+        <a href="#appendix-d" class="hover:underline">App. D (Task Visuals)</a>
+        <a href="#appendix-e" class="hover:underline">App. E (Compute vs Tokens)</a>
+      </nav>
       <nav class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-blue-400 pt-1">
         <a href="#sec-intro" class="hover:underline">1. Intro</a>
         <a href="#sec-theory" class="hover:underline">2. CoT-RASP Theory</a>
@@ -103,7 +116,6 @@
         <a href="#sec-results" class="hover:underline">4. Pilot Results (Figs 1–4)</a>
         <a href="#sec-discussion" class="hover:underline">5. Discussion</a>
         <a href="#appendix-a" class="hover:underline">Appendix A (Proofs &amp; RASP-L)</a>
-        <a href="#appendix-b" class="hover:underline">Appendix B (Cross-Domain Mapping)</a>
       </nav>
     </header>
 
@@ -111,14 +123,14 @@
     <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-5 space-y-2">
       <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Abstract</h2>
       <p class="text-sm">
-        Prior work on large language model (LLM) reasoning splits into two disconnected regimes: formal expressivity results prove that unbounded Chain-of-Thought (CoT) makes transformers Turing-complete (<em>CoT C-RASP</em>; Merrill &amp; Sabharwal, 2024; Jiang et al., 2025), while empirical benchmarks (<em>ZebraLogic</em>; Lin et al., 2025) document abrupt accuracy cliffs as coarse puzzle size grows—without explaining <em>where</em> or <em>why</em> finite-budget models break.
+        Prior work on large language model (LLM) reasoning splits into two disconnected stories: theoretical proofs show that unbounded Chain-of-Thought (CoT) makes transformers Turing-complete (Merrill &amp; Sabharwal, 2024; Jiang et al., 2025), while empirical benchmarks (<em>ZebraLogic</em>; Lin et al., 2025) document sudden accuracy cliffs as puzzle size grows—without explaining <em>where</em> or <em>why</em> finite-budget models break.
       </p>
       <p class="text-sm">
-        We bridge both literatures with <strong>Resource-Bounded CoT-RASP</strong>, <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, ε)</span>, an iterated causal RASP-L/C-RASP machine with layer depth <em>L</em>, residual width <em>W</em>, CoT token budget <em>T<sub>max</sub></em>, and per-step error <em>ε</em>. Under the <strong>Joint Selection Theory of Reasoning (JSTR)</strong>, we decompose reasoning difficulty into <strong>Effective Selection Breadth</strong> (<em>N<sub>eff</sub></em>) and <strong>Single-Candidate Evaluation Complexity</strong> (<em>c</em> = (<em>c<sub>depth</sub></em>, <em>c<sub>worlds</sub></em>, <em>c<sub>arity</sub></em>)). Evaluating four non-redundant model organisms across 7 model/budget regimes (1,498 initial pilot evaluations) reveals four core phenomena:
-        (1) <strong>Fixed-grid 4×4 Zebra</strong> splits sharply across AC-3 propagation (<code>B=0</code>) vs. irreducible branching (<code>B≥1</code>) at <em>identical</em> grid size and clue count (50%→0% on Gemini 2.5 Flash-Lite; 92%→58% + 1.82× tokens on Qwen 3.7 Flash; 1.73–1.93× tokens even at 100% accuracy on Claude Haiku/Sonnet 5.5);
-        (2) <strong>Match-<em>k</em> / Set</strong> exposes a universal single-pass width cliff at <em>k</em>=2→3 (60%→10% on Claude Haiku 5.5 direct; 30%→0% on Qwen 3.7 Flash direct) and a CoT cliff at <em>k</em>=3→4 (90%→0% on Qwen 3.7 Flash);
-        (3) <strong>Python Transform Portfolio</strong> (+ isomorphic Chemical Reaction transfer) drives a 6–8× token jump under frustration, severe multi-world collapse (50%→0% on Qwen 3.7 Flash for <em>c<sub>worlds</sub></em>=1→2), and a wide endogenous <code>Recall@Trace &gt;&gt; Exact</code> gap (60%→25% on Qwen 3.7 Flash; 35%→22% on Gemini 2.5 Flash-Lite); and
-        (4) <strong>Tool-Offload (<em>c</em>→1)</strong> splits failures into <em>Verification-Limited</em> (Claude Haiku 5.5 direct jumps 0%→38%) vs. <em>Proposal-Limited</em> regimes, uncovering <em>Tool-Induced Cognitive Offloading</em> where Gemini Flash-Lite executes 12/12 syntactically valid calls yet burns its entire budget on unpruned lexicographic search.
+        We bridge both literatures with <strong>Resource-Bounded CoT-RASP</strong>, modeling a reasoning LLM with fixed layer depth, hidden width, finite CoT token budget, and per-step error. Under the <strong>Joint Selection Theory of Reasoning (JSTR)</strong>, a task's abstract compute requirement multiplies three orthogonal quantities: the number of coupled candidate options that survive greedy pruning (<code>num_effective_candidates</code>), the number of alternative starting scenarios that must be held open simultaneously (<code>num_worlds</code>), and the sequential execution steps needed to evaluate one candidate (<code>serial_steps_per_eval</code>). Because we generate tasks with known theoretical compute cost, we track both <strong>accuracy</strong> and <strong>realized CoT token usage (<code>tokens_used</code>)</strong> across 1,498 initial pilot evaluations:
+        (1) on <strong>logic-grid puzzles of identical size and clue count</strong>, puzzles requiring even a single hypothetical guess-and-backtrack drop accuracy sharply on mid-tier models and nearly double token usage (1.73×–1.93×) even on 100%-accurate frontier models;
+        (2) on <strong>Set / Match-<em>k</em> card matching</strong>, direct answering collapses universally when moving from pairs to triples, while CoT unlocks triples via pair-lookup before hitting a brick wall at quadruples;
+        (3) on <strong>Python Transform Portfolios</strong> (choosing <em>k</em> small functions whose synergy beats greedy choices across sequential loop cycles and multiple test inputs), synergy-coupled tasks multiply token spend 6–8× and expose a wide scratchpad-vs-selection gap where models find the true optimum inside their thinking trace (60% of the time on Qwen 3.7 Flash) yet mis-score and discard it (25% final accuracy); and
+        (4) giving models an <strong>exact evaluator tool</strong> reveals <strong>Tool-Induced Cognitive Offloading</strong>: while the tool rescues verification-limited Claude Haiku 5.5 direct (0%→38%), weaker Gemini 2.5 Flash-Lite executes 12/12 syntactically valid calls yet stops analyzing the functions altogether, burning its entire call budget on naive lexicographic brute-force.
       </p>
     </section>
 
@@ -138,17 +150,28 @@
 
     <!-- Section 2 -->
     <section id="sec-theory" class="space-y-4">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">2. Formal Framework: Resource-Bounded CoT-RASP</h2>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">2. Formal Framework: Abstract Compute &amp; Resource-Bounded CoT-RASP</h2>
       <p>
-        We model a reasoning LLM as an iterated causal RASP-L/C-RASP machine <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, ε)</span> parameterized by fixed layer depth <em>L</em>, residual-stream width <em>W</em>, CoT token budget <em>T<sub>max</sub></em>, and per-step / shortcutting error rate <em>ε</em>. Given a selection task <span class="eq-block">S* = argmax<sub>S ∈ F</sub> f(S)</span>, we factor difficulty into:
+        To predict when a reasoning model will fail—and how many thinking tokens it must spend to succeed—we model an LLM as an iterated finite-depth transformer <span class="eq-block">CoT-RASP(model_layers, model_width, token_budget, step_error)</span> (abbreviated <span class="eq-block">(L, W, T<sub>max</sub>, ε)</span> in formal proofs; see <a href="#appendix-c" class="text-blue-400 underline">Appendix C</a> for a full glossary).
       </p>
+      <p>
+        Given a joint-selection problem—pick the best subset or assignment <code>S*</code> from a candidate space—we decompose its <strong>abstract compute requirement</strong> into the product of three independently tunable factors:
+      </p>
+      <div class="math-display">
+        abstract_compute  =  num_effective_candidates  ×  num_worlds  ×  serial_steps_per_eval
+      </div>
+      <div class="math-display">
+        min_cot_tokens    =  Θ( num_effective_candidates  ×  num_worlds  ×  max(1, serial_steps_per_eval / model_layers) )
+      </div>
       <ul class="list-disc pl-6 space-y-1.5 text-sm">
-        <li><strong>Effective Selection Breadth <em>N<sub>eff</sub>(n, k, d, Δ<sub>greedy</sub>)</em>:</strong> number of coupled candidates or branches surviving single-pass RASP-L pruning, where <span class="eq-block">Δ<sub>greedy</sub> = f* − f<sub>greedy</sub></span> quantifies frustration.</li>
-        <li><strong>Single-Candidate Evaluation Complexity <em>c = (c<sub>depth</sub>, c<sub>worlds</sub>, c<sub>arity</sub>)</em>:</strong>
-          (i) <em>c<sub>depth</sub></em>: serial state transitions in one deterministic world;
-          (ii) <em>c<sub>worlds</sub></em>: simultaneous alternative worlds / disjunctive branches (ETR);
-          (iii) <em>c<sub>arity</sub></em>: within-step interaction order and aggregation precision.</li>
+        <li><strong><code>num_effective_candidates</code> (symbol <em>N<sub>eff</sub></em>):</strong> How many coupled candidate subsets or search branches survive quick greedy pruning. When items are independent (<em>modular / greedy-solvable</em>), greedy selection finds the optimum immediately (<code>num_effective_candidates ≈ 1</code>). When items have strong synergy combos or conflicts (<em>frustrated / non-greedy</em>, measured by <code>greedy_gap = optimal_score − greedy_score &gt; 0</code>), many combinations must be tested jointly.</li>
+        <li><strong><code>num_worlds</code> (symbol <em>c<sub>worlds</sub></em>):</strong> How many distinct initial scenarios, test inputs, or hypothetical branches must be held open and checked simultaneously (e.g., maximizing the worst-case score across 2 or 4 initial test cases).</li>
+        <li><strong><code>serial_steps_per_eval</code> (symbol <em>c<sub>depth</sub></em>):</strong> How many sequential, non-shortcuttable state updates are needed to evaluate a single candidate in a single world (e.g., running a Python loop for <code>loop_cycles = 1, 2, 4, 8</code> iterations, or applying sequential permutations).</li>
+        <li><strong><code>interaction_arity</code> (symbol <em>c<sub>arity</sub></em>):</strong> How many items interact simultaneously inside a single step or rule (e.g., checking a 3-card Set vs. a 2-card pair).</li>
       </ul>
+      <p class="text-xs text-[var(--muted-foreground)]">
+        Because we construct every task synthetically, we can compute <code>abstract_compute</code> directly from the task parameters and compare it against each model's realized <code>tokens_used</code>—even when accuracy is 100% (see <a href="#appendix-e" class="text-blue-400 underline">Appendix E</a>).
+      </p>
 
       <!-- Conceptual Schematic Figure -->
       <figure class="fig-card">
@@ -406,11 +429,14 @@ def f6(x, y): return (x + 9, y - 2) if (x &gt;= 10 and y &gt;= 4) else (x, y + 2
       </div>
     </section>
 
-    <!-- Section 4: Real Pilot Results with All 4 Publication Figures -->
+    <!-- Section 4: Real Pilot Results (Plain-English Rewrite) -->
     <section id="sec-results" class="space-y-6">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Initial Pilot Results (N = 1,498 Evaluations, $2.88 Spend)</h2>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Initial Pilot Results (1,498 Evaluations, $2.88 Total Spend)</h2>
       <p class="text-sm">
-        We evaluated 7 model/budget regimes across 214 standardized prompts via OpenRouter (0 API errors on 6/7 runs; 210/214 valid on Gemini Flash-Lite direct) for a total sweep cost of <strong>$2.88</strong>. Because strong models saturate accuracy at 100% on smaller grids, we treat both <strong>exact accuracy</strong> and <strong>realized CoT token cost (<em>T<sub>used</sub></em>)</strong> as first-class observables of the underlying <span class="eq-block">CoT-RASP</span> complexity law.
+        To test our compute model before committing to a full-scale sweep, we ran a low-cost pilot across <strong>214 generated prompts</strong> spanning four task families (see <a href="#appendix-d" class="text-blue-400 underline">Appendix D</a> for visual diagrams and verbatim prompts of every task). We evaluated 7 model/budget settings via OpenRouter: three models answering <em>directly</em> with no scratchpad (<code>direct</code>) and four models allowed up to 2,048 Chain-of-Thought tokens (<code>thinking_budget = 2048</code>). Six of the seven runs had zero API errors (210/214 valid on Gemini Flash-Lite direct) at a total cost of <strong>$2.88</strong>.
+      </p>
+      <p class="text-sm">
+        Across every task, we measure two things: (1) <strong>exact accuracy</strong>, and (2) <strong><code>tokens_used</code></strong>—how many output/thinking tokens the model spent to reach its answer. Even when strong models hit 100% accuracy on small instances, comparing <code>tokens_used</code> against the task's theoretical <code>abstract_compute</code> still reveals whether the model is paying the predicted compute penalty (see <a href="#appendix-e" class="text-blue-400 underline">Appendix E</a>).
       </p>
 
       <!-- Main Pilot Summary Table -->
@@ -418,94 +444,94 @@ def f6(x, y): return (x + 9, y - 2) if (x &gt;= 10 and y &gt;= 4) else (x, y + 2
         <table>
           <thead>
             <tr class="text-left text-[var(--muted-foreground)]">
-              <th>Model / Regime</th>
+              <th>Model &amp; Thinking Mode</th>
               <th class="text-right">Spend</th>
-              <th class="text-center">Match-<em>k</em> (2/3/4)</th>
-              <th class="text-center"><em>S</em><sub>5</sub> (4/12/24)</th>
-              <th class="text-center">Zebra 4×4 (B=0 vs B≥1)</th>
-              <th class="text-center">Zebra Toks (B=0 / B≥1)</th>
-              <th class="text-center">TP Frust <em>ρ<sub>greedy</sub></em> (d=1/2/4/8)</th>
-              <th class="text-center">Tool (No→Yes)</th>
-              <th class="text-center">Recall→Exact</th>
+              <th class="text-center">Card Matching<br/>(pairs / triples / quads)</th>
+              <th class="text-center">Single-Symbol Tracking<br/>(4 / 12 / 24 steps)</th>
+              <th class="text-center">Logic Grid 4×4<br/>(no-guess vs guess)</th>
+              <th class="text-center">Logic Grid Tokens<br/>(no-guess / guess)</th>
+              <th class="text-center">Python Synergy Score<br/>(1 / 2 / 4 / 8 cycles)</th>
+              <th class="text-center">Python Tool<br/>(No → Yes)</th>
+              <th class="text-center">Found in Trace<br/>→ Picked Final</th>
             </tr>
           </thead>
           <tbody class="font-mono">
             <tr>
               <td class="font-sans font-medium">qwen3.7-flash (direct)</td>
               <td class="text-right">$0.004</td>
-              <td class="text-center">0.30/0.00/0.00</td>
-              <td class="text-center">0.40/0.30/0.20</td>
+              <td class="text-center">0.30 / 0.00 / 0.00</td>
+              <td class="text-center">0.40 / 0.30 / 0.20</td>
               <td class="text-center">0.00 vs 0.00</td>
               <td class="text-center">134 / 249</td>
-              <td class="text-center">-1.55/-1.17/-1.77/-1.53</td>
-              <td class="text-center">0.12→0.00</td>
-              <td class="text-center">0.05→0.07</td>
+              <td class="text-center">-1.55 / -1.17 / -1.77 / -1.53</td>
+              <td class="text-center">0.12 → 0.00</td>
+              <td class="text-center">0.05 → 0.07</td>
             </tr>
             <tr>
               <td class="font-sans font-medium">gemini-2.5-flash-lite (direct)</td>
               <td class="text-right">$0.012</td>
-              <td class="text-center">0.20/0.00/0.00</td>
-              <td class="text-center">0.30/0.00/0.30</td>
+              <td class="text-center">0.20 / 0.00 / 0.00</td>
+              <td class="text-center">0.30 / 0.00 / 0.30</td>
               <td class="text-center">0.00 vs 0.00</td>
               <td class="text-center">111 / 111</td>
-              <td class="text-center">-1.79/-1.02/-1.04/-0.77</td>
-              <td class="text-center">0.12→0.00</td>
-              <td class="text-center">0.02→0.03</td>
+              <td class="text-center">-1.79 / -1.02 / -1.04 / -0.77</td>
+              <td class="text-center">0.12 → 0.00</td>
+              <td class="text-center">0.02 → 0.03</td>
             </tr>
             <tr>
               <td class="font-sans font-medium">claude-haiku-5.5 (direct)</td>
               <td class="text-right">$0.020</td>
-              <td class="text-center">0.60/0.10/0.00</td>
-              <td class="text-center">0.00/0.20/0.10</td>
+              <td class="text-center">0.60 / 0.10 / 0.00</td>
+              <td class="text-center">0.00 / 0.20 / 0.10</td>
               <td class="text-center">0.00 vs 0.00</td>
               <td class="text-center">183 / 189</td>
-              <td class="text-center">-1.61/-1.10/-0.75/-1.34</td>
-              <td class="text-center text-emerald-500 font-semibold">0.00→0.38</td>
-              <td class="text-center">0.00→0.02</td>
+              <td class="text-center">-1.61 / -1.10 / -0.75 / -1.34</td>
+              <td class="text-center text-emerald-500 font-semibold">0.00 → 0.38</td>
+              <td class="text-center">0.00 → 0.02</td>
             </tr>
             <tr>
-              <td class="font-sans font-medium">gemini-2.5-flash-lite (B=2048)</td>
+              <td class="font-sans font-medium">gemini-2.5-flash-lite (CoT)</td>
               <td class="text-right">$0.315</td>
-              <td class="text-center">0.90/0.20/0.00</td>
-              <td class="text-center">0.50/0.70/0.30</td>
+              <td class="text-center">0.90 / 0.20 / 0.00</td>
+              <td class="text-center">0.50 / 0.70 / 0.30</td>
               <td class="text-center font-semibold">0.50 vs 0.00</td>
               <td class="text-center">4808 / 3259</td>
-              <td class="text-center">-0.10/-0.18/-1.27/-3.10</td>
-              <td class="text-center">0.12→0.12</td>
-              <td class="text-center font-semibold">0.35→0.22</td>
+              <td class="text-center">-0.10 / -0.18 / -1.27 / -3.10</td>
+              <td class="text-center">0.12 → 0.12</td>
+              <td class="text-center font-semibold">0.35 → 0.22</td>
             </tr>
             <tr>
-              <td class="font-sans font-medium">qwen3.7-flash (B=2048)</td>
+              <td class="font-sans font-medium">qwen3.7-flash (CoT)</td>
               <td class="text-right">$0.141</td>
-              <td class="text-center font-semibold">1.00/0.90/0.00</td>
-              <td class="text-center">0.90/1.00/1.00</td>
+              <td class="text-center font-semibold">1.00 / 0.90 / 0.00</td>
+              <td class="text-center">0.90 / 1.00 / 1.00</td>
               <td class="text-center font-semibold">0.92 vs 0.58</td>
               <td class="text-center">3715 / 6746</td>
-              <td class="text-center">-1.33/-0.97/-3.60/-4.73</td>
-              <td class="text-center">0.19→0.25</td>
-              <td class="text-center font-semibold">0.60→0.25</td>
+              <td class="text-center">-1.33 / -0.97 / -3.60 / -4.73</td>
+              <td class="text-center">0.19 → 0.25</td>
+              <td class="text-center font-semibold">0.60 → 0.25</td>
             </tr>
             <tr>
-              <td class="font-sans font-medium">claude-haiku-5.5 (B=2048)</td>
+              <td class="font-sans font-medium">claude-haiku-5.5 (CoT)</td>
               <td class="text-right">$0.185</td>
-              <td class="text-center">1.00/1.00/0.90</td>
-              <td class="text-center">1.00/1.00/1.00</td>
+              <td class="text-center">1.00 / 1.00 / 0.90</td>
+              <td class="text-center">1.00 / 1.00 / 1.00</td>
               <td class="text-center">1.00 vs 1.00</td>
               <td class="text-center font-semibold">1426 / 2469</td>
-              <td class="text-center">1.00/0.97/0.91/1.00</td>
-              <td class="text-center">0.94→0.75</td>
-              <td class="text-center">0.87→0.88</td>
+              <td class="text-center">1.00 / 0.97 / 0.91 / 1.00</td>
+              <td class="text-center">0.94 → 0.75</td>
+              <td class="text-center">0.87 → 0.88</td>
             </tr>
             <tr>
-              <td class="font-sans font-medium">claude-sonnet-5.5 (B=2048)</td>
+              <td class="font-sans font-medium">claude-sonnet-5.5 (CoT)</td>
               <td class="text-right">$2.269</td>
-              <td class="text-center">1.00/1.00/0.90</td>
-              <td class="text-center">1.00/1.00/1.00</td>
+              <td class="text-center">1.00 / 1.00 / 0.90</td>
+              <td class="text-center">1.00 / 1.00 / 1.00</td>
               <td class="text-center">1.00 vs 1.00</td>
               <td class="text-center font-semibold">915 / 1766</td>
-              <td class="text-center">1.00/1.00/1.00/1.00</td>
-              <td class="text-center">1.00→1.00</td>
-              <td class="text-center">0.98→0.98</td>
+              <td class="text-center">1.00 / 1.00 / 1.00 / 1.00</td>
+              <td class="text-center">1.00 → 1.00</td>
+              <td class="text-center">0.98 → 0.98</td>
             </tr>
           </tbody>
         </table>
@@ -513,102 +539,127 @@ def f6(x, y): return (x + 9, y - 2) if (x &gt;= 10 and y &gt;= 4) else (x, y + 2
 
       <!-- Finding 1 + Figure 1 -->
       <div class="space-y-3">
-        <h3 class="text-base font-bold">4.1 Iso-Grid Zebra: Branching Splits Accuracy and Token Cost at Identical Grid Size (H3)</h3>
+        <h3 class="text-base font-bold">4.1 Logic-Grid (Zebra) Puzzles: Why Guessing-and-Backtracking Drives the Cliff—Not Grid Size</h3>
+        <div class="tbd-box rounded p-2.5 text-xs">
+          <strong>[Working-Draft Scope Note]</strong> Zebra logic grids were included in the pilot as Organism 3 to directly test ZebraLogic (Lin et al., 2025). See <a href="#appendix-d" class="text-blue-400 underline">Appendix D.3</a> for a visual example—we can keep this section if it strengthens the story or cut Zebra to focus exclusively on the Python / Set / State-Tracking tasks.
+        </div>
         <p class="text-sm">
-          At strictly fixed 4×4 grid size and 11–12 clues, every tested model family cleanly separates AC-3 propagation (<code>B=0</code>) from irreducible branching (<code>B≥1</code>). Gemini 2.5 Flash-Lite collapses from 50% → 0%; Qwen 3.7 Flash drops from 92% → 58% while spending <strong>1.82×</strong> more tokens; and even ceiling-scoring Claude Haiku 5.5 and Sonnet 5.5 must spend <strong>1.73×</strong> and <strong>1.93×</strong> more tokens to maintain 100% accuracy on <code>B≥1</code>. Even under direct <em>T</em>=0 answering, cell-level accuracy splits cleanly (Haiku: 48% vs. 26%; Qwen 3.7: 36% vs. 2%).
+          In a classic logic-grid ("Zebra") puzzle, you are given 4 houses in a row and 4 attributes per house (Name, Color, Drink, Pet) plus 11–12 relational clues (e.g., <em>"Alice has the Fish"</em>, <em>"Green is directly left of Bob"</em>). Prior work showed that LLM accuracy falls off a cliff on larger grids, but larger grids simultaneously increase prompt length, answer length, and reasoning difficulty.
+        </p>
+        <p class="text-sm">
+          To isolate pure reasoning difficulty, we held grid size (4×4) and clue count (11–12) <strong>strictly identical</strong> and split puzzles into two buckets using an exact constraint solver:
+        </p>
+        <ul class="list-disc pl-6 text-sm space-y-1">
+          <li><strong>No-guess / Propagation-only (<code>backtrack_count = 0</code>):</strong> Every cell can be deduced step-by-step just by crossing out impossible options—like a straight domino chain. You never have to guess.</li>
+          <li><strong>Branching required (<code>backtrack_count ≥ 1</code>):</strong> Simple elimination gets completely stuck with multiple possibilities still open. To solve it, you have to hypothesize a branch (<em>"Suppose Bob is in House 1..."</em>), trace its consequences until hitting a contradiction, and <strong>backtrack</strong> to try the alternative.</li>
+        </ul>
+        <p class="text-sm">
+          Even though both buckets look identical on the surface, every model family separated them sharply (<strong>Figure 1</strong>). Gemini 2.5 Flash-Lite solved 50% of no-guess puzzles but <strong>0%</strong> of branching puzzles. Qwen 3.7 Flash dropped from <strong>92% → 58%</strong> while spending <strong>1.82×</strong> more thinking tokens. Even Claude Haiku 5.5 and Sonnet 5.5—which scored 100% on both buckets—had to spend <strong>1.73×</strong> and <strong>1.93×</strong> as many tokens when backtracking was required.
         </p>
         <figure class="fig-card">
           <div class="fig-canvas-wrap">
             <img src="figures/fig1_iso_grid_zebra.png" alt="Figure 1: Fixed-Grid 4x4 Zebra Propagation vs. Branching Split (B=2048)" />
           </div>
           <figcaption class="fig-caption">
-            <strong>Figure 1 — Fixed-Grid 4×4 Zebra Propagation vs. Branching Split (<em>B</em>=2048).</strong> <em>Left (a):</em> Exact grid match across identical 4×4, 11–12 clue instances stratified strictly by exact AC-3 backtrack count (<code>B=0</code> vs. <code>B≥1</code>). <em>Right (b):</em> Mean completion tokens required to solve each stratum. Even when frontier models saturate accuracy at 100%, token cost surges 1.73×–1.93× across the propagation-to-branching boundary—confirming that the ZebraLogic cliff is driven by holding alternative worlds open rather than surface grid size.
+            <strong>Figure 1 — Identical-Size 4×4 Logic-Grid Puzzles Split by Whether Guessing/Backtracking Is Needed.</strong> <em>Left (a):</em> Exact puzzle accuracy comparing no-guess puzzles (green, <code>backtracks = 0</code>) vs. puzzles that force hypothesis branching (red, <code>backtracks ≥ 1</code>) at identical 4×4 grid size and 11–12 clues. <em>Right (b):</em> Mean thinking tokens spent. Even when frontier models maintain 100% accuracy, token spend jumps 1.73×–1.93× the moment branching is required.
           </figcaption>
         </figure>
       </div>
 
       <!-- Finding 2 + Figure 2 -->
       <div class="space-y-3">
-        <h3 class="text-base font-bold">4.2 Match-<em>k</em> Width Wall vs. <em>S</em><sub>5</sub> Sequential Depth Control (H1 &amp; Prop. 1)</h3>
+        <h3 class="text-base font-bold">4.2 Card Matching (Set / Match-<em>k</em>) vs. Single-Symbol State Tracking</h3>
         <p class="text-sm">
-          Under direct <em>T</em>=0 answering, all three models suffer an immediate width cliff at <em>k</em>=2→3 (Claude Haiku 5.5: 60%→10%; Qwen 3.7 Flash: 30%→0%; Gemini Flash-Lite: 20%→0%). Enabling CoT (<em>B</em>=2048) reveals an exact structural dissociation: Qwen 3.7 Flash discovers the <em>O</em>(<em>n</em>²) pair-lookup collapse on Set (<em>k</em>=3: 90%) and then hits a brick wall at <em>k</em>=4 (<strong>0%</strong>), whereas on the pure serial-depth control (<em>S</em><sub>5</sub> permutation composition with <em>N<sub>eff</sub></em>=1), the same model holds 90%–100% through <em>L</em>=24.
+          Next, we tested the two pure extremes of our compute equation independently. First, in <strong>Card Matching (Match-<em>k</em> / Set)</strong>, the model sees 12 cards described by 4 attributes and must find the unique group of <em>k</em> cards (pairs <em>k</em>=2, Set triples <em>k</em>=3, or quadruples <em>k</em>=4) whose attribute values sum to zero mod 3 (for Set: all same or all different). Checking any one candidate group is instant (1 step), so difficulty comes purely from how many candidate combinations must be searched (<code>num_effective_candidates</code>). Second, in <strong>Single-Symbol State Tracking (<em>S</em><sub>5</sub>)</strong>, there is no search at all (<code>num_effective_candidates = 1</code>): the model simply tracks a single letter from <code>{A, B, C, D, E}</code> through 4, 12, or 24 sequential lookup-table steps.
+        </p>
+        <p class="text-sm">
+          <strong>Figure 2</strong> shows a sharp split between the two axes. When forced to answer <em>without</em> a scratchpad (dashed lines, <code>direct</code>), every model collapses as soon as matching goes from pairs to triples (Haiku: 60%→10%; Qwen 3.7: 30%→0%; Flash-Lite: 20%→0%), matching the theoretical single-pass attention limit. When given Chain-of-Thought, Qwen 3.7 Flash solves 90% of triples (<em>k</em>=3)—because with 3 cards, you can pick any pair and look up the unique third card—and then drops straight to <strong>0%</strong> on quadruples (<em>k</em>=4), where that pair-lookup shortcut blows up. Yet on pure sequential state tracking (panel b), the exact same Qwen 3.7 Flash model scores <strong>90%–100%</strong> all the way to 24 steps.
         </p>
         <figure class="fig-card">
           <div class="fig-canvas-wrap">
             <img src="figures/fig2_match_k_and_s5.png" alt="Figure 2: Match-k Width Wall and S5 vs Z5 Sequential Depth Control" />
           </div>
           <figcaption class="fig-caption">
-            <strong>Figure 2 — Match-<em>k</em> Width Wall &amp; <em>S</em><sub>5</sub> vs. ℤ<sub>5</sub> Sequential Depth Control.</strong> <em>Left (a):</em> Exact match across tuple arity <em>k</em> ∈ {2, 3, 4} showing the universal <em>T</em>=0 cliff at <em>k</em>=2→3 and Qwen 3.7 Flash's CoT pair-lookup collapse followed by a 90%→0% cliff at <em>k</em>=4. <em>Right (b):</em> Non-abelian <em>S</em><sub>5</sub> serial composition (<em>N<sub>eff</sub></em>=1) across lengths <em>L</em> ∈ {4, 12, 24}, separating single-candidate serial depth from multi-candidate selection breadth.
+            <strong>Figure 2 — Pure Candidate-Search Breadth (Card Matching) vs. Pure Sequential Depth (State Tracking).</strong> <em>Left (a):</em> Exact accuracy as tuple size <em>k</em> grows from pairs (2) to triples/Set (3) to quadruples (4). Without CoT (dashed), all models fall off a cliff at <em>k</em>=2→3. With CoT, Qwen 3.7 Flash handles triples (90%) via pair-lookup and then crashes to 0% at quadruples. <em>Right (b):</em> Accuracy tracking a single state symbol across 4, 12, and 24 non-abelian permutation steps—Qwen 3.7 Flash holds 90–100% here, proving its Match-4 collapse is a search-breadth wall rather than a sequential-step wall.
           </figcaption>
         </figure>
       </div>
 
       <!-- Finding 3 + Figure 3 -->
       <div class="space-y-3">
-        <h3 class="text-base font-bold">4.3 Transform Portfolio: Frustration Token Surge, Multi-World Collapse &amp; Endogenous Optimizer's Curse (H1, H2)</h3>
+        <h3 class="text-base font-bold">4.3 Python Transform Portfolio: Synergy Costs, Multi-Input Collapse, and Throwing Away the Right Answer</h3>
         <p class="text-sm">
-          Frustrated Transform Portfolios (Δ<sub>greedy</sub> ≥ 3) trigger a <strong>6–8× token surge</strong> over modular controls even on 100%-accurate Claude Sonnet 5.5 (1,247–1,725 vs. 195–222 tokens) and crash greedy-normalized accuracy <em>ρ<sub>greedy</sub></em> monotonically across <em>c<sub>depth</sub></em> on both Gemini Flash-Lite (−0.10 → −3.10) and Qwen 3.7 Flash (−1.33 → −4.73). Increasing disjunctive worlds <em>c<sub>worlds</sub></em> from 1→2 collapses Qwen 3.7 Flash from 50%→0%. Trace auditing with our upgraded LaTeX-aware final-score parser reveals a sharp endogenous Optimizer's Curse: Qwen 3.7 Flash generates the true optimum <em>S*</em> inside its CoT trace on <strong>60%</strong> of frustrated instances yet selects it only <strong>25%</strong> of the time (Gemini Flash-Lite: <strong>35% → 22%</strong>).
+          Our flagship task (detailed with worked examples in <a href="#sec-python-task" class="text-blue-400 underline">Section 3.1</a>) combines candidate search and multi-step execution: pick 3 of 8 one-line Python functions to maximize the final value of <code>x</code> after running them in a loop for <code>loop_cycles</code> = 1, 2, 4, or 8 iterations. We contrast two regimes:
         </p>
+        <ul class="list-disc pl-6 text-sm space-y-1">
+          <li><strong>Modular (greedy-solvable):</strong> Functions act independently, so picking the 3 individually strongest functions wins (<code>greedy_gap = 0</code>).</li>
+          <li><strong>Frustrated (synergy-coupled):</strong> Individually tempting functions are distractors; the true optimal subset requires pairing a weak-looking "primer" function with threshold "payoff" functions (<code>greedy_gap ≥ 3</code>).</li>
+        </ul>
+        <p class="text-sm">
+          <strong>Figure 3</strong> summarizes three pilot findings across its three panels:
+        </p>
+        <ul class="list-disc pl-6 text-sm space-y-1.5">
+          <li><strong>Panel (a) — Score vs. Loop Depth:</strong> The x-axis is <code>loop_cycles</code> (1, 2, 4, 8 iterations of the Python loop). The y-axis is <code>greedy_normalized_score</code> (labeled <em>ρ<sub>greedy</sub></em> on the plot), where <strong>1.0 = optimal</strong>, <strong>0.0 = tied with naive greedy</strong>, and <strong>negative values = worse than naive greedy</strong>. As loop depth grows on synergy-coupled tasks, both Gemini Flash-Lite (−0.10 → −3.10) and Qwen 3.7 Flash (−1.33 → −4.73) degrade steadily, ending up far worse than greedy. Adding a second starting test input (<code>num_worlds</code>: 1 → 2) drops Qwen 3.7 Flash exact accuracy from <strong>50% → 0%</strong>.</li>
+          <li><strong>Panel (b) — Thinking Tokens Spent:</strong> The y-axis is mean tokens spent. Even when Claude Sonnet 5.5 achieves 100% accuracy on both regimes, synergy-coupled ("frustrated") problems force it to spend <strong>6–8× more thinking tokens</strong> (1,247–1,725 tokens vs. 195–222 tokens on modular controls).</li>
+          <li><strong>Panel (c) — Finding vs. Picking the Optimum (Scratchpad Audit):</strong> Here we compare two bars for each model: <strong>blue (<code>Recall@Trace</code>)</strong> measures how often the model actually wrote down and considered the true optimal 3-function subset somewhere inside its thinking trace; <strong>green (<code>Exact Optimal</code>)</strong> measures how often it actually selected that subset as its final answer. Qwen 3.7 Flash thought of the true best subset on <strong>60%</strong> of frustrated problems—yet submitted it only <strong>25%</strong> of the time (Gemini Flash-Lite: <strong>35% → 22%</strong>). More than half of Qwen's errors come from miscalculating scores inside its own scratchpad and throwing away the right answer it already found (an internal <em>Optimizer's Curse</em>).</li>
+        </ul>
         <figure class="fig-card">
           <div class="fig-canvas-wrap">
             <img src="figures/fig3_transform_portfolio.png" alt="Figure 3: Transform Portfolio Frustration, Token Cost, and Optimizer's Curse" />
           </div>
           <figcaption class="fig-caption">
-            <strong>Figure 3 — Transform Portfolio Frustration, Token Cost &amp; Endogenous Optimizer's Curse (<em>n</em>=8, <em>k</em>=3).</strong> <em>Left (a):</em> Greedy-normalized score <em>ρ<sub>greedy</sub></em> degrades monotonically with sequential evaluation depth <em>c<sub>depth</sub></em> on frustrated instances. <em>Center (b):</em> CoT token spend multiplies 6–8× under frustration even when Sonnet 5.5 maintains 100% accuracy. <em>Right (c):</em> Trace auditing reveals a substantial <code>Recall@Trace &gt;&gt; Exact</code> gap (60% vs. 25% on Qwen 3.7 Flash; 35% vs. 22% on Gemini Flash-Lite), confirming within-trace noisy self-scoring (Proposition 3).
+            <strong>Figure 3 — Python Transform Portfolio (<em>n</em>=8, <em>k</em>=3): Loop Depth, Token Cost, and Scratchpad-vs-Final-Pick Gap.</strong> <em>Left (a):</em> Greedy-normalized score (1.0 = optimal, 0.0 = greedy, &lt;0 = worse than greedy) vs. number of loop cycles (<code>c_depth</code>) on synergy-coupled ("frustrated") tasks. <em>Center (b):</em> Mean completion tokens comparing modular vs. frustrated tasks—even 100%-accurate Sonnet 5.5 spends 6–8× more tokens under frustration. <em>Right (c):</em> Fraction of frustrated tasks where the true optimum appeared in the model's thinking trace (<code>Recall@Trace</code>, blue) vs. was chosen as the final answer (<code>Exact</code>, green), exposing massive within-trace mis-scoring on Qwen 3.7 Flash (60% → 25%) and Flash-Lite (35% → 22%).
           </figcaption>
         </figure>
       </div>
 
       <!-- Finding 4 + Figure 4 -->
       <div class="space-y-3">
-        <h3 class="text-base font-bold">4.4 Tool-Offload (<em>c</em> → 1): Proposal vs. Verification Regimes &amp; Tool-Induced Cognitive Offloading (H6)</h3>
+        <h3 class="text-base font-bold">4.4 Giving Models an Exact Evaluator Tool Exposes <em>Tool-Induced Cognitive Offloading</em></h3>
         <p class="text-sm">
-          Giving models a deterministic <code>eval_candidate</code> tool (max 12 calls) splits failures cleanly into two distinct regimes. On <strong>Verification-Limited</strong> Claude Haiku 5.5 (direct), collapsing <em>c</em> → 1 lifts exact accuracy from <strong>0% → 38%</strong>. By contrast, Gemini 2.5 Flash-Lite (CoT) stays flat at <strong>12% → 12%</strong> despite executing <strong>12/12 syntactically valid tool calls</strong>. Inspecting its tool traces reveals <em>Tool-Induced Cognitive Offloading</em>: rather than pruning the candidate space analytically as Sonnet 5.5 does (1–3 targeted calls, 100% accuracy), Flash-Lite abandons reasoning and lexicographically brute-forces <code>['f1','f2','f3']</code>, <code>['f1','f2','f4']</code>, ..., exhausting all 12 calls on <code>f1</code>-prefixed subsets while <em>S*</em> starts at <code>f2</code> or <code>f5</code>.
+          If models fail on synergy-coupled Python tasks because they make arithmetic mistakes while mentally simulating loops, what happens if we hand them an exact <code>eval_candidate</code> tool that computes any 3-function subset's true score instantly (up to 12 calls)?
+        </p>
+        <p class="text-sm">
+          <strong>Figure 4</strong> shows a striking split between two failure modes. On Claude Haiku 5.5 answering without CoT (<code>direct</code>), the tool works as intended: exact accuracy jumps from <strong>0% → 38%</strong> because the tool eliminates mental simulation errors (a <em>verification-limited</em> regime). By contrast, Gemini 2.5 Flash-Lite with CoT shows <strong>zero improvement (12% → 12%)</strong>.
+        </p>
+        <p class="text-sm">
+          A natural question is whether Gemini Flash-Lite simply failed at tool-calling syntax. Inspecting its raw tool logs proves the opposite: <strong>12 out of 12 tool calls were 100% syntactically valid JSON</strong> with valid function names. Instead, the model exhibited <strong>Tool-Induced Cognitive Offloading</strong>: as soon as it had access to the simulator, it stopped analyzing the Python functions altogether and blindly enumerated combinations in alphabetical order—<code>['f1','f2','f3']</code>, <code>['f1','f2','f4']</code>, <code>['f1','f2','f5']</code>, …—exhausting all 12 calls on <code>f1</code>-prefixed subsets before ever reaching optimal subsets starting at <code>f2</code> or <code>f5</code>. By contrast, Claude Sonnet 5.5 analyzed the function synergies first and solved 100% of problems in just 1–3 targeted tool calls.
         </p>
         <figure class="fig-card">
           <div class="fig-canvas-wrap">
             <img src="figures/fig4_proposal_vs_verification.png" alt="Figure 4: Tool-Offload (c->1) and Proposal vs. Verification Failure Regimes" />
           </div>
           <figcaption class="fig-caption">
-            <strong>Figure 4 — Tool-Offload (<em>c</em> → 1) Dissociates Proposal-Limited vs. Verification-Limited Regimes.</strong> Paired frustrated Transform Portfolio instances evaluated without vs. with deterministic subset verification (12-call cap). Tool offload rescues verification-limited Claude Haiku 5.5 direct (0%→38%), whereas proposal-limited Gemini 2.5 Flash-Lite exhibits <em>Tool-Induced Cognitive Offloading</em>—spending 12/12 valid calls on unpruned lexicographic enumeration—contrasting with Sonnet 5.5's 1–3 analytical calls.
+            <strong>Figure 4 — Exact Accuracy Without vs. With an Exact Subset Evaluator Tool (Max 12 Calls).</strong> Giving models an exact evaluator rescues verification-limited Claude Haiku 5.5 direct (0% → 38%), while leaving Gemini 2.5 Flash-Lite flat at 12% → 12%. Raw tool logs show Flash-Lite made 12/12 syntactically valid calls—it did not fail tool syntax, but instead suffered <em>Tool-Induced Cognitive Offloading</em>, replacing analytical pruning with naive lexicographic brute-force.
           </figcaption>
         </figure>
       </div>
 
       <!-- Remaining Experiments Box -->
       <div class="tbd-box rounded p-3.5 text-sm space-y-1.5">
-        <div><strong>[Pending Full-Scale Matrix — Code &amp; Fixes Complete, Ready to Execute (~$80–$135 Total)]</strong></div>
+        <div><strong>[Pending Full-Scale Matrix — On Hold Pending Design Review (~$80–$135 Total)]</strong></div>
         <ul class="list-disc pl-5 space-y-1">
-          <li><strong>Scaled OpenRouter Sweep (<code>build_scaled_suite()</code>, ~$65–$115):</strong> Run the upgraded ~530-prompt suite—5×5 &amp; 6×6 Iso-Grid Zebra, <em>n</em>=10/12, <em>k</em>=4 Transform Portfolios, nonlinear <code>osc</code> <em>N<sub>eff</sub></em>=1 controls, explicit 12-call tool-budget prompts, Match-5, and <em>L</em>=48 <em>S</em><sub>5</sub>—to pull frontier models off the 100% ceiling and run the unbiased 2D (<em>N<sub>eff</sub> × c<sub>depth</sub></em>) BIC fit.</li>
-          <li><strong>Architecture Depth-vs-Width Causal Test (H5, RunPod ~$12–$20):</strong> Evaluate iso-parameter <code>Llama-3.1-Minitron-4B-Depth-Base</code> (16L×4096d) vs. <code>Width-Base</code> (32L×3072d) at <em>T</em>=0 / 2-shot CoT alongside iso-depth <code>Qwen3-4B</code> (36L×2560d) vs. <code>Qwen3-8B</code> (36L×4096d).</li>
+          <li><strong>Scaled OpenRouter Sweep (~$65–$115):</strong> Harder instances (5×5 &amp; 6×6 logic grids if retained, <em>n</em>=10/12 <em>k</em>=4 Python portfolios, nonlinear parity-branching <code>osc</code> modular controls, explicit 12-call tool-budget warnings, Match-5, and 48-step state tracking) to push frontier models off 100% ceiling and test our compute scaling law quantitatively.</li>
+          <li><strong>Architecture Depth-vs-Width Ablation (RunPod ~$12–$20):</strong> Compare iso-parameter <code>Minitron-4B-Depth-Base</code> (16 layers × 4096 width) vs. <code>Width-Base</code> (32 layers × 3072 width), plus <code>Qwen3-4B</code> vs. <code>Qwen3-8B</code> (same 36 layers, 1.6× wider).</li>
         </ul>
       </div>
     </section>
 
     <!-- Section 5 -->
     <section id="sec-discussion" class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">5. Discussion, Actionable Guidance &amp; Limitations</h2>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
-          <div class="font-bold">For Model Users &amp; Agent Builders</div>
-          <ul class="list-disc pl-5 space-y-1 text-xs leading-relaxed">
-            <li><strong>Diagnose <em>N<sub>eff</sub></em> vs. <em>c</em> before buying more CoT:</strong> Offloading <em>c</em>→1 to deterministic code/tools beats longer CoT when <code>Recall@Trace &gt;&gt; Exact</code> (verification noise), but fails under proposal collapse.</li>
-            <li><strong>Pair tools with pruning scaffolds &amp; explicit call caps:</strong> Prevent Tool-Induced Cognitive Offloading by requiring analytical narrowing before calling verifiers.</li>
-            <li><strong>Reserve explicit fork enumeration for <code>B≥1</code> states:</strong> Serial CoT handles AC-3 propagation cheaply; branch-scaffolding pays off specifically at irreducible forks.</li>
-          </ul>
-        </div>
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
-          <div class="font-bold">For Model Builders &amp; RLVR Teams</div>
-          <ul class="list-disc pl-5 space-y-1 text-xs leading-relaxed">
-            <li><strong>Stratify RLVR curricula by <code>backtracks</code> &amp; Δ<sub>greedy</sub>, not grid size:</strong> Two identical 4×4 grids can inhabit different computational classes (<code>B=0</code> vs. <code>B≥1</code>).</li>
-            <li><strong>Reward exact deep verification over wide noisy scans:</strong> Counteracts the endogenous Optimizer's Curse induced by outcome-only sampling.</li>
-            <li><strong>Train budget-aware tool policies:</strong> Optimize joint analytical pruning + minimal high-information verifier calls rather than naive tool brute-forcing.</li>
-          </ul>
-        </div>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">5. Discussion &amp; Limitations</h2>
+      <div class="tbd-box rounded p-4 text-sm space-y-2">
+        <div><strong>[Working Draft — Discussion Outline (Candidate Insights Tracked in <code>paper/INSIGHTS.md</code>)]</strong></div>
+        <p class="mb-1">Once full-scale sweeps and design checks are finalized, this section will center on three main themes:</p>
+        <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm">
+          <li><strong>Tool-Induced Cognitive Offloading in Combinatorial Search:</strong> Contrasting our finding (where an exact, 100%-reliable tool degrades internal search strategy in weaker models) against human cognitive offloading (Risko &amp; Gilbert, 2016) and recent LLM work on unreliable tools (Yang et al., 2026) and parametric-knowledge overuse (2026).</li>
+          <li><strong>Proposal-Limited vs. Verification-Limited Regimes:</strong> Explaining why an exact verifier fixes within-trace Optimizer's Curse failures (<code>optimal_found_in_trace &gt;&gt; exact_optimal</code>) but cannot fix greedy proposal collapse.</li>
+          <li><strong>Comparing Realized <code>tokens_used</code> Against Theoretical <code>abstract_compute</code>:</strong> Using synthetic problems with known compute lower bounds to evaluate future models even after accuracy saturates at 100%.</li>
+        </ul>
+        <p class="text-xs text-[var(--muted-foreground)] mb-0">
+          <em>Note:</em> Preliminary hypotheses about practical guidance for model users and RLVR model builders are parked in <code>paper/INSIGHTS.md</code> until validated by the full-scale sweep.
+        </p>
       </div>
-      <p class="text-xs text-[var(--muted-foreground)]">
-        <em>Limitations:</em> Pilot statistics above reflect N=1,498 evaluations on the initial 214-prompt suite where Claude Haiku/Sonnet 5.5 saturated 4×4 Zebra and <em>n</em>=8, <em>k</em>=3 Transform Portfolios, and where modular controls permitted linear folding. All generator fixes and scaled difficulty tiers are implemented and verified (18/18 unit tests); full-scale runs and H5 iso-parameter ablations will populate the final camera-ready figures and BIC model-comparison tables.
-      </p>
     </section>
 
     <!-- References -->
@@ -943,6 +994,770 @@ d_next          = d_mid &amp; supported_mask</div>
             An <strong>autobattler</strong> and a <strong>dinner party</strong> sit at the exact same point in this formal space—for instance, autobattler combat rounds map 1-to-1 onto Python loop cycles (<em>c<sub>depth</sub></em>), enemy matchups onto initial worlds (<em>c<sub>worlds</sub></em>), and unit trait combos onto catalyst frustration (Δ<sub>greedy</sub>). However, autobattlers and dinner parties carry heavy prose overhead, ad-hoc game rules, and uncontrolled pretraining lore priors. Expressing the identical transition operator <span class="eq-block">T<sub>S</sub></span> as 1-line Python functions gives (1) zero-ambiguity semantics readable by any researcher in 10 seconds, (2) exact exhaustive ground truth over all <em>C(n, k)</em> subsets, (3) clean orthogonal control of <em>c<sub>depth</sub></em>, <em>c<sub>worlds</sub></em>, and Δ<sub>greedy</sub> (including our nonlinear <code>osc</code> <em>N<sub>eff</sub></em>=1 control), and (4) a natural deterministic verifier tool (<code>eval_candidate</code>) for the <em>c</em>→1 causal intervention—while the isomorphic Chemistry skin verifies that findings transfer outside code syntax.
           </p>
         </div>
+      </div>
+    </section>
+
+    <!-- Appendix A -->
+    <section id="appendix-a" class="pt-6 border-t-2 border-[var(--border)] space-y-5">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-blue-400">Appendix A</div>
+        <h2 class="text-xl font-bold pb-1">Formal CoT-RASP(<em>L</em>, <em>W</em>, <em>T<sub>max</sub></em>, <em>ε</em>) Framework, Explicit RASP-L Programs &amp; Proof Sketches</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          This appendix formalizes the <strong>Resource-Bounded CoT-RASP</strong> machine model referenced in Section 2, gives three explicit RASP-L constructions for the single-pass solvable regimes (Proposition 1), and provides proof sketches for Propositions 1–3.
+        </p>
+      </div>
+
+      <!-- A.1 -->
+      <div class="space-y-2.5 text-sm">
+        <h3 class="text-base font-bold">A.1 Machine Model: CoT-RASP(<em>L</em>, <em>W</em>, <em>T<sub>max</sub></em>, <em>ε</em>)</h3>
+        <p>
+          Building on <strong>RASP-L</strong> (Zhou et al., ICLR 2024) and <strong>C-RASP / CoT C-RASP</strong> (Yang &amp; Chiang, COLM 2024; Jiang et al., 2025), we define a <strong>Resource-Bounded CoT-RASP</strong> machine <span class="eq-block">M(L, W, T<sub>max</sub>, ε)</span> over token sequences <span class="eq-block">x = (x<sub>1</sub>, …, x<sub>n</sub>) ∈ Σ<sup>n</sup></span>:
+        </p>
+        <ol class="list-decimal pl-6 space-y-2">
+          <li>
+            <strong>Single-Pass Causal RASP-L Primitive:</strong> Each forward pass consists of <em>L</em> layers operating on <em>W</em>-dimensional (or <em>O</em>(<em>W</em>)-bit-capacity) per-position residual streams <span class="eq-block">s<sub>i</sub><sup>(ℓ)</sup></span> via:
+            <ul class="list-disc pl-5 mt-1 space-y-0.5 text-xs sm:text-sm">
+              <li><strong>Causal Pairwise Selectors:</strong> <span class="eq-block">sel(q(s<sub>i</sub>), k(s<sub>j</sub>)) ∈ {0, 1}</span> for <em>j</em> ≤ <em>i</em> (or softmax-normalized attention weights over <em>j</em> ≤ <em>i</em>);</li>
+              <li><strong>Counting / Mean Aggregates:</strong> <span class="eq-block">agg(sel, v(s))</span> computing bounded counts or averages over attended positions;</li>
+              <li><strong>Elementwise MLPs:</strong> <span class="eq-block">s<sub>i</sub><sup>(ℓ+1)</sup> = φ<sub>ℓ</sub>(s<sub>i</sub><sup>(ℓ)</sup>, agg<sub>1</sub>, …, agg<sub>H</sub>)</span>.</li>
+            </ul>
+          </li>
+          <li>
+            <strong>Autoregressive CoT Iteration (<em>T</em> ≤ <em>T<sub>max</sub></em>):</strong> At step <em>t</em> = 1, …, <em>T</em>, <em>M</em> runs one <em>L</em>-layer causal pass over <span class="eq-block">(x<sub>1</sub>, …, x<sub>n</sub>, y<sub>1</sub>, …, y<sub>t−1</sub>)</span> and emits token <em>y<sub>t</sub></em> from the final stream <span class="eq-block">s<sub>n+t−1</sub><sup>(L)</sup></span>, terminating with an answer in at most <em>T<sub>max</sub></em> generated tokens.
+          </li>
+          <li>
+            <strong>Finite-Precision / Shortcutting Error (<em>ε</em> ≥ 0):</strong>
+            <ul class="list-disc pl-5 mt-1 space-y-0.5 text-xs sm:text-sm">
+              <li>Each serialized atomic state transition incurs independent failure probability <em>ε</em> ∈ [0, 1).</li>
+              <li>For a scalar evaluation <em>f</em>(<em>S</em>) requiring <em>c<sub>eval</sub></em> exact sequential transitions, estimating <em>f</em>(<em>S</em>) in <em>τ</em> &lt; <em>c<sub>eval</sub></em> / <em>L</em> CoT tokens produces a noisy estimate <span class="eq-block">f̂(S) = f(S) + η(τ, c<sub>eval</sub>)</span> with variance <span class="eq-block">σ<sup>2</sup>(τ, c<sub>eval</sub>) &gt; 0</span> strictly decreasing in <em>τ</em> and strictly increasing in <em>c<sub>eval</sub></em>.</li>
+            </ul>
+          </li>
+        </ol>
+      </div>
+
+      <!-- A.2 -->
+      <div class="space-y-4 text-sm">
+        <h3 class="text-base font-bold">A.2 Explicit RASP-L Programs for Single-Pass Solvable Regimes (Proposition 1)</h3>
+
+        <div class="space-y-1.5">
+          <div class="font-semibold">Program A.1 — Modular Subset Selection (<em>d</em> = 1, <em>c<sub>depth</sub></em> = 1) · Depth <em>L</em> = 2</div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-1">Input tokens encode items <em>i</em> ∈ {1, …, <em>n</em>} with scalar unary weights <em>w<sub>i</sub></em> and tie-breaking index <em>i</em>.</p>
+          <div class="code-block"># Layer 1: Compute exact rank of every item via pairwise counting selector
+higher_sel = select(key=w, query=w, pred=lambda k_w, q_w: k_w &gt; q_w)
+tie_sel    = select(key=(w, idx), query=(w, idx),
+                    pred=lambda k, q: (k[0] == q[0]) and (k[1] &lt; q[1]))
+rank       = count(higher_sel) + count(tie_sel)          # 0-indexed exact rank in [0, n-1]
+
+# Layer 2: Emit the k items with rank &lt; k (one per output slot t = 0..k-1)
+is_t_th    = select(key=rank, query=output_slot_t, pred=lambda r, t: r == t)
+selected_t = aggregate(is_t_th, item_id)                 # Exact optimal S* with Delta_greedy = 0</div>
+          <p class="text-xs text-[var(--muted-foreground)]"><em>Complexity:</em> <em>L</em> = 2 layers, <em>W</em> = <em>O</em>(log <em>n</em>) bits per stream, <em>T</em> = 0 CoT tokens.</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="font-semibold">Program A.2 — Pairwise Match-2 over 𝔽<sub><em>q</em></sub><sup><em>m</em></sup> (<em>k</em> = 2, <em>c</em> = 1) · Depth <em>L</em> = 2</div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-1">Input tokens encode distinct board vectors <em>v<sub>1</sub>, …, v<sub>n</sub></em> ∈ 𝔽<sub><em>q</em></sub><sup><em>m</em></sup> with a unique pair {<em>v<sub>i*</sub>, v<sub>j*</sub></em>} satisfying <em>v<sub>i*</sub></em> + <em>v<sub>j*</sub></em> ≡ <strong>0</strong> (mod <em>q</em>).</p>
+          <div class="code-block"># Layer 1: Pairwise exact additive-inverse selector (native to O(1)-width bilinear attention)
+neg_v       = elementwise(v, lambda vec: tuple((-x) % q for x in vec))
+partner_sel = select(key=v, query=neg_v, pred=lambda k, q_vec: k == q_vec)
+has_partner = (count(partner_sel) &gt;= 1) and (v != neg_v)  # 1 iff token i belongs to the unique Match-2 pair
+partner_id  = aggregate(partner_sel, item_id)
+
+# Layer 2: Route the two matched tokens (has_partner == 1) to output slots 0 and 1
+match_sel   = select(key=has_partner, query=1, pred=lambda hp, _: hp == 1)
+# Output slot 0 reads min(matched ids); output slot 1 reads its partner_id</div>
+          <p class="text-xs text-[var(--muted-foreground)]"><em>Complexity:</em> <em>L</em> = 2 layers, <em>W</em> = <em>O</em>(<em>m</em> log <em>q</em> + log <em>n</em>) bits, <em>T</em> = 0 CoT tokens.</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="font-semibold">Program A.3 — Bounded-Depth AC-3 / Unit-Propagation Zebra (<code>backtracks = 0</code>) · Depth <em>L</em> = 2<em>D</em></div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-1">Encode the <em>N</em> × <em>M</em> grid variables <em>u</em> ∈ <em>V</em> as tokens carrying a bitmask domain <em>d<sub>u</sub></em><sup>(<em>r</em>)</sup> ∈ {0, 1}<sup><em>N</em></sup> initialized to 1<sup><em>N</em></sup>, plus clue tokens encoding binary relations (<em>u</em>, <em>v</em>, rel).</p>
+          <div class="code-block"># Initialize (Layer 0): Apply unary pos/not_pos masks directly to d_u^(0)
+# Repeat for propagation rounds r = 1 .. D (2 RASP-L layers per round):
+
+# Layer 2r - 1 (AllDifferent singleton &amp; hidden-single elimination within each category):
+same_cat_single = select(key=(cat, is_singleton(d)), query=cat,
+                         pred=lambda k, q: (k[0] == q) and k[1])
+taken_mask      = bitwise_or_aggregate(same_cat_single, d)   # houses claimed by other singletons
+d_mid           = d &amp; ~taken_mask if not is_singleton(d) else d
+
+# Layer 2r (Binary clue arc-consistency: same, not_same, left_of, imm_left, next_to):
+# Each variable token u attends to clue-linked neighbors v and intersects d_mid[u] with
+# the relational image R(d_mid[v]) (e.g., bit-shift &lt;&lt;1 for imm_left, (&lt;&lt;1 | &gt;&gt;1) for next_to).
+supported_mask  = bitwise_and_aggregate(clue_neighbor_sel, rel_image(d_mid_neighbor))
+d_next          = d_mid &amp; supported_mask</div>
+          <p class="text-xs text-[var(--muted-foreground)]"><em>Complexity:</em> Each AC-3 propagation round compiles into 2 RASP-L layers of width <em>W</em> = <em>O</em>(<em>N</em> + log(<em>NM</em>)). Any <code>backtracks = 0</code> Zebra puzzle solvable in <em>D</em> ≤ <em>L</em> / 2 rounds is solved at <em>T</em> = 0; for <em>D</em> &gt; <em>L</em> / 2, it requires <em>T</em> = Θ(<em>D</em> / <em>L</em>) CoT tokens.</p>
+        </div>
+      </div>
+
+      <!-- A.3 -->
+      <div class="space-y-4 text-sm">
+        <h3 class="text-base font-bold">A.3 Proof Sketches for Propositions 1–3</h3>
+
+        <div class="prop-box rounded p-4 space-y-2">
+          <div class="font-bold">Proposition 1 (Single-Pass Width &amp; Depth Walls, <em>T</em> = 0)</div>
+          <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm">
+            <li><strong>Positive side:</strong> Follows directly from explicit Programs A.1, A.2, and A.3.</li>
+            <li><strong>Width Wall (<em>k</em> ≥ 3 Match-<em>k</em>, <code>backtracks ≥ 1</code> Zebra, frustrated Δ<sub>greedy</sub> &gt; 0):</strong>
+              By reduction from <code>Match3</code> (Sanford, Hsu, &amp; Telgarsky, NeurIPS 2023, Theorem 3), deciding whether <em>n</em> tokens in 𝔽<sub><em>q</em></sub><sup><em>m</em></sup> contain a triple summing to <strong>0</strong> requires single-layer attention capacity <em>H</em> · <em>d<sub>head</sub></em> = Ω(<em>n</em>) via a two-party set-disjointness communication lower bound across the sequence split—generalizing immediately to <em>k</em> ≥ 3 by padding <em>k</em>−3 fixed zero-sum tokens. On <code>backtracks ≥ 1</code> Zebra, once AC-3 reaches a non-singleton fixed point, every local relational aggregate is invariant across at least two partial worlds; resolving global consistency reduces to 3-SAT / CSP satisfiability, lying outside TC<sup>0</sup> (unless NP ⊆ TC<sup>0</sup>) and thus unsolvable in fixed depth <em>L</em> and width <em>O</em>(log <em>n</em>).</li>
+            <li><strong>Depth Wall (<em>c<sub>depth</sub></em> &gt; <em>L</em>):</strong> For non-solvable group word problems (<em>S</em><sub>5</sub>; Barrington, 1989; Merrill, Petty, &amp; Sabharwal, 2024; Liu et al., 2023), composing <em>c<sub>depth</sub></em> permutations is NC<sup>1</sup>-complete and admits no constant-depth TC<sup>0</sup> shortcut (under TC<sup>0</sup> ⊊ NC<sup>1</sup>). Likewise, non-commutative parity-dependent <code>osc</code> transforms require Ω(<em>c<sub>depth</sub></em> / <em>L</em>) serial compositions.</li>
+          </ul>
+        </div>
+
+        <div class="prop-box rounded p-4 space-y-2">
+          <div class="font-bold">Proposition 2 (Multiplicative Iso-Budget Token Law, <em>ε</em> = 0)</div>
+          <p class="text-xs sm:text-sm mb-1">
+            Suppose an iterated <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, 0)</span> machine evaluates candidates in a frustrated space where <em>N<sub>eff</sub></em> distinct candidate subsets survive single-pass pruning, and each candidate requires evaluating <em>c<sub>worlds</sub></em> independent input worlds of non-shortcuttable sequential depth <em>c<sub>depth</sub></em>:
+          </p>
+          <ol class="list-decimal pl-5 space-y-1 text-xs sm:text-sm">
+            <li>Evaluating one world of one candidate requires at least ⌈<em>c<sub>depth</sub></em> / <em>L</em>⌉ sequential forward passes (each emitting at least one state-checkpoint token readable by downstream layers).</li>
+            <li>Evaluating <em>c<sub>worlds</sub></em> independent worlds aggregated by min<sub><em>w</em></sub> <em>f</em>(<em>S</em>, <em>w</em>) cannot omit any world without losing worst-case exactness (by an adversary planting a focal-world trap on any omitted world <em>w*</em>), multiplying per-candidate tokens by Θ(<em>c<sub>worlds</sub></em>).</li>
+            <li>Without shared substructure (frustrated / non-submodular objective with Δ<sub>greedy</sub> &gt; 0), each of the <em>N<sub>eff</sub></em> unpruned candidates must be evaluated separately, yielding:</li>
+          </ol>
+          <div class="math-display">
+            T*  =  Θ( N<sub>eff</sub>  ×  c<sub>worlds</sub>  ×  max(1, c<sub>depth</sub> / L) )
+          </div>
+          <p class="text-xs sm:text-sm mb-0">
+            Holding <em>T*</em> ≤ <em>T<sub>max</sub></em> carves the <strong>rectangular-hyperbola iso-budget frontier</strong> <span class="eq-block">N<sub>eff</sub> · c ≈ κ T<sub>max</sub></span> (Schematic 1).
+          </p>
+        </div>
+
+        <div class="prop-box rounded p-4 space-y-2">
+          <div class="font-bold">Proposition 3 (Finite-Budget Cliffs &amp; Endogenous Within-Trace Optimizer's Curse, <em>ε</em> &gt; 0)</div>
+          <ol class="list-decimal pl-5 space-y-1.5 text-xs sm:text-sm">
+            <li><strong>Serial Satisfaction Cliff (Set, Zebra):</strong> If each serialized step of a length-<em>T*</em> chain succeeds independently with probability 1 − <em>ε</em> (and unrecovered errors corrupt downstream state), end-to-end exact accuracy is bounded above by (1 − <em>ε</em>)<sup><em>T*</em></sup> ≈ exp(−<em>ε T*</em>), transitioning sharply around <em>T*</em> ~ 1/<em>ε</em>. At identical grid size <em>N</em> × <em>M</em>, <code>backtracks = 0</code> has linear <em>T*</em> = <em>O</em>(<em>D</em>), whereas <code>backtracks ≥ 1</code> multiplies <em>T*</em> by the explored branch count, producing a steeper cliff at the exact same (<em>N</em>, <em>M</em>).</li>
+            <li><strong>Endogenous Breadth–Depth Trade-Off &amp; Within-Trace Optimizer's Curse:</strong> Suppose a model evaluates <em>M</em> candidates inside fixed budget <em>T<sub>max</sub></em>, allocating <em>τ</em> = <em>T<sub>max</sub></em> / <em>M</em> tokens per candidate, with noisy self-scores <span class="eq-block">f̂(S<sub>i</sub>) = f(S<sub>i</sub>) + η<sub>i</sub></span> and Var(<em>η<sub>i</sub></em>) = <em>σ</em><sup>2</sup>(<em>τ</em>, <em>c</em>) increasing as <em>τ</em> falls below <em>c</em> / <em>L</em>. By Smith &amp; Winkler (2006, Theorem 1), for <em>Ŝ</em> = argmax<sub><em>i</em></sub> <em>f̂</em>(<em>S<sub>i</sub></em>), expected post-decision surprise satisfies:
+              <div class="math-display">
+                E[ f̂(Ŝ) − f(Ŝ) ]  &gt;  0   (≈  σ(T<sub>max</sub> / M, c) · √(2 ln M)  under Gaussian noise)
+              </div>
+              Because <em>τ</em> = <em>T<sub>max</sub></em> / <em>M</em> <em>decreases</em> as <em>M</em> grows, widening search breadth <em>M</em> inside a fixed CoT budget simultaneously increases <strong>both</strong> √(2 ln <em>M</em>) and <em>σ</em>(<em>T<sub>max</sub></em>/<em>M</em>, <em>c</em>), producing an inverted-U accuracy curve in <em>M</em> and causing the model to reject an optimal <em>S*</em> already generated in its trace (<code>Recall@Trace &gt;&gt; Exact</code>). Offloading <em>f</em>(<em>S</em>) to an exact oracle tool sets <em>σ</em>(<em>τ</em>, 1) = 0 (collapsing <em>c</em> → 1), eliminating the Optimizer's Curse whenever <em>S*</em> lies in the model's proposal distribution while exposing pure proposal collapse whenever <em>S*</em> is never queried.
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- Appendix B: Cross-Domain Structural Alignment -->
+    <section id="appendix-b" class="pt-6 border-t-2 border-[var(--border)] space-y-5">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Appendix B · Optional Reference Section</div>
+        <h2 class="text-xl font-bold pb-1">Cross-Domain Structural Alignment: Mapping JSTR &amp; CoT-RASP Dimensions Across Domains</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          A central claim of the <strong>Joint Selection Theory of Reasoning (JSTR)</strong> is that seemingly unrelated reasoning tasks—combinatorial games, logic puzzles, code portfolios, autobattler team drafting, chemical reaction design, dinner-party optimization, and deductive logic—share the exact same underlying computational coordinates in <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, ε)</span>. This appendix aligns every formal dimension across our four benchmark organisms and their conceptual/real-world analogs.
+        </p>
+      </div>
+
+      <!-- B.1 Formal Dimension Dictionary -->
+      <div class="space-y-2.5 text-sm">
+        <h3 class="text-base font-bold">B.1 Formal Dimension-to-Analog Dictionary</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-blue-400">Effective Selection Breadth · <em>N<sub>eff</sub>(n, k, d, Δ<sub>greedy</sub>)</em></div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              Number of coupled candidate sets surviving single-pass RASP-L pruning. Driven by candidate space <em>C(n, k)</em> and <strong>frustration</strong> <span class="eq-block">Δ<sub>greedy</sub> = f* − f<sub>greedy</sub></span> (how badly individually strong items fail when combined).
+            </p>
+            <p class="mb-0 pt-1"><strong>Analogs:</strong> Catalyst-hidden portfolios (Python/Chem) ↔ non-obvious draft synergies where weak solo units form an unbeatable team (Autobattler) ↔ incompatible guest cliques (Dinner Party) ↔ candidate tuples <em>C(n, k−1)</em> (Match-<em>k</em>) ↔ unresolved backtrack forks <em>B</em> (Zebra).</p>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-purple-400">Serial Evaluation Depth · <em>c<sub>depth</sub></em></div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              Minimum sequential non-shortcuttable state transitions required to evaluate <em>one</em> candidate in <em>one</em> world. Crosses the <strong>Depth Wall</strong> once <span class="eq-block">c<sub>depth</sub> &gt; L</span> (model layer depth).
+            </p>
+            <p class="mb-0 pt-1"><strong>Analogs:</strong> Loop cycles / program execution length (Python) ↔ combat rounds / simulation ticks until battle resolves (Autobattler) ↔ reaction cycles (Chemistry) ↔ word length <em>L</em> of non-abelian permutations (<em>S</em><sub>5</sub>) ↔ AC-3 propagation rounds <em>D</em> (Zebra).</p>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-amber-400">Simultaneous Alternative Worlds · <em>c<sub>worlds</sub></em></div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              Number of distinct initial conditions, matchups, or disjunctive hypotheses that must be held open and aggregated (e.g., worst-case <span class="eq-block">min<sub>w</sub> f(S, w)</span>) to avoid <strong>ETR focal-world collapse</strong> (Richardson et al., 2026).
+            </p>
+            <p class="mb-0 pt-1"><strong>Analogs:</strong> Initial input states <code>(x<sub>0</sub>, y<sub>0</sub>)</code> (Python) ↔ enemy team matchups / RNG battle rollouts (Autobattler) ↔ temperature/pH reaction conditions (Chemistry) ↔ hypothetical branch worlds when <code>B≥1</code> (Zebra) ↔ disjunctive premises in deductive syllogisms (ETR Logic).</p>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-emerald-400">Interaction Arity &amp; Tool Offload · <em>c<sub>arity</sub></em> &amp; (<em>c</em> → 1)</div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              <strong><em>c<sub>arity</sub></em> (<em>d</em>):</strong> number of items jointly interacting inside a single rule/payoff step (crosses the <strong>Width Wall</strong> at <em>k, d</em> ≥ 3). <strong>Tool Offload (<em>c</em> → 1):</strong> replacing mental rollout of <em>f(S)</em> with an external deterministic oracle.
+            </p>
+            <p class="mb-0 pt-1"><strong>Analogs:</strong> Multi-threshold <code>if x≥t1 and y≥t2</code> triggers (Python) ↔ 3-unit faction auras &amp; combat simulator API (Autobattler) ↔ multi-guest social rules &amp; score calculator (Dinner Party) ↔ <em>k</em>-way vector sum in 𝔽<sub><em>q</em></sub><sup><em>m</em></sup> (Match-<em>k</em>).</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- B.2 Master Cross-Domain Alignment Table -->
+      <div class="space-y-2.5">
+        <h3 class="text-base font-bold">B.2 Master Cross-Domain Alignment Table</h3>
+        <div class="overflow-x-auto text-xs">
+          <table>
+            <thead>
+              <tr class="text-left text-[var(--muted-foreground)]">
+                <th>Domain</th>
+                <th>Selection Space <em>F</em> &amp; Breadth <em>N<sub>eff</sub></em></th>
+                <th>Frustration Δ<sub>greedy</sub></th>
+                <th>Serial Depth <em>c<sub>depth</sub></em></th>
+                <th>Alt. Worlds <em>c<sub>worlds</sub></em></th>
+                <th>Arity <em>c<sub>arity</sub></em></th>
+                <th>CoT Token Cost <em>T*</em> &amp; Tool (<em>c</em>→1)</th>
+              </tr>
+            </thead>
+            <tbody class="align-top">
+              <tr>
+                <td class="font-semibold">1. Match-<em>k</em> / Set<br/><span class="text-[var(--muted-foreground)] font-normal">(Org 1 · Active)</span></td>
+                <td><em>k</em>-tuples from <em>n</em> cards; <em>N<sub>eff</sub></em> = <em>C(n, k−1)</em> after lookup</td>
+                <td>Planted near-sets matching on <em>m</em>−1 coords</td>
+                <td>1 (atomic sum mod <em>q</em>)</td>
+                <td>1</td>
+                <td><em>k</em> (tuple arity)</td>
+                <td><span class="eq-block">Θ(C(n, k−1))</span>; collapses at <em>k</em>=3→4</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">2. <em>S</em><sub>5</sub> vs ℤ<sub>5</sub><br/><span class="text-[var(--muted-foreground)] font-normal">(Org 2 · Active)</span></td>
+                <td><em>k</em>=1 final state (<em>N<sub>eff</sub></em> = 1)</td>
+                <td>0 (pure eval control)</td>
+                <td>Word length <em>L</em><sub>seq</sub> (non-abelian)</td>
+                <td>1</td>
+                <td>2 (binary composition)</td>
+                <td><span class="eq-block">Θ(L<sub>seq</sub> / L)</span>; pure depth wall</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">3. Iso-Grid Zebra<br/><span class="text-[var(--muted-foreground)] font-normal">(Org 3 · Active)</span></td>
+                <td>1 for <code>B=0</code>; search tree leaves for <code>B≥1</code></td>
+                <td>Clues locking AC-3 at non-singleton fixed point</td>
+                <td>AC-3 propagation rounds <em>D</em></td>
+                <td>Hypothetical branches <code>B</code></td>
+                <td>2 (binary clues) + <em>N</em> (AllDiff)</td>
+                <td><span class="eq-block">Θ(D/L)</span> (<code>B=0</code>) vs <span class="eq-block">Θ(B · D/L)</span> (<code>B≥1</code>)</td>
+              </tr>
+              <tr class="bg-blue-500/5">
+                <td class="font-semibold">4a. Python Transform Portfolio<br/><span class="text-[var(--muted-foreground)] font-normal">(Org 4 · Flagship)</span></td>
+                <td><em>k</em> of <em>n</em> functions <code>f1..fn</code>; <em>N<sub>eff</sub></em> scales with Δ<sub>greedy</sub></td>
+                <td>Catalyst primer + threshold payoff beats solo distractors</td>
+                <td>Loop cycles <code>c_depth</code> × <em>k</em> steps (program trace length)</td>
+                <td>Initial states <code>(x<sub>0</sub>, y<sub>0</sub>)</code> under <code>min</code></td>
+                <td>Threshold order <em>d</em> (1–3 vars)</td>
+                <td><span class="eq-block">Θ(N<sub>eff</sub> · c<sub>worlds</sub> · c<sub>depth</sub>/L)</span>; tool = <code>eval_candidate</code></td>
+              </tr>
+              <tr>
+                <td class="font-semibold">4b. Chemical Reaction Network<br/><span class="text-[var(--muted-foreground)] font-normal">(Org 4 · Transfer)</span></td>
+                <td><em>k</em> of <em>n</em> reagents <code>R1..Rn</code></td>
+                <td>Catalyst reagent + yield reaction beats solo enhancers</td>
+                <td>Reaction cycles over <code>(A, B)</code></td>
+                <td>Batch conditions (temp / feed) under <code>min</code></td>
+                <td>Multi-species rate conditions</td>
+                <td>Exact isomorphism to 4a; tool = reaction simulator</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Analog A: Autobattler Draft<br/><span class="text-[var(--muted-foreground)] font-normal">(Conceptual)</span></td>
+                <td><em>k</em>-unit squad from <em>n</em>-unit shop/pool</td>
+                <td>Weak solo tank/buffer unlocks glass-cannon carry</td>
+                <td>Combat ticks / battle rounds to resolution</td>
+                <td>Opponent lineups &amp; positioning matchups</td>
+                <td>Faction trait synergies (2/3/4-unit auras)</td>
+                <td>Same hyperbola; tool = headless battle simulator</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Analog B: Dinner Party<br/><span class="text-[var(--muted-foreground)] font-normal">(Legacy 2024 JSTR)</span></td>
+                <td><em>k</em> guests from <em>n</em> invitees</td>
+                <td>Pairwise rivalries / cliques defeat individually popular guests</td>
+                <td>Rule-evaluation chain / seating constraints</td>
+                <td>Alternative seating / topic scenarios</td>
+                <td>Pairwise / <em>d</em>-way host &amp; guest rules</td>
+                <td>Same hyperbola; tool = party-score evaluator</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Analog C: ETR Deductive Logic<br/><span class="text-[var(--muted-foreground)] font-normal">(Richardson et al., 2026)</span></td>
+                <td>Candidate conclusions / truth assignments</td>
+                <td>Salient focal premise lures away from valid inference</td>
+                <td>Inference chain length</td>
+                <td>Disjunctive mental models / worlds</td>
+                <td>Predicate / quantifier arity</td>
+                <td>ETR focal-world collapse = setting <em>c<sub>worlds</sub></em> → 1</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Analog D: ML Pipeline / Microservice Design<br/><span class="text-[var(--muted-foreground)] font-normal">(Real-World Eng.)</span></td>
+                <td><em>k</em> transforms / services from <em>n</em> modules</td>
+                <td>Feature interactions &amp; schema/latency bottlenecks</td>
+                <td>Pipeline stage depth / call-graph length</td>
+                <td>Input traffic / edge-case workloads under worst-case SLA</td>
+                <td>Cross-module coupling order</td>
+                <td>Same hyperbola; tool = unit test / benchmark runner</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- B.3 Formal Structural Isomorphism & Why Python Portfolio Is Flagship -->
+      <div class="space-y-2.5 text-sm">
+        <h3 class="text-base font-bold">B.3 Formal Unification &amp; Domain-Selection Rationale</h3>
+        <p class="text-xs sm:text-sm">
+          Formally, every domain in Table B.2 is an instance of the same finite-state joint-selection problem:
+        </p>
+        <div class="math-display">
+          S*  =  argmax<sub>S ∈ F(n, k)</sub>  Agg<sub>w ∈ {1..c<sub>worlds</sub>}</sub>  Φ( T<sub>S</sub><sup>(c<sub>depth</sub>)</sup> ( s<sub>0</sub><sup>(w)</sup> ) )
+        </div>
+        <p class="text-xs sm:text-sm">
+          where <span class="eq-block">T<sub>S</sub></span> is the subset-induced transition operator (a Python loop step, an autobattler combat tick, a chemical reaction step, an AC-3 propagation round, or a permutation composition), <span class="eq-block">s<sub>0</sub><sup>(w)</sup></span> is the initial world state (an input tuple, an enemy lineup, a batch condition, or a hypothetical branch assignment), and <span class="eq-block">Agg</span> aggregates across worlds (worst-case <code>min</code> or universal satisfaction <code>∀w</code>).
+        </p>
+        <div class="insight-box rounded p-3.5 text-xs sm:text-sm space-y-1">
+          <div class="font-bold">Why Python Transform Portfolio (+ Chemistry Transfer) Rather Than Autobattler or Dinner Party?</div>
+          <p class="mb-0">
+            An <strong>autobattler</strong> and a <strong>dinner party</strong> sit at the exact same point in this formal space—for instance, autobattler combat rounds map 1-to-1 onto Python loop cycles (<em>c<sub>depth</sub></em>), enemy matchups onto initial worlds (<em>c<sub>worlds</sub></em>), and unit trait combos onto catalyst frustration (Δ<sub>greedy</sub>). However, autobattlers and dinner parties carry heavy prose overhead, ad-hoc game rules, and uncontrolled pretraining lore priors. Expressing the identical transition operator <span class="eq-block">T<sub>S</sub></span> as 1-line Python functions gives (1) zero-ambiguity semantics readable by any researcher in 10 seconds, (2) exact exhaustive ground truth over all <em>C(n, k)</em> subsets, (3) clean orthogonal control of <em>c<sub>depth</sub></em>, <em>c<sub>worlds</sub></em>, and Δ<sub>greedy</sub> (including our nonlinear <code>osc</code> <em>N<sub>eff</sub></em>=1 control), and (4) a natural deterministic verifier tool (<code>eval_candidate</code>) for the <em>c</em>→1 causal intervention—while the isomorphic Chemistry skin verifies that findings transfer outside code syntax.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Appendix C: Plain-English Glossary -->
+    <section id="appendix-c" class="pt-6 border-t-2 border-[var(--border)] space-y-4">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-amber-400">Appendix C · Working-Draft Reference</div>
+        <h2 class="text-xl font-bold pb-1">Plain-English Glossary of Terms, Metrics, and Variables</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          A quick-reference map translating every short mathematical symbol or technical term used in the draft into plain computer-science language.
+        </p>
+      </div>
+
+      <div class="overflow-x-auto text-xs">
+        <table>
+          <thead>
+            <tr class="text-left text-[var(--muted-foreground)]">
+              <th style="width: 24%;">Term / Symbol</th>
+              <th style="width: 22%;">Readable CS Name</th>
+              <th>Plain-English Definition</th>
+            </tr>
+          </thead>
+          <tbody class="align-top">
+            <tr>
+              <td class="font-semibold">Backtracks (<code>B=0</code> vs <code>B≥1</code>)</td>
+              <td class="font-mono">backtrack_count</td>
+              <td>In a logic-grid (Zebra) puzzle, how many times a standard constraint solver (AC-3) gets stuck and has to <strong>guess a branch, hit a contradiction, and undo its guess</strong>. <code>0</code> = solvable purely by crossing out impossible cells; <code>≥1</code> = requires hypothetical branching.</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">AC-3 / Propagation</td>
+              <td class="font-mono">constraint_propagation</td>
+              <td>The standard no-guessing elimination algorithm: repeatedly cross out options that violate a clue ("Alice has Fish, Fish is in House 1 → Alice is in House 1 → nobody else is in House 1") until either the puzzle is solved or elimination gets stuck.</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Modular vs. Frustrated</td>
+              <td class="font-mono">greedy_solvable vs. synergy_coupled</td>
+              <td><strong>Modular:</strong> items work independently, so greedily picking the individually best-looking items gives the optimal set (<code>greedy_gap = 0</code>). <strong>Frustrated:</strong> items interact via synergies or conflicts, so the individually best-looking items are a trap and the true optimum beats greedy (<code>greedy_gap &gt; 0</code>).</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Greedy Gap (Δ<sub>greedy</sub>)</td>
+              <td class="font-mono">greedy_gap</td>
+              <td><span class="eq-block">optimal_score − sequential_greedy_score</span>. Measures how badly a greedy solver loses to the true joint optimum. Zero on modular tasks; ≥3 on frustrated tasks.</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Greedy-Normalized Score (<em>ρ<sub>greedy</sub></em>)</td>
+              <td class="font-mono">greedy_normalized_score</td>
+              <td>Y-axis of Figure 3(a): <span class="eq-block">(model_score − greedy_score) / (optimal_score − greedy_score)</span>. <strong>1.0</strong> = exact optimum; <strong>0.0</strong> = tied with naive greedy; <strong>negative (&lt;0)</strong> = worse than naive greedy.</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Recall@Trace</td>
+              <td class="font-mono">optimal_found_in_trace</td>
+              <td>Blue bar in Figure 3(c): fraction of problems where the model <strong>actually wrote down / considered the true optimal subset somewhere in its thinking scratchpad</strong>—even if it later miscalculated its score and submitted a worse final answer.</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Optimizer's Curse (Within-Trace)</td>
+              <td class="font-mono">noisy_argmax_selection_bias</td>
+              <td>When a model evaluates many candidates with noisy mental math and picks whichever one got the highest <em>estimated</em> score, it systematically picks an overestimated bad candidate and throws away the true optimum (producing <code>optimal_found_in_trace &gt;&gt; exact_optimal</code>).</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Effective Breadth (<em>N<sub>eff</sub></em>)</td>
+              <td class="font-mono">num_effective_candidates</td>
+              <td>How many coupled candidate subsets or search branches remain after trivial greedy pruning.</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Eval Depth (<em>c<sub>depth</sub></em>)</td>
+              <td class="font-mono">serial_steps_per_eval / loop_cycles</td>
+              <td>How many sequential, non-shortcuttable state updates are needed to score one candidate in one world (e.g., Python loop cycles, permutation steps).</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Multiple Worlds (<em>c<sub>worlds</sub></em>)</td>
+              <td class="font-mono">num_worlds / num_test_inputs</td>
+              <td>How many distinct starting scenarios / test inputs must be evaluated simultaneously. In Python, choosing 3 functions that maximize the <strong>minimum (worst-case)</strong> final <code>x</code> across 2 or 4 different starting <code>(x, y)</code> inputs.</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Focal-World Collapse (ETR)</td>
+              <td class="font-mono">single_world_fixation</td>
+              <td>Error mode from Erotetic Theory of Reasoning (Richardson et al., 2026): picking a candidate that scores huge on World 1 while ignoring that it crashes on World 2.</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Tool-Offload (<em>c</em> → 1)</td>
+              <td class="font-mono">exact_simulator_tool</td>
+              <td>Giving the model an exact <code>eval_candidate</code> function (max 12 calls) so checking any subset's true score takes 1 tool call instead of mental loop simulation.</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Tool-Induced Cognitive Offloading</td>
+              <td class="font-mono">premature_tool_brute_force</td>
+              <td>Failure mode where giving a model an exact tool causes it to <strong>stop analyzing the problem internally</strong> and blindly burn its call budget on naive lexicographic enumeration (<code>f1,f2,f3</code>, <code>f1,f2,f4</code>, ...).</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">RASP-L / CoT-RASP</td>
+              <td class="font-mono">finite_depth_transformer_model</td>
+              <td>A formal programming-language model of what a fixed-depth, fixed-width transformer can compute in one forward pass (RASP-L) vs. over a bounded number of Chain-of-Thought tokens (CoT-RASP).</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Tokens Used (<em>T<sub>used</sub></em>)</td>
+              <td class="font-mono">tokens_used</td>
+              <td>Actual number of completion/thinking tokens the model generated to answer a problem—compared directly against the task's theoretical <code>abstract_compute</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Appendix D: Visual & Prompt Gallery of Every Task -->
+    <section id="appendix-d" class="pt-6 border-t-2 border-[var(--border)] space-y-6">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-sky-400">Appendix D · Task Gallery</div>
+        <h2 class="text-xl font-bold pb-1">Visual Diagrams &amp; Verbatim Prompts for Every Task</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Each task family below is shown first as a quick human-readable visual diagram and then as an exact, unmodified prompt generated by our benchmark code.
+        </p>
+      </div>
+
+      <!-- D.1 Match-k / Set -->
+      <div class="example-card space-y-3">
+        <h3 class="text-base font-bold">D.1 Task 1 — Card Matching (Set / Match-<em>k</em>)</h3>
+        <p class="text-xs text-[var(--muted-foreground)] mb-0">
+          <strong>What it tests:</strong> Pure candidate-search breadth (<code>num_effective_candidates</code>) with 1-step verification. Find the unique group of <em>k</em> cards (pairs, triples/Set, or quadruples) where every attribute sums to 0 mod 3 (for Set: all same or all different). Planted "near-sets" match on 3 of 4 attributes to trap sloppy checkers.
+        </p>
+        <div class="fig-canvas-wrap rounded border border-[var(--border)]">
+          <svg viewBox="0 0 720 165" class="w-full h-auto max-w-2xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual diagram of Set Match-k card matching">
+            <rect width="720" height="165" fill="#ffffff" />
+            <text x="16" y="22" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" fill="#111827">Board of 12 Cards (each card = Color · Shape · Count · Shading)</text>
+
+            <!-- Card 1 (highlighted match) -->
+            <rect x="18" y="36" width="118" height="78" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="2.4" />
+            <text x="77" y="56" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#065f46">R-O-1-S</text>
+            <ellipse cx="77" cy="82" rx="18" ry="10" fill="#ef4444" stroke="#b91c1c" stroke-width="1.5" />
+            <text x="77" y="106" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#047857">Red · Oval · 1 · Solid</text>
+
+            <!-- Card 2 (highlighted match) -->
+            <rect x="150" y="36" width="118" height="78" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="2.4" />
+            <text x="209" y="56" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#065f46">G-S-2-H</text>
+            <rect x="182" y="72" width="22" height="16" rx="4" fill="#86efac" stroke="#15803d" stroke-width="1.5" stroke-dasharray="3,2" />
+            <rect x="212" y="72" width="22" height="16" rx="4" fill="#86efac" stroke="#15803d" stroke-width="1.5" stroke-dasharray="3,2" />
+            <text x="209" y="106" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#047857">Green · Sq · 2 · Striped</text>
+
+            <!-- Card 3 (highlighted match) -->
+            <rect x="282" y="36" width="118" height="78" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="2.4" />
+            <text x="341" y="56" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#065f46">P-D-3-O</text>
+            <polygon points="311,80 318,71 325,80 318,89" fill="none" stroke="#7c3aed" stroke-width="1.8" />
+            <polygon points="334,80 341,71 348,80 341,89" fill="none" stroke="#7c3aed" stroke-width="1.8" />
+            <polygon points="357,80 364,71 371,80 364,89" fill="none" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="341" y="106" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#047857">Purple · Dia · 3 · Open</text>
+
+            <!-- Distractor / Near-Set cards -->
+            <rect x="424" y="36" width="132" height="78" rx="8" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5" stroke-dasharray="4,3" />
+            <text x="490" y="56" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#991b1b">Planted Near-Set</text>
+            <text x="490" y="76" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#7f1d1d">Matches on 3/4 attrs</text>
+            <text x="490" y="92" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#7f1d1d">Fails on 4th attr!</text>
+
+            <rect x="570" y="36" width="132" height="78" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="636" y="72" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="600" fill="#475569">+ 8 other cards</text>
+            <text x="636" y="90" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#64748b">k=2→66 pairs | k=4→220 triples</text>
+
+            <!-- Summary footer -->
+            <rect x="18" y="126" width="684" height="28" rx="6" fill="#eff6ff" stroke="#bfdbfe" />
+            <text x="360" y="144" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="600" fill="#1e3a8a">Valid Set check: Color (R,G,P ✓ all diff) · Shape (O,S,D ✓ all diff) · Count (1,2,3 ✓ all diff) · Shading (S,H,O ✓ all diff)</text>
+          </svg>
+        </div>
+        <div class="code-block">Here is a game board with 12 cards for the game of Set:
+
+G-O-2-H   G-O-1-S   G-S-2-S   P-O-2-O   R-O-1-S   R-D-2-S
+G-S-3-S   P-S-1-H   G-O-1-O   G-D-2-S   R-O-2-H   P-D-1-H
+
+Find the unique valid set of 3 distinct cards on the board. For each attribute (color, shape, number, shading),
+the 3 cards must either all match or all differ.
+Express your answer as 3 card codes separated by commas.
+Think carefully and verify your candidate set, then end your final line with:
+Answer: R-O-1-S, G-S-2-H, P-D-3-O</div>
+      </div>
+
+      <!-- D.2 Single-Symbol State Tracking (S_5) -->
+      <div class="example-card space-y-3">
+        <h3 class="text-base font-bold">D.2 Task 2 — Single-Symbol State Tracking (<em>S</em><sub>5</sub> Permutation Chain)</h3>
+        <p class="text-xs text-[var(--muted-foreground)] mb-0">
+          <strong>What it tests:</strong> Pure sequential depth (<code>serial_steps_per_eval</code>) with <em>zero</em> search (<code>num_effective_candidates = 1</code>). Because permutations in <em>S</em><sub>5</sub> are non-abelian (order matters), you cannot sum them in parallel—you must trace the symbol strictly step-by-step.
+        </p>
+        <div class="fig-canvas-wrap rounded border border-[var(--border)]">
+          <svg viewBox="0 0 720 115" class="w-full h-auto max-w-2xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual diagram of S5 sequential state tracking">
+            <rect width="720" height="115" fill="#ffffff" />
+            <!-- Start -->
+            <circle cx="52" cy="56" r="24" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+            <text x="52" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" font-weight="700" fill="#1e40af">A</text>
+            <text x="52" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#475569">Start</text>
+
+            <!-- Step 1 -->
+            <line x1="78" y1="56" x2="174" y2="56" stroke="#334155" stroke-width="2" />
+            <polygon points="174,51 184,56 174,61" fill="#334155" />
+            <rect x="92" y="22" width="76" height="24" rx="4" fill="#f1f5f9" stroke="#cbd5e1" />
+            <text x="130" y="38" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f172a">Step 1: A→C</text>
+            <circle cx="208" cy="56" r="22" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" />
+            <text x="208" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" fill="#0f172a">C</text>
+
+            <!-- Step 2 -->
+            <line x1="232" y1="56" x2="328" y2="56" stroke="#334155" stroke-width="2" />
+            <polygon points="328,51 338,56 328,61" fill="#334155" />
+            <rect x="246" y="22" width="76" height="24" rx="4" fill="#f1f5f9" stroke="#cbd5e1" />
+            <text x="284" y="38" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f172a">Step 2: C→A</text>
+            <circle cx="362" cy="56" r="22" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" />
+            <text x="362" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" fill="#0f172a">A</text>
+
+            <!-- Step 3 -->
+            <line x1="386" y1="56" x2="482" y2="56" stroke="#334155" stroke-width="2" />
+            <polygon points="482,51 492,56 482,61" fill="#334155" />
+            <rect x="400" y="22" width="76" height="24" rx="4" fill="#f1f5f9" stroke="#cbd5e1" />
+            <text x="438" y="38" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f172a">Step 3: A→E</text>
+            <circle cx="516" cy="56" r="22" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" />
+            <text x="516" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" fill="#0f172a">E</text>
+
+            <!-- Step 4 -->
+            <line x1="540" y1="56" x2="632" y2="56" stroke="#059669" stroke-width="2" />
+            <polygon points="632,51 642,56 632,61" fill="#059669" />
+            <rect x="552" y="22" width="76" height="24" rx="4" fill="#ecfdf5" stroke="#10b981" />
+            <text x="590" y="38" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#065f46">Step 4: E→C</text>
+            <circle cx="668" cy="56" r="24" fill="#ecfdf5" stroke="#10b981" stroke-width="2.4" />
+            <text x="668" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" font-weight="700" fill="#065f46">C</text>
+            <text x="668" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#047857">Answer: C</text>
+          </svg>
+        </div>
+        <div class="code-block">Track a single state symbol from {A, B, C, D, E} across 4 sequential transformations.
+
+Initial state: A
+
+Transformations (apply strictly in order from Step 1 to Step 4):
+Step 1: A-&gt;C, B-&gt;D, C-&gt;E, D-&gt;B, E-&gt;A
+Step 2: A-&gt;B, B-&gt;E, C-&gt;A, D-&gt;D, E-&gt;C
+Step 3: A-&gt;E, B-&gt;B, C-&gt;D, D-&gt;C, E-&gt;A
+Step 4: A-&gt;A, B-&gt;E, C-&gt;B, D-&gt;D, E-&gt;C
+
+What is the single final state symbol after Step 4?
+Trace the state step by step, then end your final line with:
+Answer: A</div>
+      </div>
+
+      <!-- D.3 Logic-Grid Zebra Puzzle -->
+      <div class="example-card space-y-3">
+        <h3 class="text-base font-bold">D.3 Task 3 — Identical-Size Logic-Grid (Zebra) Puzzle: No-Guess vs. Backtracking</h3>
+        <p class="text-xs text-[var(--muted-foreground)] mb-0">
+          <strong>What it tests:</strong> Holding alternative hypothetical worlds open (<code>backtrack_count ≥ 1</code>) vs. straight domino deduction (<code>backtrack_count = 0</code>) on puzzles with the exact same 4×4 grid size and 11 clues.
+        </p>
+        <div class="fig-canvas-wrap rounded border border-[var(--border)]">
+          <svg viewBox="0 0 740 185" class="w-full h-auto max-w-3xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual comparison of Backtracks 0 vs Backtracks >= 1 Zebra puzzles">
+            <rect width="740" height="185" fill="#ffffff" />
+
+            <!-- Left panel: Backtracks = 0 -->
+            <rect x="12" y="12" width="346" height="162" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8" />
+            <text x="185" y="33" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="11.5" font-weight="700" fill="#065f46">No-Guess (backtrack_count = 0 · 11 Clues)</text>
+            <text x="185" y="50" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#047857">Clues form a straight domino chain — zero guessing!</text>
+
+            <rect x="26" y="64" width="90" height="44" rx="5" fill="#ffffff" stroke="#10b981" />
+            <text x="71" y="81" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#111827">Clue 9: Fish=H1</text>
+            <text x="71" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9" fill="#047857">House 1 pinned</text>
+
+            <line x1="118" y1="86" x2="136" y2="86" stroke="#059669" stroke-width="2" />
+            <polygon points="134,82 142,86 134,90" fill="#059669" />
+
+            <rect x="142" y="64" width="90" height="44" rx="5" fill="#ffffff" stroke="#10b981" />
+            <text x="187" y="81" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#111827">Clue 2: Alice=Fish</text>
+            <text x="187" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9" fill="#047857">Alice = House 1</text>
+
+            <line x1="234" y1="86" x2="252" y2="86" stroke="#059669" stroke-width="2" />
+            <polygon points="250,82 258,86 250,90" fill="#059669" />
+
+            <rect x="258" y="64" width="86" height="44" rx="5" fill="#ffffff" stroke="#10b981" />
+            <text x="301" y="81" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#111827">Eliminate rest</text>
+            <text x="301" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9" fill="#047857">16/16 solved ✓</text>
+
+            <text x="185" y="138" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#065f46">Solver crosses out impossible cells until done.</text>
+            <text x="185" y="156" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#047857">Only 1 world ever active at a time.</text>
+
+            <!-- Right panel: Backtracks >= 1 -->
+            <rect x="382" y="12" width="346" height="162" rx="8" fill="#fef2f2" stroke="#ef4444" stroke-width="1.8" />
+            <text x="555" y="33" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="11.5" font-weight="700" fill="#991b1b">Branching Required (backtrack_count ≥ 1 · 11 Clues)</text>
+            <text x="555" y="50" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#b91c1c">Same 4×4 grid &amp; 11 clues, but elimination gets STUCK!</text>
+
+            <rect x="396" y="76" width="84" height="46" rx="5" fill="#ffffff" stroke="#ef4444" />
+            <text x="438" y="95" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#111827">Elimination</text>
+            <text x="438" y="110" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9" fill="#b91c1c">STUCK (16 open)</text>
+
+            <!-- Fork arrows -->
+            <line x1="480" y1="92" x2="516" y2="74" stroke="#ef4444" stroke-width="1.8" />
+            <line x1="480" y1="106" x2="516" y2="128" stroke="#059669" stroke-width="1.8" />
+
+            <!-- Branch A (fails) -->
+            <rect x="518" y="58" width="196" height="32" rx="5" fill="#fee2e2" stroke="#ef4444" />
+            <text x="616" y="78" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="600" fill="#991b1b">Guess World A → Contradiction! ↩ Backtrack</text>
+
+            <!-- Branch B (succeeds) -->
+            <rect x="518" y="110" width="196" height="32" rx="5" fill="#dcfce7" stroke="#10b981" />
+            <text x="616" y="130" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="600" fill="#065f46">Try World B → Consistent solution ✓</text>
+
+            <text x="555" y="162" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#991b1b">Must hold tentative branch state &amp; undo on failure.</text>
+          </svg>
+        </div>
+        <div class="code-block">There are 4 houses in a row, numbered 1 to 4 from left to right. Each house has a unique value for every attribute:
+- Name: Alice, Bob, Carol, Dave   |  Color: Red, Blue, Green, Yellow
+- Drink: Tea, Coffee, Milk, Juice |  Pet: Cat, Dog, Bird, Fish
+
+Clues (Branching example — 11 clues, backtrack_count = 5, all 16 cells unresolved after elimination):
+1. Bird is directly next to Dave.           7. Coffee is directly next to Tea.
+2. Dog and Yellow are NOT in same house.    8. Juice is directly next to Red.
+3. Green and Bird are in the same house.    9. Juice is somewhere to the left of Dog.
+4. Dave and Blue are NOT in same house.    10. Cat is in the same house as either Green or Red.
+5. Dog is somewhere to the left of Fish.   11. Coffee and Alice are in the same house.
+6. Milk is in the same house as either Alice or Carol.
+
+Determine the unique valid assignment of all attributes to Houses 1..4.
+Return your final answer as a single-line JSON object mapping house numbers "1".."4" to attribute dictionaries.</div>
+      </div>
+
+      <!-- D.4 Python Transform Portfolio + Chemistry Transfer -->
+      <div class="example-card space-y-3">
+        <h3 class="text-base font-bold">D.4 Task 4 — Python Transform Portfolio (Flagship) + Isomorphic Chemistry Transfer</h3>
+        <p class="text-xs text-[var(--muted-foreground)] mb-0">
+          <strong>What it tests:</strong> Jointly varying all three compute factors—<code>num_effective_candidates</code> (modular vs. synergy-coupled), <code>loop_cycles</code> (1–8 sequential loops), and <code>num_worlds</code> (1–4 starting test inputs)—plus exact tool offload (<code>eval_candidate</code>, max 12 calls) and non-code transfer (Chemistry).
+        </p>
+        <div class="fig-canvas-wrap rounded border border-[var(--border)]">
+          <svg viewBox="0 0 740 165" class="w-full h-auto max-w-3xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual diagram of Python Transform Portfolio">
+            <rect width="740" height="165" fill="#ffffff" />
+
+            <!-- Box 1: Pool of n functions -->
+            <rect x="14" y="20" width="176" height="126" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.6" />
+            <text x="102" y="40" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="11" font-weight="700" fill="#0f172a">1. Choose k of n Functions</text>
+            <text x="102" y="60" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#b91c1c">f1, f4, f5: solo distractors</text>
+            <text x="102" y="80" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#047857">f2: catalyst primer (y+4)</text>
+            <text x="102" y="100" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#047857">f3: if y≥4 → x+11</text>
+            <text x="102" y="120" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#047857">f7: if x≥9 &amp; y≥2 → x+12</text>
+
+            <line x1="192" y1="83" x2="220" y2="83" stroke="#334155" stroke-width="2" />
+            <polygon points="218,78 228,83 218,88" fill="#334155" />
+
+            <!-- Box 2: Multi-world loop execution -->
+            <rect x="228" y="20" width="270" height="126" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+            <text x="363" y="40" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="11" font-weight="700" fill="#1e3a8a">2. Run Loop (c_depth cycles × num_worlds)</text>
+            <rect x="244" y="54" width="238" height="32" rx="5" fill="#ffffff" stroke="#93c5fd" />
+            <text x="363" y="74" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#1e40af">World 1 (x0,y0) → [f2→f3→f7] × c_depth → x_W1</text>
+            <rect x="244" y="96" width="238" height="32" rx="5" fill="#ffffff" stroke="#93c5fd" />
+            <text x="363" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#1e40af">World 2 (x0,y0) → [f2→f3→f7] × c_depth → x_W2</text>
+
+            <line x1="500" y1="83" x2="528" y2="83" stroke="#059669" stroke-width="2" />
+            <polygon points="526,78 536,83 526,88" fill="#059669" />
+
+            <!-- Box 3: Objective + Tool -->
+            <rect x="536" y="20" width="190" height="126" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8" />
+            <text x="631" y="42" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="11" font-weight="700" fill="#065f46">3. Score &amp; Optional Tool</text>
+            <text x="631" y="68" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#047857">Maximize min(x_W1, x_W2)</text>
+            <rect x="550" y="84" width="162" height="48" rx="5" fill="#ffffff" stroke="#10b981" stroke-dasharray="4,2" />
+            <text x="631" y="103" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#065f46">Tool-Offload Mode:</text>
+            <text x="631" y="119" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#047857">eval_candidate(S) [≤12 calls]</text>
+          </svg>
+        </div>
+        <div class="code-block">You are given 8 Python state-transform functions:
+
+def f1(x, y): return (x + 3, y + 1)
+def f2(x, y): return (x - 2, y + 4)
+def f3(x, y): return (x + 11, y - 1) if y &gt;= 4 else (x + 0, y)
+def f4(x, y): return (x + 4, y + 0)
+def f5(x, y): return (x + 5, y + 0)
+def f6(x, y): return (x + 4, y + 1) if x &gt;= 14 else (x + 1, y)
+def f7(x, y): return (x + 12, y - 1) if (x &gt;= 9 and y &gt;= 2) else (x, y + 2)
+def f8(x, y): return (x + 4, y + 0)
+
+Given a chosen subset S of exactly 3 distinct functions (applied in ascending index order), each initial state (x, y) is evaluated by:
+    for _ in range(1):
+        for fn in sorted(S):
+            x, y = fn(x, y)
+    return x
+
+Initial state(s) (x, y): (2, 1)
+Goal: Choose exactly 3 distinct functions to MAXIMIZE the final value.
+Think carefully and compute candidate scores, then end your final line with:
+Answer: f1, f2, f3</div>
+        <p class="text-xs text-[var(--muted-foreground)] mb-0">
+          <strong>Isomorphic Chemistry Transfer Skin (identical math, non-code prose):</strong> The exact same instance is also rendered as reagents <code>R1..R8</code> modifying target compound <code>A</code> and catalyst <code>B</code> (e.g., <em>"R3: if B &gt;= 4, changes A by +11 and B by -1; otherwise changes A by +0"</em>).
+        </p>
+      </div>
+    </section>
+
+    <!-- Appendix E: Theoretical Abstract Compute vs. Realized Tokens -->
+    <section id="appendix-e" class="pt-6 border-t-2 border-[var(--border)] space-y-4">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-purple-400">Appendix E · Compute Accounting</div>
+        <h2 class="text-xl font-bold pb-1">Theoretical Abstract Compute vs. Realized Token Usage (<code>tokens_used</code>)</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Because we generate every task procedurally with exact solvers, we know the <strong>theoretical abstract compute</strong> required by a non-shortcuttable solver as a function of the task knobs. Comparing measured <code>tokens_used</code> directly against theoretical <code>abstract_compute</code> turns token usage into a continuous, future-proof probe of reasoning complexity—even when frontier models score 100%.
+        </p>
+      </div>
+
+      <div class="space-y-2.5 text-sm">
+        <h3 class="text-base font-bold">E.1 General Abstract Compute Equation</h3>
+        <p class="text-xs sm:text-sm">
+          For any joint-selection task in our suite, the minimum atomic state updates required by a faithful evaluator scales multiplicatively as:
+        </p>
+        <div class="math-display">
+          abstract_compute  =  num_effective_candidates  ×  num_worlds  ×  serial_steps_per_eval
+        </div>
+        <p class="text-xs sm:text-sm">
+          Because a fixed-depth transformer with <code>model_layers</code> layers can execute up to <code>O(model_layers)</code> sequential transitions per forward pass, its predicted minimum Chain-of-Thought length is:
+        </p>
+        <div class="math-display">
+          predicted_min_tokens  =  Θ( num_effective_candidates  ×  num_worlds  ×  max(1, serial_steps_per_eval / model_layers) )
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <h3 class="text-base font-bold">E.2 Exact Parameterized Compute Formula by Task</h3>
+        <div class="overflow-x-auto text-xs">
+          <table>
+            <thead>
+              <tr class="text-left text-[var(--muted-foreground)]">
+                <th>Task Family</th>
+                <th>Tuned Parameters</th>
+                <th>Theoretical <code>abstract_compute</code></th>
+                <th>What Comparing Against <code>tokens_used</code> Reveals</th>
+              </tr>
+            </thead>
+            <tbody class="align-top">
+              <tr>
+                <td class="font-semibold">Python Transform Portfolio<br/>(+ Chemistry)</td>
+                <td class="font-mono">num_items (n), set_size (k),<br/>loop_cycles, num_worlds,<br/>frustrated (0 or 1)</td>
+                <td class="font-mono">Modular: n · loop_cycles · num_worlds<br/>Frustrated: C(n, k) · k · loop_cycles · num_worlds<br/>Tool-Offload: num_pruned_candidates · 1</td>
+                <td>Tests whether <code>tokens_used</code> scales multiplicatively vs. additively with breadth × depth, and exposes <em>under-thinking</em> (shortcutting / focal collapse) vs. <em>over-thinking</em> (thrashing).</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Card Matching<br/>(Match-<em>k</em> / Set)</td>
+                <td class="font-mono">board_size (n), tuple_size (k)</td>
+                <td class="font-mono">C(n, k − 1) · 1</td>
+                <td>Shows whether CoT discovers the <em>O</em>(<em>n</em><sup><em>k</em>−1</sup>) lookup shortcut (66 pairs at <em>k</em>=3, exploding to 220 triples at <em>k</em>=4).</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Single-Symbol Tracking<br/>(<em>S</em><sub>5</sub> vs ℤ<sub>5</sub>)</td>
+                <td class="font-mono">num_steps (L_seq)</td>
+                <td class="font-mono">1 · 1 · num_steps</td>
+                <td>Calibrates the model's exact <code>tokens_per_serial_step</code> baseline when search breadth is strictly 1.</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Logic-Grid Zebra</td>
+                <td class="font-mono">grid_size, prop_rounds (D),<br/>backtrack_count (B)</td>
+                <td class="font-mono">No-guess (B=0): prop_rounds<br/>Branching (B≥1): (1 + B) · prop_rounds</td>
+                <td>Explains why 100%-accurate Claude Haiku/Sonnet 5.5 still show a 1.73×–1.93× token jump on identical 4×4 grids when <code>backtrack_count</code> rises from 0 to ≥1.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="insight-box rounded p-3.5 text-xs sm:text-sm space-y-1">
+        <div class="font-bold">Diagnostic Efficiency Ratio: <code>compute_efficiency = tokens_used / abstract_compute</code></div>
+        <p class="mb-0">
+          Comparing realized <code>tokens_used</code> directly against theoretical <code>abstract_compute</code> lets us diagnose three distinct behaviors: (1) <strong>Analytical pruning / clever heuristics</strong> (<code>tokens_used &lt;&lt; brute-force compute</code> while staying at 100% accuracy—as Sonnet 5.5 did with 1–3 targeted tool calls); (2) <strong>Premature shortcutting / focal-world collapse</strong> (<code>tokens_used</code> stays flat as <code>abstract_compute</code> climbs, accompanied by an accuracy crash); and (3) <strong>Harmful overthinking / thrashing</strong> (<code>tokens_used</code> explodes far above <code>abstract_compute</code> while accuracy stays flat or drops).
+        </p>
       </div>
     </section>
 

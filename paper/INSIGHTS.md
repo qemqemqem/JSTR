@@ -13,21 +13,28 @@
 
 ---
 
-## Insight 2 — Tool-Induced Cognitive Offloading (Lexicographic Brute-Force Trap)
-- **Target Section:** Section 4.4 / Discussion (Why Small Models Fail With Tools)
-- **Core Idea:** Small models aren't necessarily failing tool offload because of *tool syntax* errors. Inspecting `gemini-2.5-flash-lite`'s actual tool logs showed **12/12 syntactically valid calls**—but instead of analyzing the functions to prune the 56 candidates, the model **abandoned strategic reasoning** and lexicographically brute-forced `['f1','f2','f3']`, `['f1','f2','f4']`, `['f1','f2','f5']`, ..., burning all 12 calls on `f1`-prefixed subsets while $S^* = \{f2, f4, f6\}$ or $\{f5, f6, f7\}$ was never reached!
-- **Contrast:** `claude-sonnet-5.5` analyzed the synergy structure first and used only 1–3 targeted tool calls to verify top hypotheses (100% accuracy).
-- **Methodological Lesson:** Always state the exact tool-call budget explicitly in the prompt (now fixed in `transform_portfolio.py`), and measure *tool-call efficiency* (whether queried sets beat random/lexicographic enumeration) to separate "uninformed brute-force" from true proposal collapse.
+## Insight 2 — Tool-Induced Cognitive Offloading (Headline Finding for Abstract & Discussion)
+- **Target Section:** Abstract, Section 4.4, & Section 5 (Discussion)
+- **Core Idea:** A natural reviewer objection is: *"Maybe weak models failed tool offload simply because they are bad at tool use?"* We must address this head-on with trace data: inspecting `gemini-2.5-flash-lite`'s raw tool logs revealed **12/12 syntactically valid JSON calls** with valid subset arguments—it was *not* failing tool syntax or API calling! Instead, the mere presence of an exact evaluator caused the model to **shut off internal analytical pruning** and substitute unpruned lexicographic brute-force (`['f1','f2','f3']`, `['f1','f2','f4']`, `['f1','f2','f5']`, ...), exhausting all 12 calls on `f1`-prefixed subsets while the true optimum (`{f2, f4, f6}` or `{f5, f6, f7}`) was never reached.
+- **Contrast:** `claude-sonnet-5.5` analyzed the synergy structure first and used only 1–3 targeted tool calls to verify top hypotheses (100% accuracy); `claude-haiku-5.5 (direct)` jumped from **0% → 38%** using the exact same tool.
+- **Literature Positioning (Is This Novel?):**
+  - **Risko & Gilbert (2016, *Trends in Cognitive Sciences*)** coined *cognitive offloading* in human psychology (delegating internal mental work to external physical/digital tools).
+  - Recent 2025–2026 papers study *humans* offloading to LLMs (MIT "Cognitive Debt", 2025; Yu et al. "Speedup Illusion"), LLMs trusting *corrupted/unreliable* tools (*Agents' Overreliance on Unreliable Tools*, Yang et al., arXiv:2609.05587), or LLMs calling tools when they already know a *fact* parametrically (*The Tool-Overuse Illusion*, arXiv:2604.19749).
+  - **Our distinct contribution:** **Tool-Induced Cognitive Offloading in Combinatorial Search**—the tool is *100% exact and reliable*, and the task *cannot* be recalled from parametric memory, yet access to the tool degrades the model's *internal search policy* from analytical pruning to naive enumeration.
+- **Methodological Check:** Explicitly stating the 12-call tool budget in the prompt (now fixed in `transform_portfolio.py`) lets us test whether budget awareness cures offloading or whether weaker models persist in lexicographic enumeration even when warned.
 
 ---
 
-## Insight 3 — Token Cost $T_{\text{used}}$ Is a Continuous, Future-Proof Observable of $\text{CoT-RASP}$ Complexity
-- **Target Section:** Section 2 & Section 4 (Headline Framing)
-- **Core Idea:** Accuracy cliffs are a *moving target*—as models get stronger, 4×4 Zebra and $n=8, k=3$ Transform Portfolio saturate at 100%. Yet **CoT token usage $T_{\text{used}}$ does not saturate** and reveals the exact theoretical complexity laws even inside the 100%-accurate regime!
+## Insight 3 — Theoretical `abstract_compute` vs. Measured `tokens_used` as a First-Class Observable
+- **Target Section:** Section 2 (Early Equation), Section 4, & Appendix E
+- **Core Idea:** Because we synthetically construct every task, we know the **exact abstract compute** required by a non-shortcuttable solver as a function of the task parameters:
+  $$\text{abstract\_compute} = \text{num\_effective\_candidates} \times \text{num\_worlds} \times \text{serial\_steps\_per\_eval}$$
+  Comparing measured `tokens_used` directly against theoretical `abstract_compute` gives us two huge advantages over accuracy-only benchmarks:
+  1. **Future-proof signal even at 100% accuracy:** Accuracy saturates at 100% on smaller grids for frontier models, going flat. Realized `tokens_used` does *not* saturate and continues revealing the theoretical scaling law inside the 100%-accurate regime.
+  2. **Quantitative compute-efficiency ratio (`tokens_used / abstract_compute`):** Measures both *under-thinking* (premature guessing / focal-world collapse) and *over-thinking* (thrashing / wasted tokens).
 - **Pilot Evidence:** Even at 100% accuracy across the board:
-  - `claude-sonnet-5.5` used **1.93× more tokens** on `B>=1` vs `B=0` 4×4 Zebra (`1,766` vs `915` tokens); `claude-haiku-5.5` used **1.73× more** (`2,469` vs `1,426`).
+  - `claude-sonnet-5.5` used **1.93× more tokens** on branching (`backtracks >= 1`) vs. propagation-only (`backtracks = 0`) 4×4 Zebra (`1,766` vs `915` tokens); `claude-haiku-5.5` used **1.73× more** (`2,469` vs `1,426`).
   - `claude-sonnet-5.5` used **6–8× more tokens** on frustrated Transform Portfolios (`1,247 → 1,725`) than modular (`~200` flat).
-- **Framing Payoff:** Reporting **both** token-cost scaling (in the solvable interior) and accuracy cliffs (at the finite-budget boundary $T_{\max} < T^*$) makes our laws invariant to future model scaling.
 
 ---
 
@@ -61,13 +68,27 @@
 
 ---
 
-## Insight 8 — Practical Playbook for Model Users & Model Builders
-- **Target Section:** Section 5 (Actionable Implications)
+## Insight 8 — Candidate Practical Implications for Model Users & Model Builders (Parked Here Until Full Runs Confirm)
+- **Target Section:** Section 5 (Discussion — held here in Insights until scaled data validates each claim)
 - **For Model Users / Agent Designers:**
-  1. **Diagnose before scaling thinking tokens:** If a task has *both* non-trivial candidate breadth ($N_{\text{eff}}$) and multi-step evaluation ($c$), throwing more pure CoT tokens hits a steep multiplicative wall ($N_{\text{eff}} \cdot c$).
-  2. **Offload $c$ to deterministic tools (code/simulators)—*with* explicit strategic-pruning prompts & call budgets:** Offloading $c \to 1$ dramatically helps strong models and direct modes, but small models need explicit instructions *not* to lexicographically brute-force the tool!
-  3. **Watch for `B>=1` branching forks:** When constraint propagation stalls, prompt models to explicitly name and track alternative worlds (mitigating ETR focal-world collapse) rather than letting them commit silently to the first salient branch.
+  1. **Diagnose candidate breadth vs. evaluation depth before buying more CoT tokens:** If a task fails because of *verification noise* (`optimal_in_trace >> exact_optimal`), offloading evaluation to a deterministic tool/code sandbox beats longer CoT. If it fails because of *proposal collapse* (greedy fixation), a verifier alone won't rescue it.
+  2. **Consider pairing tools with strategic-pruning guidance and explicit call budgets:** Rather than assuming any model automatically uses tools strategically, test whether giving an explicit call budget or a brief "prune before calling" instruction prevents Tool-Induced Cognitive Offloading on smaller/faster models (not a blanket "never" rule—sometimes cheap brute-force is fine when the candidate space is smaller than the tool budget!).
+  3. **Reserve explicit hypothesis-branching scaffolds for branching forks (`backtracks >= 1`):** Serial CoT already handles constraint propagation (`backtracks = 0`) cheaply; structured world-tracking prompts pay off specifically when propagation stalls.
 - **For Model Builders (Post-Training / RLVR):**
   1. **Train calibrated candidate pruning + non-greedy proposal, not just longer CoT:** Longer traces without better proposal diversity waste tool calls and amplify the within-trace Optimizer's Curse.
   2. **Reward exact intermediate verification & early pruning:** Teach models to spend fewer, *exact* rollouts on high-synergy candidates instead of shallow, noisy scans across many candidates.
-  3. **Stratify RLVR curricula by `backtracks` and $\Delta_{\text{greedy}}$, not just grid size:** Fixed-size `B>=1` puzzles isolate genuine branching skill far more cleanly than scaling grid dimensions.
+  3. **Stratify RLVR curricula by `backtrack_count` and `greedy_gap`, not just grid size:** Fixed-size `backtracks >= 1` puzzles isolate genuine branching skill far more cleanly than scaling grid dimensions.
+
+---
+
+## Insight 9 — Writing & Notation Style Rule (Clear CS Variable Names Over Dense Math Jargon)
+- **Target Section:** Whole Paper (Drafting Principle)
+- **Core Idea:** Write like a clear computer scientist rather than hiding concepts behind terse single-letter math symbols. Prefer descriptive, self-documenting names in prose and equations—e.g.:
+  - `num_effective_candidates` instead of bare $N_{\text{eff}}$
+  - `backtrack_count` (or "propagation-only vs. branching-required") instead of bare `B=0` / `B>=1`
+  - `loop_cycles` / `serial_steps` instead of bare `c_depth`
+  - `num_worlds` (or "number of initial test inputs") instead of bare `c_worlds`
+  - `greedy_normalized_score` instead of bare $\rho_{\text{greedy}}$
+  - `optimal_found_in_trace` instead of bare `Recall@Trace`
+  - `tokens_used` instead of bare $T_{\text{used}}$
+- Where compact symbols are helpful inside formal Appendix A proofs, define them explicitly alongside their readable CS names and keep a Glossary (Appendix C) during drafting.

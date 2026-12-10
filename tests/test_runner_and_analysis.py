@@ -54,7 +54,7 @@ def test_openrouter_runner_tool_offload_budget_cap_and_report(tmp_path):
 
     def mock_chat(api_key, model, messages, tools=None, **kwargs):
         call_counter["n"] += 1
-        if tools and len(messages) == 1:
+        if tools and len(messages) == 2:
             return {
                 "choices": [
                     {

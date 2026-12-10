@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Resource-Bounded CoT-RASP: Breadth × Evaluation-Complexity Laws in LLM Reasoning</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .paper-prose p { margin-bottom: 0.9rem; line-height: 1.65; }
+    .eq-block { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .tbd-box {
+      border-left: 3px solid var(--warning, #d97706);
+      background: color-mix(in srgb, var(--warning, #d97706) 10%, transparent);
+    }
+    .prop-box {
+      border-left: 3px solid var(--primary, #3b82f6);
+      background: color-mix(in srgb, var(--primary, #3b82f6) 8%, transparent);
+    }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-bottom: 1px solid var(--border, #374151); padding: 0.45rem 0.6rem; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+  <main class="max-w-4xl mx-auto px-5 py-8 space-y-8 paper-prose">
+
+    <!-- Title Header -->
+    <header class="text-center pb-6 border-b border-[var(--border)] space-y-3">
+      <div class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
+        Working Draft · Populated with Initial Pilot Data (N = 1,498 Evaluations, $2.88 Spend)
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
+        Resource-Bounded CoT-RASP: Explaining LLM Reasoning Cliffs via Selection Breadth and Evaluation Complexity
+      </h1>
+      <p class="text-sm text-[var(--muted-foreground)]">
+        Andrew Keenan Richardson<sup>1</sup> · <em>[Additional Co-Authors TBD]</em><br />
+        <span class="text-xs"><sup>1</sup>Working Draft — JSTR Project · December 2026</span>
+      </p>
+    </header>
+
+    <!-- Abstract -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-5 space-y-2">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Abstract</h2>
+      <p class="text-sm">
+        Prior work on large language model (LLM) reasoning splits into two disconnected regimes: formal expressivity results prove that unbounded Chain-of-Thought (CoT) makes transformers Turing-complete (<em>CoT C-RASP</em>; Merrill &amp; Sabharwal, 2024; Jiang et al., 2025), while empirical benchmarks (<em>ZebraLogic</em>; Lin et al., 2025) document abrupt accuracy cliffs as coarse puzzle size grows—without explaining <em>where</em> or <em>why</em> finite-budget models break.
+      </p>
+      <p class="text-sm">
+        We bridge both literatures with <strong>Resource-Bounded CoT-RASP</strong>, <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, ε)</span>, an iterated causal RASP-L/C-RASP machine with layer depth <em>L</em>, residual width <em>W</em>, CoT token budget <em>T<sub>max</sub></em>, and per-step error <em>ε</em>. Under the <strong>Joint Selection Theory of Reasoning (JSTR)</strong>, we decompose reasoning difficulty into <strong>Effective Selection Breadth</strong> (<em>N<sub>eff</sub></em>) and <strong>Single-Candidate Evaluation Complexity</strong> (<em>c</em> = (<em>c<sub>depth</sub></em>, <em>c<sub>worlds</sub></em>, <em>c<sub>arity</sub></em>)). We evaluate four non-redundant model organisms across 7 model/budget regimes (1,498 initial pilot evaluations):
+        (1) <strong>Match-<em>k</em> / Set</strong> reveals a universal single-pass cliff at <em>k</em>=2→3 (60%→10% on Claude Haiku 5.5 direct; 30%→0% on Qwen 3.7 Flash direct) and a CoT cliff at <em>k</em>=3→4 (90%→0% on Qwen 3.7 Flash);
+        (2) <strong>Fixed-grid 4×4 Zebra</strong> splits sharply across AC-3 propagation (<code>B=0</code>) vs. irreducible branching (<code>B≥1</code>) at <em>identical</em> grid size and clue count (50%→0% on Gemini 2.5 Flash-Lite; 92%→58% + 1.82× tokens on Qwen 3.7 Flash; 1.73–1.93× tokens on Claude Haiku/Sonnet 5.5);
+        (3) <strong>Python Transform Portfolio</strong> (+ isomorphic Chemical Reaction transfer) reveals a 6–8× token jump under frustration, severe multi-world collapse (50%→0% on Qwen 3.7 Flash for <em>c<sub>worlds</sub></em>=1→2), and a persistent <code>Recall@Trace &gt;&gt; Exact</code> gap (40%→25% on Qwen 3.7 Flash; 35%→22% on Gemini 2.5 Flash-Lite); and
+        (4) <strong>Tool-Offload (<em>c</em>→1)</strong> lifts Claude Haiku 5.5 direct from 0%→38% while exposing pure search-proposal collapse on weaker CoT models. Full-scale sweeps (5×5/6×6 Zebra, nonlinear <em>N<sub>eff</sub></em>=1 controls, and iso-parameter depth-vs-width ablations) remain in progress.
+      </p>
+    </section>
+
+    <!-- Section 1 -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">1. Introduction</h2>
+      <p>
+        Large reasoning models trained with reinforcement learning over Chain-of-Thought (CoT) traces have achieved dramatic gains on competition mathematics and coding, yet still suffer sudden, cliff-like collapses on moderately sized combinatorial and constraint-satisfaction problems (Lin et al., 2025; Shojaee et al., 2025). Meanwhile, theoretical work establishing that softmax CoT transformers are asymptotically Turing-complete (Jiang et al., 2025) cannot predict <em>where</em> a finite-budget model breaks or <em>which</em> structured error modes dominate when it does.
+      </p>
+      <p>
+        In <strong>Richardson et al. (ICLR 2026)</strong>, we showed on formal deductive logic that LLM errors are not uniform noise: stronger models concentrate a higher share of their remaining errors onto structured fallacies predicted by the Erotetic Theory of Reasoning (ETR; Koralus &amp; Mascarenhas, 2013)—specifically collapsing multiple disjunctive alternatives into a single salient focal world. Here we generalize that empirical observation into a formal architectural account spanning deductive CSPs, algebraic matching, serial state tracking, and combinatorial optimization with complex evaluation functions.
+      </p>
+      <div class="tbd-box rounded p-3.5 text-sm">
+        <strong>[TBD — Expanded Related Work &amp; Contributions List]</strong> Finalize exact positioning against Lin et al. (2025) Z3 conflict curves, Varela et al. (2025) output-length critiques, Caldarella et al. (2026) harmful overthinking, Stroebl et al. (2024) / Hu &amp; Tang (2026) extrinsic Winner's Curse, and Ni et al. (2026) diffusion <em>Flexibility Trap</em> once full-scale sweeps complete.
+      </div>
+    </section>
+
+    <!-- Section 2 -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">2. Formal Framework: Resource-Bounded CoT-RASP</h2>
+      <p>
+        We model a reasoning LLM as an iterated causal RASP-L/C-RASP machine <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, ε)</span> parameterized by fixed layer depth <em>L</em>, residual-stream width <em>W</em>, CoT token budget <em>T<sub>max</sub></em>, and per-step / shortcutting error rate <em>ε</em>. Given a selection task <span class="eq-block">S* = argmax<sub>S ∈ F</sub> f(S)</span>, we factor difficulty into:
+      </p>
+      <ul class="list-disc pl-6 space-y-1.5 text-sm">
+        <li><strong>Effective Selection Breadth <em>N<sub>eff</sub>(n, k, d, Δ<sub>greedy</sub>)</em>:</strong> number of coupled candidates or branches surviving single-pass RASP-L pruning, where <span class="eq-block">Δ<sub>greedy</sub> = f* − f<sub>greedy</sub></span> quantifies frustration.</li>
+        <li><strong>Single-Candidate Evaluation Complexity <em>c = (c<sub>depth</sub>, c<sub>worlds</sub>, c<sub>arity</sub>)</em>:</strong>
+          (i) <em>c<sub>depth</sub></em>: serial state transitions in one deterministic world;
+          (ii) <em>c<sub>worlds</sub></em>: simultaneous alternative worlds / disjunctive branches (ETR);
+          (iii) <em>c<sub>arity</sub></em>: within-step interaction order and aggregation precision.</li>
+      </ul>
+
+      <div class="prop-box rounded p-4 space-y-2 text-sm">
+        <p class="mb-1"><strong>Proposition 1 (Single-Pass Boundary, <em>T</em>=0).</strong> Fixed-(<em>L</em>, <em>W</em>) RASP-L solves modular selection (<em>d</em>=1), pairwise matching (<em>k</em>=2), and propagation-only Zebra (<code>B=0</code>) of propagation depth <em>D</em> ≤ <em>O</em>(<em>L</em>), but hits a hard wall once either the <em>Width Wall</em> (<em>k</em> ≥ 3, Δ<sub>greedy</sub> &gt; 0, <code>B ≥ 1</code>) or <em>Depth Wall</em> (<em>c<sub>depth</sub></em> &gt; <em>L</em>) is crossed.</p>
+        <p class="mb-1"><strong>Proposition 2 (Multiplicative Iso-Budget Law, <em>ε</em>=0).</strong> Serializing both candidate search and per-candidate verification requires <span class="eq-block">T* = Θ(N<sub>eff</sub> · c<sub>worlds</sub> · max(1, c<sub>depth</sub> / L))</span> tokens, carving a rectangular-hyperbola solvable frontier <span class="eq-block">N<sub>eff</sub> · c ≈ const</span> in 2D complexity space.</p>
+        <p class="mb-0"><strong>Proposition 3 (Finite-Budget Cliffs &amp; Endogenous Optimizer's Curse, <em>ε</em>&gt;0).</strong> On satisfaction tasks, serial error decays survival as (1−<em>ε</em>)<sup><em>T*</em></sup>, predicting a sharper cliff for <code>B≥1</code> than <code>B=0</code> at identical grid size. On optimization tasks, testing <em>M</em> candidates inside budget <em>T<sub>max</sub></em> leaves <em>T<sub>max</sub></em>/<em>M</em> tokens per candidate; when <em>T<sub>max</sub></em>/<em>M</em> &lt; <em>c</em>, self-scoring variance grows and selecting argmax<sub><em>i</em></sub> <em>f̂</em>(<em>S<sub>i</sub></em>) triggers an endogenous within-trace Optimizer's Curse (Smith &amp; Winkler, 2006).</p>
+      </div>
+
+      <div class="tbd-box rounded p-3.5 text-sm">
+        <strong>[TBD — Appendix A Formal Proofs &amp; Explicit RASP-L Programs]</strong> Write explicit RASP-L / C-RASP programs for modular top-<em>k</em>, Match-2, and bounded-depth AC-3 propagation, plus formal communication-complexity lower bounds adapting Sanford et al. (2023) and Yang &amp; Chiang (2024).
+      </div>
+    </section>
+
+    <!-- Section 3 -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Four Non-Redundant Model Organisms</h2>
+      <div class="overflow-x-auto text-xs sm:text-sm">
+        <table>
+          <thead>
+            <tr class="text-left text-[var(--muted-foreground)]">
+              <th>Organism</th>
+              <th>Breadth <em>N<sub>eff</sub></em></th>
+              <th>Eval (<em>c<sub>depth</sub>, c<sub>worlds</sub>, c<sub>arity</sub></em>)</th>
+              <th>Pilot Knobs &amp; Exact Metrics</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="font-medium">1. Match-<em>k</em> / Set</td>
+              <td>High (<em>C(n, k−1)</em>)</td>
+              <td>(1, 1, <em>k</em>)</td>
+              <td><em>k</em> ∈ {2,3,4}, planted near-sets; <code>exact_match</code>, <code>fell_for_near_set</code></td>
+            </tr>
+            <tr>
+              <td class="font-medium">2. <em>S</em><sub>5</sub> vs ℤ<sub>5</sub> Depth</td>
+              <td>1</td>
+              <td>(<em>L</em>, 1, 2)</td>
+              <td><em>L</em> ∈ {4,12,24}, <em>k</em>=1 output; <code>exact_match</code></td>
+            </tr>
+            <tr>
+              <td class="font-medium">3. Iso-Grid Zebra</td>
+              <td>1 vs branching</td>
+              <td>(<em>D</em>, <em>B</em>, 2)</td>
+              <td>Fixed 4×4, 11–12 clues; exact AC-3 <code>B=0</code> vs <code>B≥1</code></td>
+            </tr>
+            <tr>
+              <td class="font-medium">4. Python Transform Portfolio (+ Chem Transfer)</td>
+              <td>Mod (1) vs Frust (Δ<sub>greedy</sub>≥3)</td>
+              <td>(<em>c<sub>depth</sub></em>, <em>c<sub>worlds</sub></em>, <em>d</em>)</td>
+              <td><em>n</em>=8, <em>k</em>=3, <em>c<sub>depth</sub></em> ∈ {1,2,4,8}, <em>c<sub>worlds</sub></em> ∈ {1,2,4}; exact <em>ρ<sub>greedy</sub></em>, trace audit, <strong>Tool-Offload (<em>c</em>→1)</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 4: Real Pilot Results -->
+    <section class="space-y-4">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Initial Pilot Results (N = 1,498 Evaluations, $2.88 Spend)</h2>
+      <p class="text-sm">
+        We evaluated 7 model/budget regimes across 214 standardized prompts via OpenRouter (0 API errors on 6/7 runs; 210/214 valid on Gemini Flash-Lite direct). Total sweep cost was <strong>$2.88</strong>.
+      </p>
+
+      <!-- Main Pilot Table -->
+      <div class="overflow-x-auto text-xs">
+        <table>
+          <thead>
+            <tr class="text-left text-[var(--muted-foreground)]">
+              <th>Model / Regime</th>
+              <th class="text-right">Spend</th>
+              <th class="text-center">Match-<em>k</em> (2/3/4)</th>
+              <th class="text-center"><em>S</em><sub>5</sub> (4/12/24)</th>
+              <th class="text-center">Zebra 4×4 (B=0 vs B≥1)</th>
+              <th class="text-center">Zebra Toks (B=0 / B≥1)</th>
+              <th class="text-center">TP Frust <em>ρ<sub>greedy</sub></em> (d=1/2/4/8)</th>
+              <th class="text-center">Tool (No→Yes)</th>
+              <th class="text-center">Recall→Exact</th>
+            </tr>
+          </thead>
+          <tbody class="font-mono">
+            <tr>
+              <td class="font-sans font-medium">qwen3.7-flash (direct)</td>
+              <td class="text-right">$0.004</td>
+              <td class="text-center">0.30/0.00/0.00</td>
+              <td class="text-center">0.40/0.30/0.20</td>
+              <td class="text-center">0.00 vs 0.00</td>
+              <td class="text-center">134 / 249</td>
+              <td class="text-center">-1.55/-1.17/-1.77/-1.53</td>
+              <td class="text-center">0.12→0.00</td>
+              <td class="text-center">0.05→0.07</td>
+            </tr>
+            <tr>
+              <td class="font-sans font-medium">gemini-2.5-flash-lite (direct)</td>
+              <td class="text-right">$0.012</td>
+              <td class="text-center">0.20/0.00/0.00</td>
+              <td class="text-center">0.30/0.00/0.30</td>
+              <td class="text-center">0.00 vs 0.00</td>
+              <td class="text-center">111 / 111</td>
+              <td class="text-center">-1.79/-1.02/-1.04/-0.77</td>
+              <td class="text-center">0.12→0.00</td>
+              <td class="text-center">0.02→0.03</td>
+            </tr>
+            <tr>
+              <td class="font-sans font-medium">claude-haiku-5.5 (direct)</td>
+              <td class="text-right">$0.020</td>
+              <td class="text-center">0.60/0.10/0.00</td>
+              <td class="text-center">0.00/0.20/0.10</td>
+              <td class="text-center">0.00 vs 0.00</td>
+              <td class="text-center">183 / 189</td>
+              <td class="text-center">-1.61/-1.10/-0.75/-1.34</td>
+              <td class="text-center text-emerald-500 font-semibold">0.00→0.38</td>
+              <td class="text-center">0.00→0.02</td>
+            </tr>
+            <tr>
+              <td class="font-sans font-medium">gemini-2.5-flash-lite (B=2048)</td>
+              <td class="text-right">$0.315</td>
+              <td class="text-center">0.90/0.20/0.00</td>
+              <td class="text-center">0.50/0.70/0.30</td>
+              <td class="text-center font-semibold">0.50 vs 0.00</td>
+              <td class="text-center">4808 / 3259</td>
+              <td class="text-center">-0.10/-0.18/-1.27/-3.10</td>
+              <td class="text-center">0.12→0.12</td>
+              <td class="text-center font-semibold">0.35→0.22</td>
+            </tr>
+            <tr>
+              <td class="font-sans font-medium">qwen3.7-flash (B=2048)</td>
+              <td class="text-right">$0.141</td>
+              <td class="text-center font-semibold">1.00/0.90/0.00</td>
+              <td class="text-center">0.90/1.00/1.00</td>
+              <td class="text-center font-semibold">0.92 vs 0.58</td>
+              <td class="text-center">3715 / 6746</td>
+              <td class="text-center">-1.33/-0.97/-3.60/-4.73</td>
+              <td class="text-center">0.19→0.25</td>
+              <td class="text-center font-semibold">0.40→0.25</td>
+            </tr>
+            <tr>
+              <td class="font-sans font-medium">claude-haiku-5.5 (B=2048)</td>
+              <td class="text-right">$0.185</td>
+              <td class="text-center">1.00/1.00/0.90</td>
+              <td class="text-center">1.00/1.00/1.00</td>
+              <td class="text-center">1.00 vs 1.00</td>
+              <td class="text-center font-semibold">1426 / 2469</td>
+              <td class="text-center">1.00/0.97/0.91/1.00</td>
+              <td class="text-center">0.94→0.75</td>
+              <td class="text-center">0.87→0.88</td>
+            </tr>
+            <tr>
+              <td class="font-sans font-medium">claude-sonnet-5.5 (B=2048)</td>
+              <td class="text-right">$2.269</td>
+              <td class="text-center">1.00/1.00/0.90</td>
+              <td class="text-center">1.00/1.00/1.00</td>
+              <td class="text-center">1.00 vs 1.00</td>
+              <td class="text-center font-semibold">915 / 1766</td>
+              <td class="text-center">1.00/1.00/1.00/1.00</td>
+              <td class="text-center">1.00→1.00</td>
+              <td class="text-center">0.98→0.98</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Crisp Inline Vector Charts from Real Pilot Data -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
+          <div class="text-xs font-semibold mb-2">Figure 1a — Iso-Grid 4×4 Zebra Split (Exact Match &amp; Token Jump)</div>
+          <canvas id="figZebra" class="w-full block" style="height: 220px;"></canvas>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
+          <div class="text-xs font-semibold mb-2">Figure 1b — Match-<em>k</em> Cliff Across Direct &amp; CoT Regimes</div>
+          <canvas id="figMatchK" class="w-full block" style="height: 220px;"></canvas>
+        </div>
+      </div>
+
+      <!-- Key Empirical Takeaways -->
+      <div class="space-y-2 text-sm">
+        <p><strong>Finding 1 (Iso-Grid Zebra Split, H3 Confirmed).</strong> At fixed 4×4 grid size and 11–12 clues, every tested model family separates AC-3 propagation (<code>B=0</code>) from branching (<code>B≥1</code>): Gemini 2.5 Flash-Lite collapses 50%→0%, Qwen 3.7 Flash drops 92%→58% while spending 1.82× more tokens, and even ceiling-scoring Claude Haiku 5.5 and Sonnet 5.5 require 1.73× and 1.93× more tokens on <code>B≥1</code>.</p>
+        <p><strong>Finding 2 (Match-<em>k</em> Width Wall &amp; Pair-Lookup Collapse).</strong> Under <em>T</em>=0 direct answering, all three models collapse sharply at <em>k</em>=2→3 (60%→10%, 30%→0%, 20%→0%). Under CoT (<em>B</em>=2048), Qwen 3.7 Flash exploits the <em>O</em>(<em>n</em>²) pair-lookup reduction on Set (<em>k</em>=3: 90%) and then drops to 0% at <em>k</em>=4.</p>
+        <p><strong>Finding 3 (Frustration, Multi-World Collapse, &amp; Token Multiplication).</strong> Frustrated Transform Portfolios drive 6–8× more reasoning tokens than modular controls even on 100%-accurate Sonnet 5.5 (1,247–1,725 vs 195–222 tokens) and crash <em>ρ<sub>greedy</sub></em> monotonically with <em>c<sub>depth</sub></em> on Flash-Lite (−0.10→−3.10) and Qwen 3.7 Flash (−1.33→−4.73). Increasing <em>c<sub>worlds</sub></em> from 1→2 drops Qwen 3.7 Flash from 50%→0%. Chemistry transfer reproduces the same performance tiers.</p>
+        <p><strong>Finding 4 (Recall@Trace Gap &amp; Tool-Offload Shape B).</strong> Both mid-tier models generate <em>S*</em> inside their CoT trace substantially more often than they select it (Qwen 3.7: 40%→25%; Flash-Lite: 35%→22%). Tool offload (<em>c</em>→1, max 12 calls) boosts Claude Haiku 5.5 direct from 0%→38%, yet leaves Flash-Lite CoT stuck at 12.5% despite exhausting all 12 calls—identifying <em>proposal collapse</em> alongside evaluation noise.</p>
+      </div>
+
+      <div class="tbd-box rounded p-3.5 text-sm space-y-1.5">
+        <div><strong>[TBD — Pending Full-Scale Experiments &amp; Fixes Exposed by Pilot]</strong></div>
+        <ul class="list-disc pl-5 space-y-1">
+          <li><strong>Fix H1 <em>N<sub>eff</sub></em>=1 Control:</strong> Pilot modular transforms were pure linear additions that folded analytically to <em>c</em>=1; replace with <em>nonlinear, non-commutative</em> zero-frustration transforms so the 2D (<em>N<sub>eff</sub></em> × <em>c<sub>depth</sub></em>) BIC test is unbiased.</li>
+          <li><strong>Scale Up Ceiling Tasks for Frontier Models:</strong> Add 5×5 and 6×6 fixed-grid Zebra pairs and <em>n</em>=10–12, <em>k</em>=4 Transform Portfolios so Claude Haiku/Sonnet 5.5 operate off the 100% ceiling.</li>
+          <li><strong>Upgrade H2 Trace Score Extractor:</strong> Pilot regex captured intermediate loop-1/2 state values (yielding spurious negative surprise on 98%-accurate Sonnet); replace with end-of-block / LLM-assisted final-score parsing before reporting MAE and post-decision surprise.</li>
+          <li><strong>Architecture &amp; Decoding Ablations (H5):</strong> Run <code>Llama-3.1-Minitron-4B-Depth-Base</code> (16L×4096d) vs <code>Width-Base</code> (32L×3072d) at <em>T</em>=0, <code>Qwen3-4B/8B</code> iso-depth width control, and optional <code>LLaDA-8B</code> parallel/diffusion comparison.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Section 5 -->
+    <section class="space-y-3">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">5. Discussion &amp; Limitations</h2>
+      <div class="tbd-box rounded p-3.5 text-sm">
+        <strong>[TBD — Full Discussion After Full-Scale Matrix]</strong> Synthesize practical guidance for inference-time compute allocation (when to spend CoT tokens vs. offload <em>c</em> to code/simulators vs. improve candidate proposal policies) and connect structured collapse scaling back to Richardson et al. (ICLR 2026).
+      </div>
+    </section>
+
+    <!-- References -->
+    <section class="space-y-2">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">References (Selected — Full 39-Paper Bibliography in <code>paper/references.md</code>)</h2>
+      <ol class="list-decimal pl-6 space-y-1 text-xs text-[var(--muted-foreground)]">
+        <li>Caldarella et al. (2026). <em>Thinking Past the Answer: Evaluating Harmful Overthinking in Large Reasoning Models</em>. arXiv:2606.02835.</li>
+        <li>Hu &amp; Tang (2026). <em>The Winner's Curse in LLM Self-Improvement Loops</em>. arXiv:2610.09239.</li>
+        <li>Jiang, Hahn, Zetzsche, &amp; Lin (2025). <em>Softmax Transformers are Turing-Complete</em>. arXiv:2511.20038.</li>
+        <li>Koralus &amp; Mascarenhas (2013). <em>The Erotetic Theory of Reasoning</em>. Philosophical Perspectives, 27(1):312–365.</li>
+        <li>Lin et al. (2025). <em>ZebraLogic: On the Scaling Limits of LLMs for Logical Reasoning</em>. ICML 2025. arXiv:2502.01100.</li>
+        <li>Merrill &amp; Sabharwal (2024). <em>The Expressive Power of Transformers with Chain of Thought</em>. ICLR 2024. arXiv:2310.07923.</li>
+        <li>Ni et al. (2026). <em>The Flexibility Trap: Rethinking the Value of Arbitrary Order in Diffusion Language Models</em>. ICML 2026. arXiv:2601.15165.</li>
+        <li>Richardson, Kearns, Moss, Wang-Maścianica, &amp; Koralus (2026). <em>Theory-Grounded Evaluation of Human-Like Fallacy Patterns in LLM Reasoning</em>. ICLR 2026. arXiv:2506.11128.</li>
+        <li>Sanford, Hsu, &amp; Telgarsky (2023). <em>Representational Strengths and Limitations of Transformers</em>. NeurIPS 2023. arXiv:2306.02896.</li>
+        <li>Smith &amp; Winkler (2006). <em>The Optimizer's Curse: Skepticism and Postdecision Surprise in Decision Analysis</em>. Management Science, 52(3):311–322.</li>
+        <li>Stroebl, Kapoor, &amp; Narayanan (2024). <em>Inference Scaling fLaws: The Limits of LLM Resampling with Imperfect Verifiers</em>. arXiv:2411.17501.</li>
+        <li>Yang &amp; Chiang (2024). <em>Counting Like Transformers: Compiling Temporal Counting Logic Into Softmax Transformers</em>. COLM 2024. arXiv:2404.04393.</li>
+        <li>Zhou et al. (2024). <em>What Algorithms Can Transformers Learn? A Study in Length Generalization</em>. ICLR 2024. arXiv:2310.16028.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <script>
+    function cssVar(name, fallback) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+    }
+
+    function drawZebraChart() {
+      const c = document.getElementById('figZebra');
+      const ctx = c.getContext('2d');
+      const rect = c.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(rect.width * dpr);
+      c.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width, H = rect.height;
+      const pad = { l: 40, r: 12, t: 22, b: 44 };
+      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+      const fg = cssVar('--foreground', '#e5e7eb');
+      const muted = cssVar('--muted-foreground', '#9ca3af');
+      const border = cssVar('--border', '#374151');
+
+      ctx.clearRect(0, 0, W, H);
+      const data = [
+        { name: 'Flash-Lite', b0: 0.50, b1: 0.00, tok: '0%' },
+        { name: 'Qwen3.7-F', b0: 0.92, b1: 0.58, tok: '1.82× tok' },
+        { name: 'Haiku 5.5', b0: 1.00, b1: 1.00, tok: '1.73× tok' },
+        { name: 'Sonnet 5.5', b0: 1.00, b1: 1.00, tok: '1.93× tok' }
+      ];
+
+      // Horizontal grid
+      ctx.strokeStyle = border; ctx.lineWidth = 0.7; ctx.globalAlpha = 0.45;
+      for (const yv of [0, 0.25, 0.5, 0.75, 1.0]) {
+        const py = pad.t + ph * (1 - yv);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      const step = pw / data.length;
+      const bw = Math.min(26, step * 0.30);
+      data.forEach((d, i) => {
+        const cx = pad.l + step * (i + 0.5);
+        const h0 = d.b0 * ph, h1 = d.b1 * ph;
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(cx - bw - 2, pad.t + ph - h0, bw, h0);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(cx + 2, pad.t + ph - h1, bw, h1);
+
+        ctx.fillStyle = fg; ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText(d.name, cx, pad.t + ph + 6);
+        ctx.fillStyle = muted; ctx.font = '11px ui-monospace, monospace';
+        ctx.fillText(d.tok, cx, pad.t + ph + 22);
+      });
+
+      // Y ticks & legend
+      ctx.fillStyle = muted; ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (const yv of [0, 0.5, 1.0]) {
+        ctx.fillText(Math.round(yv * 100) + '%', pad.l - 6, pad.t + ph * (1 - yv));
+      }
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = '#10b981'; ctx.fillRect(pad.l, 4, 10, 10);
+      ctx.fillStyle = fg; ctx.fillText('B=0 (AC-3)', pad.l + 14, 3);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(pad.l + 96, 4, 10, 10);
+      ctx.fillStyle = fg; ctx.fillText('B≥1 (Branching)', pad.l + 110, 3);
+    }
+
+    function drawMatchKChart() {
+      const c = document.getElementById('figMatchK');
+      const ctx = c.getContext('2d');
+      const rect = c.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(rect.width * dpr);
+      c.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width, H = rect.height;
+      const pad = { l: 40, r: 14, t: 24, b: 36 };
+      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+      const fg = cssVar('--foreground', '#e5e7eb');
+      const muted = cssVar('--muted-foreground', '#9ca3af');
+      const border = cssVar('--border', '#374151');
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.strokeStyle = border; ctx.lineWidth = 0.7; ctx.globalAlpha = 0.45;
+      for (const yv of [0, 0.25, 0.5, 0.75, 1.0]) {
+        const py = pad.t + ph * (1 - yv);
+        ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      const xs = [2, 3, 4];
+      const toX = (k) => pad.l + ((k - 2) / 2) * pw * 0.86 + pw * 0.07;
+      const toY = (v) => pad.t + ph * (1 - v);
+
+      const series = [
+        { label: 'Haiku direct', color: '#94a3b8', dash: [4, 3], ys: [0.60, 0.10, 0.00] },
+        { label: 'Flash-Lite CoT', color: '#f59e0b', dash: [], ys: [0.90, 0.20, 0.00] },
+        { label: 'Qwen3.7 CoT', color: '#3b82f6', dash: [], ys: [1.00, 0.90, 0.00] },
+        { label: 'Sonnet 5.5 CoT', color: '#10b981', dash: [], ys: [1.00, 1.00, 0.90] }
+      ];
+
+      series.forEach((s) => {
+        ctx.strokeStyle = s.color; ctx.lineWidth = 2.2; ctx.setLineDash(s.dash);
+        ctx.beginPath();
+        xs.forEach((k, idx) => {
+          const px = toX(k), py = toY(s.ys[idx]);
+          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        xs.forEach((k, idx) => {
+          ctx.beginPath(); ctx.arc(toX(k), toY(s.ys[idx]), 4, 0, Math.PI * 2);
+          ctx.fillStyle = s.color; ctx.fill();
+        });
+      });
+
+      ctx.fillStyle = muted; ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      xs.forEach((k) => ctx.fillText(`k = ${k}`, toX(k), pad.t + ph + 8));
+
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (const yv of [0, 0.5, 1.0]) {
+        ctx.fillText(Math.round(yv * 100) + '%', pad.l - 6, toY(yv));
+      }
+
+      // Compact inline legend at top
+      let lx = pad.l;
+      ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      series.forEach((s) => {
+        ctx.fillStyle = s.color; ctx.fillRect(lx, 5, 9, 9);
+        ctx.fillStyle = fg; ctx.fillText(s.label, lx + 12, 4);
+        lx += ctx.measureText(s.label).width + 20;
+      });
+    }
+
+    function drawAll() { drawZebraChart(); drawMatchKChart(); }
+    window.addEventListener('resize', drawAll);
+    window.addEventListener('themechange', drawAll);
+    drawAll();
+  </script>
+</body>
+</html>

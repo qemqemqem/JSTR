@@ -1,0 +1,33 @@
+from jstr.tasks.hypergraph_selection import HypergraphSelectionTask, score_hypergraph_response
+from jstr.tasks.match_k import MatchKCard, MatchKGame, score_match_k_response
+from jstr.tasks.sequential_depth import SequentialDepthTask, score_sequential_depth_response
+from jstr.tasks.transform_portfolio import (
+    TransformPortfolioTask,
+    TransformSpec,
+    eval_candidate_tool,
+    score_transform_portfolio_response,
+)
+from jstr.tasks.zebra import Clue, SolverTrace, ZebraTask, score_zebra_response, solve_zebra
+
+TASK_SCORERS = {
+    "match_k": score_match_k_response,
+    "sequential_depth": score_sequential_depth_response,
+    "zebra": score_zebra_response,
+    "transform_portfolio": score_transform_portfolio_response,
+    "hypergraph_selection": score_hypergraph_response,
+}
+
+__all__ = [
+    "MatchKCard",
+    "MatchKGame",
+    "SequentialDepthTask",
+    "Clue",
+    "SolverTrace",
+    "ZebraTask",
+    "solve_zebra",
+    "TransformSpec",
+    "TransformPortfolioTask",
+    "eval_candidate_tool",
+    "HypergraphSelectionTask",
+    "TASK_SCORERS",
+]

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Joint Selection Theory of Reasoning (JSTR): Empirical Patterns in LLM Combinatorial Selection, Evaluation Depth, and Tool Use</title>
+  <title>Joint Selection in LLMs: Candidate Search, Sequential Evaluation Steps, and Tool Use</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     .paper-prose p { margin-bottom: 0.9rem; line-height: 1.65; }
@@ -11,7 +11,7 @@
     .math-display {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       text-align: center;
-      padding: 0.65rem 1rem;
+      padding: 0.7rem 1rem;
       margin: 0.75rem 0;
       border-radius: 0.5rem;
       background: color-mix(in srgb, var(--foreground, #f3f4f6) 5%, transparent);
@@ -45,33 +45,6 @@
       padding: 1rem 1.15rem;
       background: var(--card, #111827);
     }
-    .fig-card {
-      border: 1px solid var(--border, #374151);
-      border-radius: 0.65rem;
-      overflow: hidden;
-      background: var(--card, #111827);
-    }
-    .fig-canvas-wrap {
-      background: #ffffff;
-      padding: 0.75rem 0.75rem 0.5rem 0.75rem;
-      display: flex;
-      justify-content: center;
-    }
-    .fig-canvas-wrap img {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-    .fig-caption {
-      padding: 0.75rem 1rem;
-      font-size: 0.82rem;
-      line-height: 1.5;
-      color: var(--muted-foreground, #9ca3af);
-      border-top: 1px solid var(--border, #374151);
-    }
-    .fig-caption strong {
-      color: var(--foreground, #f3f4f6);
-    }
     table { border-collapse: collapse; width: 100%; }
     th, td { border-bottom: 1px solid var(--border, #374151); padding: 0.45rem 0.6rem; }
   </style>
@@ -82,391 +55,157 @@
     <!-- Title Header -->
     <header class="text-center pb-6 border-b border-[var(--border)] space-y-3">
       <div class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
-        Working Draft (Analysis Ladder: Level 1–2 · Empirical Patterns Only) · Pilot N = 1,498 Evals
+        Working Draft · Redesigned 3-Knob Framing · Pre-Experiment Specification
       </div>
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
-        Empirical Patterns in LLM Joint Selection: Candidate Search, Sequential Evaluation, and Tool Use
+        Empirical Patterns in LLM Joint Selection: Breadth, Subset Size, Evaluation Steps, and Tool Use
       </h1>
       <p class="text-sm text-[var(--muted-foreground)]">
         Andrew Keenan Richardson<sup>1</sup> · <em>[Additional Co-Authors TBD]</em><br />
         <span class="text-xs"><sup>1</sup>Working Draft — JSTR Project · December 2026</span>
       </p>
       <nav class="flex flex-wrap justify-center gap-x-3.5 gap-y-1 text-xs text-blue-400 pt-1">
-        <a href="#sec-intro" class="hover:underline">1. Intro</a>
-        <a href="#sec-setup" class="hover:underline">2. Empirical Questions</a>
-        <a href="#sec-tasks" class="hover:underline">3. Tasks</a>
-        <a href="#sec-python-task" class="hover:underline">3.1 Python Task</a>
-        <a href="#sec-results" class="hover:underline">4. Pilot Patterns</a>
+        <a href="#sec-compute" class="hover:underline">1. Expected Compute</a>
+        <a href="#sec-intro" class="hover:underline">2. Motivation</a>
+        <a href="#sec-task" class="hover:underline">3. Task Design</a>
+        <a href="#sec-results" class="hover:underline">4. Results (Pending)</a>
         <a href="#sec-open" class="hover:underline">5. Open Questions</a>
-        <a href="#appendix-a" class="hover:underline">App. A (Zebra Pilot)</a>
-        <a href="#appendix-b" class="hover:underline">App. B (Dimensions)</a>
+        <a href="#appendix-a" class="hover:underline">App. A (Greedy Diagnostic)</a>
+        <a href="#appendix-b" class="hover:underline">App. B (Cross-Domain Map)</a>
         <a href="#appendix-c" class="hover:underline">App. C (Glossary)</a>
-        <a href="#appendix-d" class="hover:underline">App. D (Task Visuals)</a>
-        <a href="#appendix-e" class="hover:underline">App. E (Compute vs Tokens)</a>
       </nav>
     </header>
 
-    <!-- Abstract -->
-    <section class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-5 space-y-2">
-      <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Abstract (Working Draft — Pilot Patterns)</h2>
+    <!-- Top-of-Paper Theoretical Compute Summary -->
+    <section id="sec-compute" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-5 space-y-3">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Abstract &amp; Core Expected-Compute Equation</h2>
       <p class="text-sm">
-        Large language models (LLMs) often solve complex math and coding tasks, yet still fail abruptly on moderately sized combinatorial selection problems—tasks where a model must choose a set of items jointly rather than picking items independently. Before proposing a mechanistic theory of <em>why</em> these failures happen, we construct a family of small, exact-solvable tasks that let us vary candidate search size, sequential evaluation length, and access to an external evaluator tool, and we measure both <strong>accuracy</strong> and <strong>realized thinking-token usage (<code>tokens_used</code>)</strong>.
+        Many reasoning problems ask an agent to choose a subset of <code>subset_size</code> (<em>k</em>) interacting items from a pool of <code>num_items</code> (<em>n</em>) candidates, where scoring any candidate subset requires executing <code>eval_steps_per_input</code> sequential steps. Because we generate these tasks synthetically with exact brute-force solvers, we can state the <strong>theoretical compute</strong> required to solve an instance directly in terms of three clean task knobs—and compare each LLM's accuracy and realized thinking-token usage (<code>tokens_used</code>) against that baseline:
       </p>
-      <p class="text-sm">
-        Across 1,498 initial pilot evaluations on four model families (both direct answering and Chain-of-Thought), four clear empirical patterns emerge:
-        (1) on <strong>card matching (Set / Match-<em>k</em>)</strong>, direct answering drops sharply from pairs to triples (60%→10% on Claude Haiku 5.5; 30%→0% on Qwen 3.7 Flash), while Chain-of-Thought solves triples on Qwen 3.7 Flash (90%) before dropping to 0% on quadruples—even though the same model holds 90%–100% accuracy on 24-step <strong>single-symbol state tracking</strong>;
-        (2) on <strong>Python function-subset selection</strong>, tasks where greedy choices fail (synergy-coupled subsets) cause a 6–8× jump in <code>tokens_used</code> even on 100%-accurate Claude Sonnet 5.5, and steady score degradation on mid-tier models as loop iterations increase;
-        (3) auditing Chain-of-Thought traces on synergy-coupled Python tasks reveals a large gap between <em>finding</em> the optimal subset during thinking and <em>selecting</em> it at the end (60% found vs. 25% chosen on Qwen 3.7 Flash; 35% vs. 22% on Gemini 2.5 Flash-Lite); and
-        (4) giving models an <strong>exact subset evaluator tool</strong> (up to 12 calls) boosts Claude Haiku 5.5 direct from 0%→38%, while Gemini 2.5 Flash-Lite stays flat at 12%→12% despite issuing 12/12 syntactically valid calls in alphabetical order (<code>f1,f2,f3</code>, <code>f1,f2,f4</code>, ...). Additional logic-grid (Zebra) pilot patterns appear in Appendix A; higher-level theoretical interpretations are deferred until full-scale experiments validate these patterns.
-      </p>
-    </section>
-
-    <!-- Section 1 -->
-    <section id="sec-intro" class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">1. Introduction</h2>
-      <p>
-        Recent reasoning benchmarks show that large language models can experience sudden performance drops as combinatorial tasks grow in size (Lin et al., 2025; Shojaee et al., 2025). However, scaling up a complex benchmark typically changes many things at once—prompt length, output length, number of candidate solutions, and how many sequential steps are needed to check each candidate—making it hard to see which factors actually drive accuracy drops and token costs.
-      </p>
-      <p>
-        In this working draft, we take a deliberately bottom-up empirical approach. Rather than committing early to a theoretical explanation of transformer internals, we design small, exact-solvable tasks where we know the true optimal answer and greedy baselines, and we record <strong>surface-level empirical patterns</strong> across accuracy, scratchpad traces, tool calls, and <code>tokens_used</code>. Candidate theoretical mechanisms and broader claims are kept separate (in <code>paper/INSIGHTS.md</code>) until larger, cleaner experiments confirm which patterns hold robustly.
-      </p>
-    </section>
-
-    <!-- Section 2 -->
-    <section id="sec-setup" class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">2. Empirical Questions &amp; Measured Observables</h2>
-      <p class="text-sm">
-        In our initial pilot, we focus on four concrete empirical questions:
-      </p>
-      <ol class="list-decimal pl-6 space-y-1.5 text-sm">
-        <li><strong>Candidate search vs. sequential tracking:</strong> How do direct answering and Chain-of-Thought behave when we scale tuple matching size (pairs → triples → quadruples) vs. scaling pure single-symbol sequential steps (4 → 12 → 24 steps)?</li>
-        <li><strong>Greedy-solvable vs. synergy-coupled selection:</strong> How do accuracy and <code>tokens_used</code> change when picking items greedily works (<code>greedy_gap = 0</code>) vs. when items interact so that greedy choices lose to a synergy combination (<code>greedy_gap ≥ 3</code>)?</li>
-        <li><strong>Scratchpad discovery vs. final selection:</strong> When a model gets a synergy-coupled task wrong, did it never think of the true optimal subset, or did it write down the optimal subset in its trace and then pick a different answer?</li>
-        <li><strong>Behavior with an exact evaluator tool:</strong> When we give models an exact tool to score candidate subsets (up to 12 calls), which models improve, which stay flat, and what subsets do they actually query?</li>
-      </ol>
-      <div class="tbd-box rounded p-3 text-xs">
-        <strong>[Design Checkpoint]</strong> Before running full-scale sweeps, we are actively aligning our task parameter definitions and expected-compute equations (see <a href="#appendix-b" class="text-blue-400 underline">Appendix B</a> and <a href="#appendix-e" class="text-blue-400 underline">Appendix E</a>) and reviewing the Python task generator structure (Section 3.1).
+      <div class="math-display">
+        expected_compute<sub>no_tool</sub>  =  α  ·  C(num_items, subset_size)  ×  eval_steps_per_input
       </div>
+      <p class="text-xs text-[var(--muted-foreground)]">
+        Here <code>C(n, k)</code> is the number of candidate subsets, <code>eval_steps_per_input</code> is the sequential evaluation cost of scoring one candidate subset, and <code>α ∈ (0, 1]</code> is the solver's <strong>pruning fraction</strong> (<code>α = 1.0</code> for exhaustive brute force; <code>α &lt;&lt; 1</code> when a model narrows down the candidate pool analytically before simulating).
+      </p>
+      <p class="text-sm">
+        To separate the cost of <em>choosing which subsets to inspect</em> from the cost of <em>mentally executing the evaluation steps</em>, we pair every task with a causal <strong>evaluator-tool intervention</strong> (<code>has_eval_tool = True</code>) that computes the exact score of any candidate subset in one call. With an unbounded tool budget (<code>tool_call_budget = ∞</code>), <code>eval_steps_per_input</code> collapses to <code>1</code>:
+      </p>
+      <div class="math-display">
+        expected_compute<sub>with_tool (∞ budget)</sub>  =  α  ·  C(num_items, subset_size)  ×  1
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)] mb-0">
+        Comparing <code>has_eval_tool = False</code> vs. <code>True</code> (under both unbounded and capped tool budgets) lets us directly measure (1) how much accuracy improves when evaluation steps are offloaded, and (2) each model's empirical pruning fraction <code>α = calls_used / C(n, k)</code>. <em>[Full empirical findings TBD after running the redesigned task suite.]</em>
+      </p>
     </section>
 
-    <!-- Section 3 -->
-    <section id="sec-tasks" class="space-y-5">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Primary Pilot Tasks</h2>
-      <p class="text-sm">
-        Our pilot evaluates three primary task families (with an additional logic-grid Zebra pilot moved to <a href="#appendix-a" class="text-blue-400 underline">Appendix A</a>). Visual diagrams and verbatim prompts for every task appear in <a href="#appendix-d" class="text-blue-400 underline">Appendix D</a>.
+    <!-- Section 2: Motivation -->
+    <section id="sec-intro" class="space-y-3">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">2. Introduction &amp; Empirical Strategy</h2>
+      <p>
+        Large language models trained for Chain-of-Thought (CoT) reasoning show strong performance on competition math and coding, yet still fail abruptly on moderately sized combinatorial selection problems (Lin et al., 2025; Shojaee et al., 2025). On complex benchmarks, scaling up a problem typically changes many factors simultaneously—prompt length, search-space size, evaluation depth, and domain knowledge—obscuring which variables actually drive accuracy drops and token growth.
       </p>
+      <p>
+        We take a deliberately bottom-up empirical approach. Rather than committing upfront to a mechanistic theory of transformer internals, we isolate <strong>three orthogonal task knobs</strong> plus <strong>one causal tool intervention</strong> inside a clean, deterministic Python function-selection domain, and systematically map out patterns in accuracy, percentile quality, thinking-token spend (<code>tokens_used</code>), and tool-call behavior. Higher-level theoretical interpretations are deferred until empirical patterns are established across models and budgets (candidate hypotheses are tracked separately in <code>paper/INSIGHTS.md</code>).
+      </p>
+    </section>
+
+    <!-- Section 3: Redesigned Task Suite -->
+    <section id="sec-task" class="space-y-5">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Task Design: The Three Manipulated Knobs &amp; Tool Intervention</h2>
+      <p class="text-sm">
+        In our primary task, the model is given <code>num_items</code> (<em>n</em>) small, deterministic Python functions operating on a pair of integers <code>(x, y)</code>. Starting from a fixed deterministic initial state <code>(x, y) = (1, 1)</code> (avoiding zero-multiplication degeneracy), the model must choose a subset <code>S</code> of exactly <code>subset_size</code> (<em>k</em>) distinct functions. The chosen functions are applied once in ascending index order, and the score of <code>S</code> is the final value of <code>x</code>:
+      </p>
+      <div class="code-block">def evaluate(S):
+    x, y = 1, 1                          # fixed deterministic initial state
+    for fn in sorted(S):                 # apply the k chosen functions once in ascending index order
+        x, y = fn(x, y)
+    return x                             # goal: maximize final x</div>
+
       <div class="overflow-x-auto text-xs sm:text-sm">
         <table>
           <thead>
             <tr class="text-left text-[var(--muted-foreground)]">
-              <th>Task Family</th>
-              <th>What the Model Must Do</th>
-              <th>Pilot Knobs</th>
-              <th>Primary Metrics</th>
+              <th>Manipulated Knob</th>
+              <th>Role in Compute Equation</th>
+              <th>How It Is Varied</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="align-top">
             <tr>
-              <td class="font-medium">1. Card Matching<br/>(Set / Match-<em>k</em>)</td>
-              <td>Given 12 cards (4 attributes each), find the unique group of <em>k</em> cards whose attributes sum to 0 mod 3 (for <em>k</em>=3: classic Set).</td>
-              <td><code>tuple_size</code> <em>k</em> ∈ {2, 3, 4}, planted near-sets</td>
-              <td><code>exact_match</code>, <code>fell_for_near_set</code>, <code>tokens_used</code></td>
+              <td class="font-mono font-semibold">num_items (n)</td>
+              <td>Candidate pool breadth</td>
+              <td>Pool of available Python functions (e.g., <code>n ∈ {6, 8, 10, 12}</code>).</td>
             </tr>
             <tr>
-              <td class="font-medium">2. Single-Symbol State Tracking (<em>S</em><sub>5</sub>)</td>
-              <td>Start at symbol <code>A</code> and apply 4, 12, or 24 sequential lookup-table permutations in order; report the final symbol.</td>
-              <td><code>num_steps</code> ∈ {4, 12, 24}</td>
-              <td><code>exact_match</code>, <code>tokens_used</code></td>
+              <td class="font-mono font-semibold">subset_size (k)</td>
+              <td>Joint selection arity</td>
+              <td>Number of functions selected together (e.g., <code>k ∈ {2, 3, 4}</code>), scaling <code>C(n, k)</code>.</td>
             </tr>
             <tr>
-              <td class="font-medium">3. Python Transform Portfolio<br/>(+ Chemistry Skin)</td>
-              <td>Choose <em>k</em> of <em>n</em> 1-line Python functions (applied in ascending index order over a loop) to maximize final <code>x</code> across starting inputs.</td>
-              <td><code>greedy_gap</code> (0 vs ≥3), <code>loop_cycles</code> ∈ {1,2,4,8}, <code>num_test_inputs</code> ∈ {1,2,4}, exact tool (≤12 calls)</td>
-              <td><code>exact_match</code>, <code>greedy_normalized_score</code>, <code>optimal_found_in_trace</code>, <code>tokens_used</code></td>
+              <td class="font-mono font-semibold">eval_steps_per_input</td>
+              <td>Sequential work per candidate</td>
+              <td>Number of sequential lines/operations inside each function (<code>1</code>-liners → <code>m</code>-liners; alternative operationalizations under review in Section 5).</td>
+            </tr>
+            <tr>
+              <td class="font-mono font-semibold">has_eval_tool &amp; tool_call_budget</td>
+              <td>Causal intervention (<code>eval_steps → 1</code>)</td>
+              <td>No tool vs. exact <code>eval_candidate(S)</code> tool under both unbounded budget (<code>∞</code>, measuring pruning fraction <code>α</code> directly) and capped budgets (<code>&lt; C(n, k)</code>).</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- Section 3.1: Deep Dive into the Python Transform Portfolio Task -->
-      <div id="sec-python-task" class="space-y-4 pt-2">
-        <h3 class="text-lg font-bold border-b border-[var(--border)] pb-1">3.1 How the Pilot Python Task Currently Works (With Worked Examples)</h3>
-        <div class="tbd-box rounded p-3 text-xs">
-          <strong>[Generator Design Under Review]</strong> Below describes the exact pilot generator used for the 1,498 initial runs. As noted in Section 5, we are currently reviewing whether 3 nested loops (`inputs × cycles × subset`) can be simplified, and whether planted synergy templates (`prime`/`catalyst`/`hazard`) and asymmetric Input-1 vs. Input-2 sampling should be replaced with a cleaner, less structured generator before full-scale runs.
-        </div>
-
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 text-sm space-y-2">
-          <div class="font-bold">Pilot Task Mechanics</div>
-          <p class="text-xs sm:text-sm mb-1">
-            The model sees <em>n</em> deterministic one-line Python functions <code>f1(x, y)</code>, …, <code>f<em>n</em>(x, y)</code> updating a pair of small integers <code>(x, y)</code>, plus one or more starting inputs <code>(x_0, y_0)</code>. The model picks a subset <code>S</code> of exactly <em>k</em> distinct functions. Each subset is scored by running the chosen functions in ascending index order for <code>loop_cycles</code> iterations on each starting input and taking the minimum (worst-case) final <code>x</code>:
-          </p>
-          <div class="code-block">def evaluate(S, starting_inputs, loop_cycles):
-    final_xs = []
-    for (x, y) in starting_inputs:       # 1, 2, or 4 starting test inputs
-        for _ in range(loop_cycles):     # 1, 2, 4, or 8 sequential loop iterations
-            for fn in sorted(S):         # k chosen functions in ascending index order
-                x, y = fn(x, y)
-        final_xs.append(x)
-    return min(final_xs)                 # worst-case (minimum) across starting inputs</div>
+      <!-- Random Generation + Scoring Box -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
+          <div class="font-bold">Uncontrived Random Generation</div>
           <p class="text-xs text-[var(--muted-foreground)] mb-0">
-            <strong>How pilot instances were generated:</strong> Instances are procedurally generated (not hand-written per problem) by sampling parameters for simple 1-line function templates, solving all <em>C(n, k)</em> subsets by brute force, and keeping instances whose exact <code>greedy_gap = optimal_score − sequential_greedy_score</code> meets the target threshold. When <code>num_test_inputs ≥ 2</code>, Input 1 was sampled with higher initial <code>y</code> (5–7) and Input 2+ with lower initial <code>y</code> (0–1) alongside a threshold function that scores well on Input 1 and poorly on Input 2+.
+            Functions are sampled from a single uniform random grammar of small integer operations (addition, subtraction, small multiplication, and conditional thresholds on <code>x</code> and <code>y</code>)—with <strong>no hand-planted synergy templates</strong> and <strong>no outer multi-world loop</strong>. Every instance is solved exhaustively over all <code>C(n, k)</code> subsets to obtain exact ground truth.
           </p>
         </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
+          <div class="font-bold">Evaluation Metrics &amp; Scoring</div>
+          <ul class="list-disc pl-4 space-y-1 text-xs text-[var(--muted-foreground)] mb-0">
+            <li><strong><code>exact_optimal</code>:</strong> 1 if the model picks a global optimal subset <code>S*</code>, else 0.</li>
+            <li><strong><code>percentile_rank</code> (in [0, 1]):</strong> Fraction of all <code>C(n, k)</code> subsets the model's choice beats or ties—scale-free and robust to negative numbers or multiplicative outliers (0.50 = random, 1.00 = optimal).</li>
+            <li><strong><code>tokens_used</code> &amp; <code>calls_used</code>:</strong> Actual thinking tokens and tool calls spent, compared directly against theoretical <code>expected_compute</code>.</li>
+          </ul>
+        </div>
+      </div>
 
-        <!-- Worked Example 1 -->
-        <div class="example-card space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h4 class="font-bold text-sm">Worked Example A — Synergy-Coupled Subset (<em>n</em>=6, <em>k</em>=3, <code>loop_cycles</code>=2, 1 starting input)</h4>
-            <span class="text-xs font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">greedy_gap = +4</span>
-          </div>
-          <p class="text-xs text-[var(--muted-foreground)] mb-0">
-            Starting input: <code>(x, y) = (5, 2)</code>. Choose 3 of 6 functions (run for 2 loop cycles) to maximize final <code>x</code>:
-          </p>
-          <div class="code-block">def f1(x, y): return (x + 5, y + 0)                                     # solo score: 15  (tempting distractor)
-def f2(x, y): return (x + 0, y + 4)                                     # solo score:  5  (raises y for later functions)
-def f3(x, y): return (x + 5, y + 1)                                     # solo score: 15  (tempting distractor)
-def f4(x, y): return (x + 12, y - 1) if y &gt;= 4 else (x - 1, y)          # solo score:  3  (hurts alone; +12 if y &gt;= 4)
-def f5(x, y): return (x + 4, y + 0)                                     # solo score: 13  (tempting distractor)
-def f6(x, y): return (x + 10, y + 0) if (x &gt;= 9 and y &gt;= 2) else (x, y + 1) # solo score: 5 (fires once x&gt;=9 and y&gt;=2)</div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-            <div class="rounded border border-[var(--border)] p-2.5">
-              <div class="font-semibold text-red-400">Unary Greedy: <code>{f1, f3, f5}</code> → 33</div>
-              <p class="text-[var(--muted-foreground)] mt-1 mb-0">Picks the 3 individually highest-scoring functions (15, 15, 13), missing the interaction chain.</p>
-            </div>
-            <div class="rounded border border-[var(--border)] p-2.5">
-              <div class="font-semibold text-amber-400">Sequential Greedy: <code>{f1, f3, f6}</code> → 45</div>
-              <p class="text-[var(--muted-foreground)] mt-1 mb-0">Adds functions one at a time greedily; still 4 points below the true best subset.</p>
-            </div>
-            <div class="rounded border border-emerald-500/40 bg-emerald-500/5 p-2.5">
-              <div class="font-semibold text-emerald-400">True Best Subset: <code>{f2, f4, f6}</code> → 49</div>
-              <p class="text-[var(--muted-foreground)] mt-1 mb-0">Uses the <strong>3 individually lowest-scoring</strong> functions (solo scores 5, 3, 5) to unlock both thresholds:</p>
-            </div>
-          </div>
-          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-2.5 overflow-x-auto">
-            <strong>Exact Trace of {f2, f4, f6} from (5, 2):</strong><br/>
-            Cycle 1: (5, 2) ──f2──▶ (5, 6) ──f4 [y≥4!]──▶ (17, 5) ──f6 [x≥9,y≥2!]──▶ (27, 5)<br/>
-            Cycle 2: (27, 5) ──f2──▶ (27, 9) ──f4 [y≥4!]──▶ (39, 8) ──f6 [x≥9,y≥2!]──▶ <strong>(49, 8) ⇒ score = 49</strong>
-          </div>
-        </div>
-
-        <!-- Worked Example 2 -->
-        <div class="example-card space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h4 class="font-bold text-sm">Worked Example B — Multiple Starting Inputs (<em>n</em>=6, <em>k</em>=3, <code>loop_cycles</code>=2, 2 starting inputs)</h4>
-            <span class="text-xs font-mono px-2 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30">2 inputs · worst-case min</span>
-          </div>
-          <p class="text-xs text-[var(--muted-foreground)] mb-0">
-            Two starting inputs: <strong>Input 1</strong> <code>(5, 6)</code> and <strong>Input 2</strong> <code>(3, 0)</code>. Objective: maximize <code>min(x_input1, x_input2)</code>.
-          </p>
-          <div class="code-block">def f1(x, y): return (x - 9, y) if y &lt; 5 else (x + 14, y + 0)           # Input 1: +14! | Input 2: -9 penalty!
-def f2(x, y): return (x + 0, y + 6)                                     # raises y on both inputs
-def f3(x, y): return (x + 3, y + 0)
-def f4(x, y): return (x + 4, y + 0)
-def f5(x, y): return (x + 10, y - 1) if y &gt;= 6 else (x - 1, y)
-def f6(x, y): return (x + 9, y - 2) if (x &gt;= 10 and y &gt;= 4) else (x, y + 2)</div>
-          <div class="overflow-x-auto text-xs">
-            <table>
-              <thead>
-                <tr class="text-left text-[var(--muted-foreground)]">
-                  <th>Candidate Subset</th>
-                  <th class="text-center">Input 1 <code>(5, 6)</code></th>
-                  <th class="text-center">Input 2 <code>(3, 0)</code></th>
-                  <th class="text-center">Worst-Case <code>min</code></th>
-                  <th>Note</th>
-                </tr>
-              </thead>
-              <tbody class="font-mono">
-                <tr>
-                  <td class="font-sans"><strong>Input-1 Best</strong> <code>{f1, f2, f5}</code></td>
-                  <td class="text-center text-emerald-400 font-bold">53</td>
-                  <td class="text-center text-red-400 font-bold">28</td>
-                  <td class="text-center">28</td>
-                  <td class="font-sans text-[var(--muted-foreground)]">Scores highest on Input 1, but <code>f1</code> hurts Input 2 badly</td>
-                </tr>
-                <tr>
-                  <td class="font-sans"><strong>Greedy</strong> <code>{f2, f3, f4}</code></td>
-                  <td class="text-center">19</td>
-                  <td class="text-center">17</td>
-                  <td class="text-center">17</td>
-                  <td class="font-sans text-[var(--muted-foreground)]">Avoids <code>f1</code>'s penalty, but misses the <code>f2→f5→f6</code> synergy</td>
-                </tr>
-                <tr>
-                  <td class="font-sans font-semibold text-emerald-400">True Best <code>{f2, f5, f6}</code></td>
-                  <td class="text-center font-bold">43</td>
-                  <td class="text-center font-bold">41</td>
-                  <td class="text-center text-emerald-400 font-bold">41</td>
-                  <td class="font-sans text-[var(--muted-foreground)]">Maximizes worst-case score across both starting inputs</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <div class="note-box rounded p-3.5 text-xs sm:text-sm">
+        <strong>Boundary Anchor Tasks (Special Cases of the Same Equation):</strong> Two simple boundary tasks sit at the corners of our 3-knob equation and serve as sanity checks:
+        (1) <strong>Card Matching (Set / Match-<em>k</em>)</strong> sets <code>eval_steps_per_input = 1</code> while varying <code>subset_size</code> (pairs, triples, quadruples);
+        (2) <strong>Single-Symbol State Tracking (<em>S</em><sub>5</sub>)</strong> sets <code>C(n, k) = 1</code> (no search) while varying <code>eval_steps_per_input</code> (4, 12, 24, 48 sequential permutations).
       </div>
     </section>
 
-    <!-- Section 4: Empirical Pilot Patterns (Strictly Level 1-2, No Zebra) -->
-    <section id="sec-results" class="space-y-6">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Initial Pilot Results: Empirical Patterns in the Data</h2>
-      <p class="text-sm">
-        We ran a small pilot across <strong>214 generated prompts</strong> and <strong>7 model/thinking settings</strong> via OpenRouter (1,498 total evaluations, <strong>$2.88 total spend</strong>; 0 API errors on 6/7 runs, 210/214 valid on Gemini Flash-Lite direct). Three runs answered <em>directly</em> with no scratchpad (<code>direct</code>), and four runs used Chain-of-Thought with a 2,048-token thinking cap (<code>CoT</code>). Below we report strictly what the pilot data shows across our three primary tasks (logic-grid Zebra pilot results are reported separately in <a href="#appendix-a" class="text-blue-400 underline">Appendix A</a>).
-      </p>
-
-      <!-- Primary Pilot Summary Table (No Zebra columns in main text) -->
-      <div class="overflow-x-auto text-xs">
-        <table>
-          <thead>
-            <tr class="text-left text-[var(--muted-foreground)]">
-              <th>Model &amp; Mode</th>
-              <th class="text-right">Spend</th>
-              <th class="text-center">Card Matching<br/>(pairs / triples / quads)</th>
-              <th class="text-center">Single-Symbol Tracking<br/>(4 / 12 / 24 steps)</th>
-              <th class="text-center">Python Synergy Score<br/>(1 / 2 / 4 / 8 cycles)</th>
-              <th class="text-center">Python Tool<br/>(No → Yes)</th>
-              <th class="text-center">Found in Trace<br/>→ Picked Final</th>
-            </tr>
-          </thead>
-          <tbody class="font-mono">
-            <tr>
-              <td class="font-sans font-medium">qwen3.7-flash (direct)</td>
-              <td class="text-right">$0.004</td>
-              <td class="text-center">0.30 / 0.00 / 0.00</td>
-              <td class="text-center">0.40 / 0.30 / 0.20</td>
-              <td class="text-center">-1.55 / -1.17 / -1.77 / -1.53</td>
-              <td class="text-center">0.12 → 0.00</td>
-              <td class="text-center">0.05 → 0.07</td>
-            </tr>
-            <tr>
-              <td class="font-sans font-medium">gemini-2.5-flash-lite (direct)</td>
-              <td class="text-right">$0.012</td>
-              <td class="text-center">0.20 / 0.00 / 0.00</td>
-              <td class="text-center">0.30 / 0.00 / 0.30</td>
-              <td class="text-center">-1.79 / -1.02 / -1.04 / -0.77</td>
-              <td class="text-center">0.12 → 0.00</td>
-              <td class="text-center">0.02 → 0.03</td>
-            </tr>
-            <tr>
-              <td class="font-sans font-medium">claude-haiku-5.5 (direct)</td>
-              <td class="text-right">$0.020</td>
-              <td class="text-center">0.60 / 0.10 / 0.00</td>
-              <td class="text-center">0.00 / 0.20 / 0.10</td>
-              <td class="text-center">-1.61 / -1.10 / -0.75 / -1.34</td>
-              <td class="text-center text-emerald-500 font-semibold">0.00 → 0.38</td>
-              <td class="text-center">0.00 → 0.02</td>
-            </tr>
-            <tr>
-              <td class="font-sans font-medium">gemini-2.5-flash-lite (CoT)</td>
-              <td class="text-right">$0.315</td>
-              <td class="text-center">0.90 / 0.20 / 0.00</td>
-              <td class="text-center">0.50 / 0.70 / 0.30</td>
-              <td class="text-center">-0.10 / -0.18 / -1.27 / -3.10</td>
-              <td class="text-center">0.12 → 0.12</td>
-              <td class="text-center font-semibold">0.35 → 0.22</td>
-            </tr>
-            <tr>
-              <td class="font-sans font-medium">qwen3.7-flash (CoT)</td>
-              <td class="text-right">$0.141</td>
-              <td class="text-center font-semibold">1.00 / 0.90 / 0.00</td>
-              <td class="text-center">0.90 / 1.00 / 1.00</td>
-              <td class="text-center">-1.33 / -0.97 / -3.60 / -4.73</td>
-              <td class="text-center">0.19 → 0.25</td>
-              <td class="text-center font-semibold">0.60 → 0.25</td>
-            </tr>
-            <tr>
-              <td class="font-sans font-medium">claude-haiku-5.5 (CoT)</td>
-              <td class="text-right">$0.185</td>
-              <td class="text-center">1.00 / 1.00 / 0.90</td>
-              <td class="text-center">1.00 / 1.00 / 1.00</td>
-              <td class="text-center">1.00 / 0.97 / 0.91 / 1.00</td>
-              <td class="text-center">0.94 → 0.75</td>
-              <td class="text-center">0.87 → 0.88</td>
-            </tr>
-            <tr>
-              <td class="font-sans font-medium">claude-sonnet-5.5 (CoT)</td>
-              <td class="text-right">$2.269</td>
-              <td class="text-center">1.00 / 1.00 / 0.90</td>
-              <td class="text-center">1.00 / 1.00 / 1.00</td>
-              <td class="text-center">1.00 / 1.00 / 1.00 / 1.00</td>
-              <td class="text-center">1.00 → 1.00</td>
-              <td class="text-center">0.98 → 0.98</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Pattern 1 + Figure 2 -->
-      <div class="space-y-3">
-        <h3 class="text-base font-bold">4.1 Pattern 1 — Card Matching Drops Sharply with Group Size While Single-Symbol Tracking Stays Flat</h3>
-        <p class="text-sm">
-          <strong>Figure 2</strong> compares accuracy on Card Matching (finding a matching pair, triple/Set, or quadruple among 12 cards) against Single-Symbol State Tracking (following one letter across 4, 12, or 24 sequential lookup steps). Two clear patterns appear in the data:
+    <!-- Section 4: Clean Results Scaffold (Invalidated Pilot Results Removed) -->
+    <section id="sec-results" class="space-y-4">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Experimental Results</h2>
+      <div class="tbd-box rounded p-4 text-sm space-y-2">
+        <div><strong>[Results Pending — Previous Prototype Pilot Removed After Task Redesign]</strong></div>
+        <p class="text-xs sm:text-sm mb-1">
+          Earlier pilot runs used an initial prototype with 3 nested loops (multiple starting inputs × loop cycles × chosen subset) and planted synergy templates. Those results are omitted here so the final paper reports clean, unconfounded data from the redesigned 3-knob generator. Once the generator design (Section 5) is finalized and evaluated, this section will report four core empirical analyses:
         </p>
-        <ul class="list-disc pl-6 text-sm space-y-1">
-          <li><strong>Without CoT (<code>direct</code>, dashed lines):</strong> All three tested models drop sharply moving from pairs to triples (Claude Haiku 5.5: 60%→10%; Qwen 3.7 Flash: 30%→0%; Gemini Flash-Lite: 20%→0%).</li>
-          <li><strong>With CoT:</strong> Qwen 3.7 Flash solves 100% of pairs and 90% of triples, then drops straight to <strong>0%</strong> on quadruples. On the exact same model, single-symbol state tracking remains at <strong>90%–100%</strong> all the way to 24 sequential steps (panel b). Claude Haiku 5.5 and Sonnet 5.5 stay at 90%–100% across all tested pilot levels.</li>
+        <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm mb-0">
+          <li><strong>4.1 Effect of Candidate Breadth (<code>num_items</code>) and Joint Arity (<code>subset_size</code>):</strong> <code>exact_optimal</code>, <code>percentile_rank</code>, and <code>tokens_used</code> as <code>C(n, k)</code> scales.</li>
+          <li><strong>4.2 Effect of Evaluation Depth (<code>eval_steps_per_input</code>):</strong> Accuracy and token scaling as per-candidate evaluation steps increase (and interaction with <code>C(n, k)</code>).</li>
+          <li><strong>4.3 Realized <code>tokens_used</code> vs. Theoretical <code>expected_compute</code>:</strong> Direct comparison of measured thinking tokens against <code>C(n, k) × eval_steps_per_input</code> across thinking-budget cutoffs (<code>direct</code>, soft/hard caps, and generous budgets).</li>
+          <li><strong>4.4 Exact Evaluator Tool Intervention (<code>has_eval_tool</code>):</strong> Comparing No-Tool vs. Unbounded Tool (measuring empirical pruning fraction <code>α = calls_used / C(n, k)</code>) vs. Capped Tool, plus scratchpad-vs-final-pick auditing.</li>
         </ul>
-        <figure class="fig-card">
-          <div class="fig-canvas-wrap">
-            <img src="figures/fig2_match_k_and_s5.png" alt="Figure 2: Card Matching (Match-k) vs. Single-Symbol State Tracking (S5)" />
-          </div>
-          <figcaption class="fig-caption">
-            <strong>Figure 2 — Card Matching (Left) vs. Single-Symbol State Tracking (Right).</strong> <em>Left (a):</em> Exact match accuracy for finding pairs (<em>k</em>=2), triples/Set (<em>k</em>=3), and quadruples (<em>k</em>=4) on a 12-card board. <em>Right (b):</em> Exact match accuracy for tracking a single symbol through 4, 12, and 24 sequential permutations. Qwen 3.7 Flash (blue) drops 90% → 0% at <em>k</em>=4 while staying at 90%–100% on 24-step single-symbol tracking.
-          </figcaption>
-        </figure>
-      </div>
-
-      <!-- Pattern 2 + Figure 3 -->
-      <div class="space-y-3">
-        <h3 class="text-base font-bold">4.2 Pattern 2 — Python Subset Selection: Score Drops with Loop Depth, 6–8× Token Surge, and Scratchpad-vs-Final-Pick Gap</h3>
-        <p class="text-sm">
-          On the pilot Python task (pick 3 of 8 functions, run for 1, 2, 4, or 8 loop cycles), <strong>Figure 3</strong> summarizes three empirical patterns across its three panels:
-        </p>
-        <ul class="list-disc pl-6 text-sm space-y-1.5">
-          <li><strong>Panel (a) — Score vs. Loop Cycles:</strong> The x-axis is <code>loop_cycles</code> (1, 2, 4, 8). The y-axis is <code>greedy_normalized_score</code> = <code>(model_score − greedy_score) / (optimal_score − greedy_score)</code>, where <strong>1.0 = optimal</strong>, <strong>0.0 = tied with greedy</strong>, and <strong>negative values = worse than greedy</strong>. On synergy-coupled ("frustrated") problems, both Gemini Flash-Lite (−0.10 → −3.10) and Qwen 3.7 Flash (−1.33 → −4.73) drop steadily as loop depth grows. On 2-input problems, Qwen 3.7 Flash exact accuracy drops from <strong>50% → 0%</strong>.</li>
-          <li><strong>Panel (b) — Tokens Spent:</strong> The y-axis is mean <code>tokens_used</code>. Even though Claude Sonnet 5.5 achieves 100% accuracy on both greedy-solvable ("modular") and synergy-coupled ("frustrated") tasks, it spends <strong>6–8× more tokens</strong> on synergy-coupled tasks (1,247–1,725 tokens vs. 195–222 tokens). <em>(Note: in the pilot, modular tasks used linear functions that could be summed algebraically rather than simulated step-by-step.)</em></li>
-          <li><strong>Panel (c) — Found in Trace vs. Picked as Final Answer:</strong> Blue bars (<code>Recall@Trace</code>) show the fraction of synergy-coupled tasks where the true optimal 3-function subset appeared somewhere inside the model's thinking trace; green bars (<code>Exact</code>) show how often it was submitted as the final answer. Qwen 3.7 Flash wrote down the true optimum in its trace on <strong>60%</strong> of tasks but submitted it on only <strong>25%</strong> (Gemini Flash-Lite: <strong>35% → 22%</strong>).</li>
-        </ul>
-        <figure class="fig-card">
-          <div class="fig-canvas-wrap">
-            <img src="figures/fig3_transform_portfolio.png" alt="Figure 3: Python Transform Portfolio Score, Token Spend, and Trace vs Final Pick" />
-          </div>
-          <figcaption class="fig-caption">
-            <strong>Figure 3 — Python Function-Subset Selection (<em>n</em>=8, <em>k</em>=3).</strong> <em>Left (a):</em> Greedy-normalized score vs. loop cycles on synergy-coupled tasks (1.0 = optimal, 0.0 = greedy, &lt;0 = worse than greedy). <em>Center (b):</em> Mean completion tokens spent on modular vs. synergy-coupled tasks. <em>Right (c):</em> Fraction of synergy-coupled tasks where the true optimum appeared in the thinking trace (blue) vs. was chosen as the final answer (green).
-          </figcaption>
-        </figure>
-      </div>
-
-      <!-- Pattern 3 + Figure 4 -->
-      <div class="space-y-3">
-        <h3 class="text-base font-bold">4.3 Pattern 3 — Exact Evaluator Tool Helps Direct Haiku, Leaves Flash-Lite Flat Despite 12/12 Valid Calls</h3>
-        <p class="text-sm">
-          On paired synergy-coupled Python instances, we tested giving each model an exact <code>eval_candidate</code> tool (up to 12 calls) that returns the true score of any 3-function subset (<strong>Figure 4</strong>). Two distinct empirical patterns appear:
-        </p>
-        <ul class="list-disc pl-6 text-sm space-y-1">
-          <li><strong>Claude Haiku 5.5 (direct) jumps from 0% → 38%</strong> exact accuracy when given the evaluator tool. Claude Sonnet 5.5 (CoT) solves 100% of problems using only 1–3 targeted tool calls.</li>
-          <li><strong>Gemini 2.5 Flash-Lite (CoT) stays flat at 12% → 12%</strong>—and raw tool logs show it was <em>not</em> failing tool syntax: <strong>12 out of 12 calls were syntactically valid JSON</strong> with valid function names. Instead, it queried combinations in strict alphabetical order—<code>['f1','f2','f3']</code>, <code>['f1','f2','f4']</code>, <code>['f1','f2','f5']</code>, …—hitting the 12-call cap on <code>f1</code>-prefixed subsets before ever querying optimal subsets starting at <code>f2</code> or <code>f5</code>.</li>
-        </ul>
-        <figure class="fig-card">
-          <div class="fig-canvas-wrap">
-            <img src="figures/fig4_proposal_vs_verification.png" alt="Figure 4: Exact Accuracy Without vs. With Exact Subset Evaluator Tool" />
-          </div>
-          <figcaption class="fig-caption">
-            <strong>Figure 4 — Exact Accuracy Without vs. With an Exact Subset Evaluator Tool (Max 12 Calls).</strong> Paired synergy-coupled Python instances. Claude Haiku 5.5 (direct) improves from 0% → 38%, while Gemini 2.5 Flash-Lite (CoT) stays at 12% → 12% after spending all 12 valid tool calls on alphabetical enumeration starting from <code>f1</code>.
-          </figcaption>
-        </figure>
       </div>
     </section>
 
-    <!-- Section 5 -->
+    <!-- Section 5: Open Design Questions -->
     <section id="sec-open" class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">5. Open Design Questions &amp; Next Steps</h2>
-      <div class="tbd-box rounded p-4 text-sm space-y-1.5">
-        <div><strong>[Pausing New Runs Until Task Design &amp; Dimensions Are Settled]</strong></div>
-        <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm">
-          <li><strong>Python task simplicity &amp; unbiased generation:</strong> Decide whether to simplify the 3 nested loops (<code>inputs × cycles × subset</code>) and replace planted synergy templates / asymmetric Input-1 vs. Input-2 sampling with a cleaner generator.</li>
-          <li><strong>Unified task dimensions &amp; expected-compute equation:</strong> Align a clean, non-redundant set of task dimensions (avoiding overlapping labels like "backtracks" vs. "frustrated") in <a href="#appendix-b" class="text-blue-400 underline">Appendix B</a>.</li>
-          <li><strong>Testing whether tool-budget warnings change alphabetical brute-force:</strong> Check on scaled data whether explicitly stating the 12-call limit (or testing additional small/mid models) replicates the alphabetical brute-force pattern seen on Gemini Flash-Lite.</li>
-          <li><strong>Candidate Level 3–4 theories:</strong> All higher-level interpretations (including possible mechanistic accounts and practical implications) are parked in <code>paper/INSIGHTS.md</code> until scaled data confirms which patterns hold.</li>
-        </ul>
-      </div>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">5. Open Design Questions Before Running Experiments</h2>
+      <ul class="list-disc pl-6 space-y-1.5 text-sm">
+        <li><strong>Operationalizing <code>eval_steps_per_input</code>:</strong> Finalizing whether to vary function length (<code>1</code>-liners → <code>m</code>-liners) as the primary knob, and whether to pair it with a prompt-length-invariant control (such as a fixed simulator tick count).</li>
+        <li><strong>Random Python grammar calibration:</strong> Verifying (via pure-Python simulation, zero API spend) that purely random <code>m</code>-line functions starting from <code>(1, 1)</code> produce bounded integer outputs, non-trivial score spread, and a healthy natural distribution of greedy difficulty.</li>
+        <li><strong>Thinking-budget cutoffs:</strong> Deciding whether to test informed soft budgets (telling models their token limit so they can prioritize) alongside hard API cutoffs.</li>
+      </ul>
     </section>
 
     <!-- References -->
@@ -481,13 +220,35 @@ def f6(x, y): return (x + 9, y - 2) if (x &gt;= 10 and y &gt;= 4) else (x, y + 2
       </ol>
     </section>
 
-    <!-- Appendix A: Zebra Logic-Grid Pilot (Moved Out of Main Body) -->
+    <!-- Appendix A: Choice Coupling / Greedy-Heuristic Diagnostic -->
     <section id="appendix-a" class="pt-6 border-t-2 border-[var(--border)] space-y-4">
       <div>
-        <div class="text-xs font-bold uppercase tracking-wider text-blue-400">Appendix A · Secondary Pilot Task</div>
-        <h2 class="text-xl font-bold pb-1">Logic-Grid (Zebra) Pilot Results: No-Guess vs. Backtracking at Identical Grid Size</h2>
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Appendix A · Follow-Up Diagnostic Analysis</div>
+        <h2 class="text-xl font-bold pb-1">Are LLMs Secretly Using a Greedy Heuristic? (Natural <code>choice_coupling</code> Analysis)</h2>
         <p class="text-sm text-[var(--muted-foreground)]">
-          We also tested 24 identical-size 4×4 logic-grid ("Zebra") puzzles (4 houses × 4 attributes, 11–12 clues each) split by whether a standard constraint-elimination solver solves the puzzle without guessing (<code>backtrack_count = 0</code>) or gets stuck and must guess-and-backtrack (<code>backtrack_count ≥ 1</code>).
+          Even when we generate purely random Python function-selection problems—without ever contriving "greedy" vs. "non-greedy" templates—every generated instance naturally has a well-defined greedy baseline (running sequential greedy from <code>(1, 1)</code>). Recording how well greedy performs on each random instance lets us test a sharp follow-up question in analysis: <em>are LLMs genuinely searching joint subsets, or silently falling back on a greedy heuristic?</em>
+        </p>
+      </div>
+
+      <div class="example-card space-y-2 text-xs sm:text-sm">
+        <div class="font-bold">Post-Hoc Diagnostic Variables (Zero Extra Prompts Required)</div>
+        <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm mb-0">
+          <li><strong><code>num_greedy_overrides</code> (integer in <code>0..k</code>):</strong> How many items in the sequential-greedy subset must be swapped out to reach the true optimal subset <code>S*</code>. (<code>0</code> = greedy happened to hit the exact optimum; <code>k</code> = greedy got every single item wrong.)</li>
+          <li><strong><code>greedy_regret</code> (continuous, ≥ 0):</strong> <code>(optimal_score − greedy_score) / (optimal_score − mean_score)</code>. Measures how far greedy falls short of optimal relative to a random choice.</li>
+        </ul>
+        <p class="text-xs text-[var(--muted-foreground)] pt-1 mb-0">
+          <strong>Diagnostic signature:</strong> If a model achieves high accuracy (e.g., 85%) on random instances where <code>num_greedy_overrides == 0</code>, drops sharply at <code>1</code>, and collapses near <code>k</code>—even though every instance came from the exact same random generator—that provides direct empirical evidence that the model is relying on a greedy heuristic rather than joint search. Conversely, if accuracy is flat across <code>num_greedy_overrides</code> and drops only with <code>eval_steps_per_input</code>, the bottleneck is evaluation rather than greedy search.
+        </p>
+      </div>
+    </section>
+
+    <!-- Appendix B: Clean 1-to-1 Cross-Domain Alignment of the 3 Knobs + Tool -->
+    <section id="appendix-b" class="pt-6 border-t-2 border-[var(--border)] space-y-4">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-blue-400">Appendix B · Optional Reference Section</div>
+        <h2 class="text-xl font-bold pb-1">Cross-Domain Mapping of Our 3 Core Knobs &amp; Tool Intervention</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Every box and column below maps 1-to-1 onto our three core task knobs (<code>num_items</code>, <code>subset_size</code>, <code>eval_steps_per_input</code>) and our tool intervention (<code>has_eval_tool</code>), showing how our Python benchmark aligns with other real-world and game selection domains.
         </p>
       </div>
 
@@ -495,343 +256,110 @@ def f6(x, y): return (x + 9, y - 2) if (x &gt;= 10 and y &gt;= 4) else (x, y + 2
         <table>
           <thead>
             <tr class="text-left text-[var(--muted-foreground)]">
-              <th>Model (CoT, budget 2048)</th>
-              <th class="text-center">No-Guess Accuracy (<code>backtracks=0</code>)</th>
-              <th class="text-center">Branching Accuracy (<code>backtracks≥1</code>)</th>
-              <th class="text-center">Mean Tokens (No-Guess / Branching)</th>
-              <th class="text-center">Token Ratio</th>
+              <th>Domain</th>
+              <th><code>num_items</code> (<em>n</em>)</th>
+              <th><code>subset_size</code> (<em>k</em>)</th>
+              <th><code>eval_steps_per_input</code></th>
+              <th><code>has_eval_tool</code> (<code>eval_steps → 1</code>)</th>
             </tr>
           </thead>
-          <tbody class="font-mono">
-            <tr>
-              <td class="font-sans font-medium">gemini-2.5-flash-lite</td>
-              <td class="text-center">50%</td>
-              <td class="text-center font-semibold">0%</td>
-              <td class="text-center">4,808 / 3,259</td>
-              <td class="text-center">0.68× (fails early)</td>
+          <tbody class="align-top">
+            <tr class="bg-blue-500/5">
+              <td class="font-semibold">Python Function Subset<br/><span class="text-[var(--muted-foreground)] font-normal">(Primary Benchmark)</span></td>
+              <td><em>n</em> small Python functions</td>
+              <td>Pick <em>k</em> functions to compose from <code>(1, 1)</code></td>
+              <td>Sequential lines/ops executed per candidate subset</td>
+              <td><code>eval_candidate(S)</code> returns exact final <code>x</code></td>
             </tr>
             <tr>
-              <td class="font-sans font-medium">qwen3.7-flash</td>
-              <td class="text-center">92%</td>
-              <td class="text-center font-semibold">58%</td>
-              <td class="text-center">3,715 / 6,746</td>
-              <td class="text-center font-semibold">1.82×</td>
+              <td class="font-semibold">Card Matching (Set / Match-<em>k</em>)<br/><span class="text-[var(--muted-foreground)] font-normal">(Boundary: eval_steps = 1)</span></td>
+              <td><em>n</em> cards on the board</td>
+              <td>Tuple size <em>k</em> (pairs, triples, quadruples)</td>
+              <td>1 (single attribute check)</td>
+              <td><code>is_valid_set(S)</code> oracle</td>
             </tr>
             <tr>
-              <td class="font-sans font-medium">claude-haiku-5.5</td>
-              <td class="text-center">100%</td>
-              <td class="text-center">100%</td>
-              <td class="text-center">1,426 / 2,469</td>
-              <td class="text-center font-semibold">1.73×</td>
+              <td class="font-semibold">Single-Symbol Tracking (<em>S</em><sub>5</sub>)<br/><span class="text-[var(--muted-foreground)] font-normal">(Boundary: C(n,k) = 1)</span></td>
+              <td>1 (no search)</td>
+              <td>1 (single final symbol)</td>
+              <td>Sequence length (4, 12, 24, 48 lookup steps)</td>
+              <td>Direct trace simulator</td>
             </tr>
             <tr>
-              <td class="font-sans font-medium">claude-sonnet-5.5</td>
-              <td class="text-center">100%</td>
-              <td class="text-center">100%</td>
-              <td class="text-center">915 / 1,766</td>
-              <td class="text-center font-semibold">1.93×</td>
+              <td class="font-semibold">Autobattler Team Draft<br/><span class="text-[var(--muted-foreground)] font-normal">(Conceptual Analog)</span></td>
+              <td><em>n</em> available units in shop</td>
+              <td><em>k</em>-unit team lineup</td>
+              <td>Combat ticks / battle rounds to resolve a fight</td>
+              <td>Headless battle simulator API</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">Dinner Party Guest List<br/><span class="text-[var(--muted-foreground)] font-normal">(Legacy 2024 JSTR)</span></td>
+              <td><em>n</em> candidate guests</td>
+              <td><em>k</em> invited guests</td>
+              <td>Multi-step seating / interaction rule evaluation</td>
+              <td>Party-score calculator</td>
+            </tr>
+            <tr>
+              <td class="font-semibold">ML Pipeline / Feature Selection<br/><span class="text-[var(--muted-foreground)] font-normal">(Engineering Analog)</span></td>
+              <td><em>n</em> candidate transforms / features</td>
+              <td><em>k</em>-step pipeline subset</td>
+              <td>Sequential data-transform / validation steps</td>
+              <td>Benchmark / unit-test runner</td>
             </tr>
           </tbody>
         </table>
-      </div>
-
-      <figure class="fig-card">
-        <div class="fig-canvas-wrap">
-          <img src="figures/fig1_iso_grid_zebra.png" alt="Figure 1: Fixed-Grid 4x4 Zebra No-Guess vs. Branching Split" />
-        </div>
-        <figcaption class="fig-caption">
-          <strong>Figure A.1 (Pilot Figure 1) — Identical-Size 4×4 Logic-Grid Puzzles Split by Whether Guessing/Backtracking Is Needed.</strong> <em>Left (a):</em> Exact puzzle accuracy comparing no-guess puzzles (green) vs. branching-required puzzles (red) at identical 4×4 grid size and 11–12 clues. <em>Right (b):</em> Mean completion tokens spent. Even when frontier models maintain 100% accuracy, token spend jumps 1.73×–1.93× when backtracking is required.
-        </figcaption>
-      </figure>
-
-      <!-- Visual + Verbatim Zebra Example -->
-      <div class="example-card space-y-3">
-        <h3 class="text-sm font-bold">Visual Diagram &amp; Verbatim Prompt Example (4×4 Logic Grid)</h3>
-        <div class="fig-canvas-wrap rounded border border-[var(--border)]">
-          <svg viewBox="0 0 740 185" class="w-full h-auto max-w-3xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual comparison of Backtracks 0 vs Backtracks >= 1 Zebra puzzles">
-            <rect width="740" height="185" fill="#ffffff" />
-            <rect x="12" y="12" width="346" height="162" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8" />
-            <text x="185" y="33" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#065f46">No-Guess (backtrack_count = 0 · 11 Clues)</text>
-            <text x="185" y="50" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#047857">Clues form a straight domino chain — zero guessing!</text>
-            <rect x="26" y="64" width="90" height="44" rx="5" fill="#ffffff" stroke="#10b981" />
-            <text x="71" y="81" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#111827">Clue 9: Fish=H1</text>
-            <text x="71" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9" fill="#047857">House 1 pinned</text>
-            <line x1="118" y1="86" x2="136" y2="86" stroke="#059669" stroke-width="2" />
-            <polygon points="134,82 142,86 134,90" fill="#059669" />
-            <rect x="142" y="64" width="90" height="44" rx="5" fill="#ffffff" stroke="#10b981" />
-            <text x="187" y="81" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#111827">Clue 2: Alice=Fish</text>
-            <text x="187" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9" fill="#047857">Alice = House 1</text>
-            <line x1="234" y1="86" x2="252" y2="86" stroke="#059669" stroke-width="2" />
-            <polygon points="250,82 258,86 250,90" fill="#059669" />
-            <rect x="258" y="64" width="86" height="44" rx="5" fill="#ffffff" stroke="#10b981" />
-            <text x="301" y="81" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#111827">Eliminate rest</text>
-            <text x="301" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9" fill="#047857">16/16 solved ✓</text>
-            <text x="185" y="138" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#065f46">Solver crosses out impossible cells until done.</text>
-
-            <rect x="382" y="12" width="346" height="162" rx="8" fill="#fef2f2" stroke="#ef4444" stroke-width="1.8" />
-            <text x="555" y="33" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="11.5" font-weight="700" fill="#991b1b">Branching Required (backtrack_count ≥ 1 · 11 Clues)</text>
-            <text x="555" y="50" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#b91c1c">Same 4×4 grid &amp; 11 clues, but elimination gets STUCK!</text>
-            <rect x="396" y="76" width="84" height="46" rx="5" fill="#ffffff" stroke="#ef4444" />
-            <text x="438" y="95" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#111827">Elimination</text>
-            <text x="438" y="110" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9" fill="#b91c1c">STUCK (16 open)</text>
-            <line x1="480" y1="92" x2="516" y2="74" stroke="#ef4444" stroke-width="1.8" />
-            <line x1="480" y1="106" x2="516" y2="128" stroke="#059669" stroke-width="1.8" />
-            <rect x="518" y="58" width="196" height="32" rx="5" fill="#fee2e2" stroke="#ef4444" />
-            <text x="616" y="78" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="600" fill="#991b1b">Guess Branch A → Contradiction! ↩ Backtrack</text>
-            <rect x="518" y="110" width="196" height="32" rx="5" fill="#dcfce7" stroke="#10b981" />
-            <text x="616" y="130" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="600" fill="#065f46">Try Branch B → Consistent solution ✓</text>
-          </svg>
-        </div>
-        <div class="code-block">There are 4 houses in a row, numbered 1 to 4 from left to right. Each house has a unique value for every attribute:
-- Name: Alice, Bob, Carol, Dave   |  Color: Red, Blue, Green, Yellow
-- Drink: Tea, Coffee, Milk, Juice |  Pet: Cat, Dog, Bird, Fish
-
-Clues (Branching example — 11 clues, backtrack_count = 5, all 16 cells unresolved after elimination):
-1. Bird is directly next to Dave.           7. Coffee is directly next to Tea.
-2. Dog and Yellow are NOT in same house.    8. Juice is directly next to Red.
-3. Green and Bird are in the same house.    9. Juice is somewhere to the left of Dog.
-4. Dave and Blue are NOT in same house.    10. Cat is in the same house as either Green or Red.
-5. Dog is somewhere to the left of Fish.   11. Coffee and Alice are in the same house.
-6. Milk is in the same house as either Alice or Carol.
-
-Determine the unique valid assignment of all attributes to Houses 1..4.</div>
-      </div>
-    </section>
-
-    <!-- Appendix B: Cross-Domain Alignment (Flagged Under Construction) -->
-    <section id="appendix-b" class="pt-6 border-t-2 border-[var(--border)] space-y-4">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-wider text-amber-400">Appendix B · Under Construction</div>
-        <h2 class="text-xl font-bold pb-1">Cross-Domain Task Dimensions (Aligning Terminology First)</h2>
-        <div class="tbd-box rounded p-3.5 text-sm">
-          <strong>[Placeholder — Actively Aligning Clean Dimensions]</strong> We removed our earlier draft of Appendix B because it conflated different task properties (such as multiple test inputs vs. search backtracks) and mixed task structure with unverified transformer theories. Once we settle on a clean, 1-to-1 set of task dimensions (e.g., <code>num_items</code>, <code>subset_size</code>, <code>num_domains</code>, <code>choice_coupling</code>, <code>eval_steps</code>, <code>num_test_inputs</code>), we will populate the cross-domain alignment table (Python, Chemistry, Set, State Tracking, Autobattler, Dinner Party, Zebra) and the corresponding expected-compute equation here.
-        </div>
       </div>
     </section>
 
     <!-- Appendix C: Plain-English Glossary -->
     <section id="appendix-c" class="pt-6 border-t-2 border-[var(--border)] space-y-4">
       <div>
-        <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Appendix C · Working-Draft Reference</div>
-        <h2 class="text-xl font-bold pb-1">Plain-English Glossary of Terms, Metrics, and Variables</h2>
+        <div class="text-xs font-bold uppercase tracking-wider text-amber-400">Appendix C · Working-Draft Reference</div>
+        <h2 class="text-xl font-bold pb-1">Plain-English Glossary</h2>
       </div>
-
       <div class="overflow-x-auto text-xs">
         <table>
           <thead>
             <tr class="text-left text-[var(--muted-foreground)]">
-              <th style="width: 24%;">Term / Plot Label</th>
-              <th style="width: 22%;">Readable CS Name</th>
+              <th style="width: 28%;">Variable / Term</th>
               <th>Plain-English Meaning</th>
             </tr>
           </thead>
           <tbody class="align-top">
             <tr>
-              <td class="font-semibold">Backtracks (<code>B=0</code> vs <code>B≥1</code>)</td>
-              <td class="font-mono">backtrack_count</td>
-              <td>In a logic-grid (Zebra) puzzle, how many times a standard elimination solver gets stuck and has to guess a branch, hit a contradiction, and undo its guess.</td>
+              <td class="font-mono font-semibold">num_items (n)</td>
+              <td>Number of candidate items/functions in the pool to choose from.</td>
             </tr>
             <tr>
-              <td class="font-semibold">Modular vs. Frustrated</td>
-              <td class="font-mono">greedy_solvable vs. synergy_coupled</td>
-              <td><strong>Modular:</strong> picking individually strong items greedily yields the optimal subset (<code>greedy_gap = 0</code>). <strong>Frustrated:</strong> items interact via synergies/conflicts so greedy choices lose to a joint combination (<code>greedy_gap &gt; 0</code>).</td>
+              <td class="font-mono font-semibold">subset_size (k)</td>
+              <td>Number of distinct items that must be chosen together, creating <code>C(n, k)</code> possible subsets.</td>
             </tr>
             <tr>
-              <td class="font-semibold">Greedy Gap</td>
-              <td class="font-mono">greedy_gap</td>
-              <td><code>optimal_score − sequential_greedy_score</code>. Measures how badly a greedy solver loses to the true optimum.</td>
+              <td class="font-mono font-semibold">eval_steps_per_input</td>
+              <td>Number of sequential, non-shortcuttable operations required to evaluate one candidate subset from <code>(1, 1)</code>.</td>
             </tr>
             <tr>
-              <td class="font-semibold"><em>ρ<sub>greedy</sub></em> (Figure 3a y-axis)</td>
-              <td class="font-mono">greedy_normalized_score</td>
-              <td><code>(model_score − greedy_score) / (optimal_score − greedy_score)</code>. <strong>1.0</strong> = optimal; <strong>0.0</strong> = tied with greedy; <strong>negative</strong> = worse than greedy.</td>
+              <td class="font-mono font-semibold">α (pruning fraction)</td>
+              <td>Fraction of the <code>C(n, k)</code> candidate subsets a solver actually inspects (<code>1.0</code> = brute force; <code>&lt;&lt; 1</code> = strong analytical pruning). Directly observable as <code>calls_used / C(n, k)</code> when <code>tool_call_budget = ∞</code>.</td>
             </tr>
             <tr>
-              <td class="font-semibold">Recall@Trace (Figure 3c blue bar)</td>
-              <td class="font-mono">optimal_found_in_trace</td>
-              <td>Fraction of tasks where the model wrote down / considered the true optimal subset somewhere inside its thinking trace—even if it chose a different final answer.</td>
+              <td class="font-mono font-semibold">exact_optimal</td>
+              <td>Binary score: 1 if the model picked a true global-maximum subset, 0 otherwise.</td>
             </tr>
             <tr>
-              <td class="font-semibold"><code>c_depth</code> (Figure 3a x-axis)</td>
-              <td class="font-mono">loop_cycles</td>
-              <td>Number of times the Python evaluation loop repeats the chosen functions (1, 2, 4, or 8 iterations).</td>
+              <td class="font-mono font-semibold">percentile_rank</td>
+              <td>Fraction of all <code>C(n, k)</code> subsets beaten or tied by the model's pick (in <code>[0, 1]</code>; <code>0.50</code> = random, <code>1.00</code> = optimal). Scale-free and outlier-proof.</td>
             </tr>
             <tr>
-              <td class="font-semibold">Multiple Worlds</td>
-              <td class="font-mono">num_test_inputs</td>
-              <td>Number of starting <code>(x, y)</code> inputs evaluated in the Python task; the subset's score is the worst-case (minimum) final <code>x</code> across all starting inputs.</td>
+              <td class="font-mono font-semibold">tokens_used</td>
+              <td>Total completion/thinking tokens generated by the model on an instance.</td>
             </tr>
             <tr>
-              <td class="font-semibold">Tokens Used</td>
-              <td class="font-mono">tokens_used</td>
-              <td>Actual number of completion/thinking tokens generated by the model on an instance.</td>
+              <td class="font-mono font-semibold">num_greedy_overrides</td>
+              <td>Follow-up diagnostic (Appendix A): how many items in the sequential-greedy pick must be swapped out to reach the true optimum (<code>0..k</code>).</td>
             </tr>
           </tbody>
         </table>
-      </div>
-    </section>
-
-    <!-- Appendix D: Visual & Prompt Gallery of Primary Tasks -->
-    <section id="appendix-d" class="pt-6 border-t-2 border-[var(--border)] space-y-6">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-wider text-sky-400">Appendix D · Task Gallery</div>
-        <h2 class="text-xl font-bold pb-1">Visual Diagrams &amp; Verbatim Prompts for Primary Tasks</h2>
-      </div>
-
-      <!-- D.1 Match-k / Set -->
-      <div class="example-card space-y-3">
-        <h3 class="text-base font-bold">D.1 Card Matching (Set / Match-<em>k</em>)</h3>
-        <div class="fig-canvas-wrap rounded border border-[var(--border)]">
-          <svg viewBox="0 0 720 165" class="w-full h-auto max-w-2xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual diagram of Set Match-k card matching">
-            <rect width="720" height="165" fill="#ffffff" />
-            <text x="16" y="22" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" fill="#111827">Board of 12 Cards (each card = Color · Shape · Count · Shading)</text>
-            <rect x="18" y="36" width="118" height="78" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="2.4" />
-            <text x="77" y="56" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#065f46">R-O-1-S</text>
-            <ellipse cx="77" cy="82" rx="18" ry="10" fill="#ef4444" stroke="#b91c1c" stroke-width="1.5" />
-            <text x="77" y="106" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#047857">Red · Oval · 1 · Solid</text>
-            <rect x="150" y="36" width="118" height="78" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="2.4" />
-            <text x="209" y="56" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#065f46">G-S-2-H</text>
-            <rect x="182" y="72" width="22" height="16" rx="4" fill="#86efac" stroke="#15803d" stroke-width="1.5" stroke-dasharray="3,2" />
-            <rect x="212" y="72" width="22" height="16" rx="4" fill="#86efac" stroke="#15803d" stroke-width="1.5" stroke-dasharray="3,2" />
-            <text x="209" y="106" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#047857">Green · Sq · 2 · Striped</text>
-            <rect x="282" y="36" width="118" height="78" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="2.4" />
-            <text x="341" y="56" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#065f46">P-D-3-O</text>
-            <polygon points="311,80 318,71 325,80 318,89" fill="none" stroke="#7c3aed" stroke-width="1.8" />
-            <polygon points="334,80 341,71 348,80 341,89" fill="none" stroke="#7c3aed" stroke-width="1.8" />
-            <polygon points="357,80 364,71 371,80 364,89" fill="none" stroke="#7c3aed" stroke-width="1.8" />
-            <text x="341" y="106" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#047857">Purple · Dia · 3 · Open</text>
-            <rect x="424" y="36" width="132" height="78" rx="8" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5" stroke-dasharray="4,3" />
-            <text x="490" y="56" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#991b1b">Planted Near-Set</text>
-            <text x="490" y="76" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#7f1d1d">Matches on 3/4 attrs</text>
-            <text x="490" y="92" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10" fill="#7f1d1d">Fails on 4th attr!</text>
-            <rect x="570" y="36" width="132" height="78" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
-            <text x="636" y="72" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="600" fill="#475569">+ 8 other cards</text>
-            <text x="636" y="90" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#64748b">k=3→66 pairs | k=4→220 triples</text>
-            <rect x="18" y="126" width="684" height="28" rx="6" fill="#eff6ff" stroke="#bfdbfe" />
-            <text x="360" y="144" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="600" fill="#1e3a8a">Valid Set check: Color (R,G,P ✓) · Shape (O,S,D ✓) · Count (1,2,3 ✓) · Shading (S,H,O ✓)</text>
-          </svg>
-        </div>
-        <div class="code-block">Here is a game board with 12 cards for the game of Set:
-
-G-O-2-H   G-O-1-S   G-S-2-S   P-O-2-O   R-O-1-S   R-D-2-S
-G-S-3-S   P-S-1-H   G-O-1-O   G-D-2-S   R-O-2-H   P-D-1-H
-
-Find the unique valid set of 3 distinct cards on the board. For each attribute (color, shape, number, shading),
-the 3 cards must either all match or all differ.
-Express your answer as 3 card codes separated by commas.</div>
-      </div>
-
-      <!-- D.2 Single-Symbol State Tracking -->
-      <div class="example-card space-y-3">
-        <h3 class="text-base font-bold">D.2 Single-Symbol State Tracking (<em>S</em><sub>5</sub>)</h3>
-        <div class="fig-canvas-wrap rounded border border-[var(--border)]">
-          <svg viewBox="0 0 720 115" class="w-full h-auto max-w-2xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual diagram of S5 sequential state tracking">
-            <rect width="720" height="115" fill="#ffffff" />
-            <circle cx="52" cy="56" r="24" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
-            <text x="52" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" font-weight="700" fill="#1e40af">A</text>
-            <text x="52" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" fill="#475569">Start</text>
-            <line x1="78" y1="56" x2="174" y2="56" stroke="#334155" stroke-width="2" />
-            <polygon points="174,51 184,56 174,61" fill="#334155" />
-            <rect x="92" y="22" width="76" height="24" rx="4" fill="#f1f5f9" stroke="#cbd5e1" />
-            <text x="130" y="38" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f172a">Step 1: A→C</text>
-            <circle cx="208" cy="56" r="22" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" />
-            <text x="208" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" fill="#0f172a">C</text>
-            <line x1="232" y1="56" x2="328" y2="56" stroke="#334155" stroke-width="2" />
-            <polygon points="328,51 338,56 328,61" fill="#334155" />
-            <rect x="246" y="22" width="76" height="24" rx="4" fill="#f1f5f9" stroke="#cbd5e1" />
-            <text x="284" y="38" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f172a">Step 2: C→A</text>
-            <circle cx="362" cy="56" r="22" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" />
-            <text x="362" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" fill="#0f172a">A</text>
-            <line x1="386" y1="56" x2="482" y2="56" stroke="#334155" stroke-width="2" />
-            <polygon points="482,51 492,56 482,61" fill="#334155" />
-            <rect x="400" y="22" width="76" height="24" rx="4" fill="#f1f5f9" stroke="#cbd5e1" />
-            <text x="438" y="38" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#0f172a">Step 3: A→E</text>
-            <circle cx="516" cy="56" r="22" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" />
-            <text x="516" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="15" font-weight="700" fill="#0f172a">E</text>
-            <line x1="540" y1="56" x2="632" y2="56" stroke="#059669" stroke-width="2" />
-            <polygon points="632,51 642,56 632,61" fill="#059669" />
-            <rect x="552" y="22" width="76" height="24" rx="4" fill="#ecfdf5" stroke="#10b981" />
-            <text x="590" y="38" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#065f46">Step 4: E→C</text>
-            <circle cx="668" cy="56" r="24" fill="#ecfdf5" stroke="#10b981" stroke-width="2.4" />
-            <text x="668" y="61" text-anchor="middle" font-family="ui-monospace, monospace" font-size="16" font-weight="700" fill="#065f46">C</text>
-            <text x="668" y="96" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#047857">Answer: C</text>
-          </svg>
-        </div>
-        <div class="code-block">Track a single state symbol from {A, B, C, D, E} across 4 sequential transformations.
-Initial state: A
-Step 1: A-&gt;C, B-&gt;D, C-&gt;E, D-&gt;B, E-&gt;A
-Step 2: A-&gt;B, B-&gt;E, C-&gt;A, D-&gt;D, E-&gt;C
-Step 3: A-&gt;E, B-&gt;B, C-&gt;D, D-&gt;C, E-&gt;A
-Step 4: A-&gt;A, B-&gt;E, C-&gt;B, D-&gt;D, E-&gt;C
-What is the single final state symbol after Step 4?</div>
-      </div>
-
-      <!-- D.3 Python Transform Portfolio -->
-      <div class="example-card space-y-3">
-        <h3 class="text-base font-bold">D.3 Python Transform Portfolio (+ Isomorphic Chemistry Skin)</h3>
-        <div class="fig-canvas-wrap rounded border border-[var(--border)]">
-          <svg viewBox="0 0 740 165" class="w-full h-auto max-w-3xl" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Visual diagram of Python Transform Portfolio">
-            <rect width="740" height="165" fill="#ffffff" />
-            <rect x="14" y="20" width="176" height="126" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.6" />
-            <text x="102" y="40" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="11" font-weight="700" fill="#0f172a">1. Choose k of n Functions</text>
-            <text x="102" y="60" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#b91c1c">f1, f4, f5: solo distractors</text>
-            <text x="102" y="80" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#047857">f2: primer (y + 4)</text>
-            <text x="102" y="100" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#047857">f3: if y≥4 → x+11</text>
-            <text x="102" y="120" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#047857">f7: if x≥9 &amp; y≥2 → x+12</text>
-            <line x1="192" y1="83" x2="220" y2="83" stroke="#334155" stroke-width="2" />
-            <polygon points="218,78 228,83 218,88" fill="#334155" />
-            <rect x="228" y="20" width="270" height="126" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
-            <text x="363" y="40" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="11" font-weight="700" fill="#1e3a8a">2. Run Loop (cycles × starting inputs)</text>
-            <rect x="244" y="54" width="238" height="32" rx="5" fill="#ffffff" stroke="#93c5fd" />
-            <text x="363" y="74" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#1e40af">Input 1 (x0,y0) → [f2→f3→f7] × cycles → x1</text>
-            <rect x="244" y="96" width="238" height="32" rx="5" fill="#ffffff" stroke="#93c5fd" />
-            <text x="363" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" fill="#1e40af">Input 2 (x0,y0) → [f2→f3→f7] × cycles → x2</text>
-            <line x1="500" y1="83" x2="528" y2="83" stroke="#059669" stroke-width="2" />
-            <polygon points="526,78 536,83 526,88" fill="#059669" />
-            <rect x="536" y="20" width="190" height="126" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8" />
-            <text x="631" y="42" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="11" font-weight="700" fill="#065f46">3. Score &amp; Optional Tool</text>
-            <text x="631" y="68" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#047857">Maximize min(x1, x2)</text>
-            <rect x="550" y="84" width="162" height="48" rx="5" fill="#ffffff" stroke="#10b981" stroke-dasharray="4,2" />
-            <text x="631" y="103" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="9.5" font-weight="700" fill="#065f46">Tool Mode:</text>
-            <text x="631" y="119" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#047857">eval_candidate(S) [≤12 calls]</text>
-          </svg>
-        </div>
-        <div class="code-block">You are given 8 Python state-transform functions:
-
-def f1(x, y): return (x + 3, y + 1)
-def f2(x, y): return (x - 2, y + 4)
-def f3(x, y): return (x + 11, y - 1) if y &gt;= 4 else (x + 0, y)
-def f4(x, y): return (x + 4, y + 0)
-def f5(x, y): return (x + 5, y + 0)
-def f6(x, y): return (x + 4, y + 1) if x &gt;= 14 else (x + 1, y)
-def f7(x, y): return (x + 12, y - 1) if (x &gt;= 9 and y &gt;= 2) else (x, y + 2)
-def f8(x, y): return (x + 4, y + 0)
-
-Given a chosen subset S of exactly 3 distinct functions (applied in ascending index order), each initial state (x, y) is evaluated by:
-    for _ in range(1):
-        for fn in sorted(S):
-            x, y = fn(x, y)
-    return x
-
-Initial state(s) (x, y): (2, 1)
-Goal: Choose exactly 3 distinct functions to MAXIMIZE the final value.</div>
-      </div>
-    </section>
-
-    <!-- Appendix E: Theoretical Abstract Compute vs. Realized Tokens -->
-    <section id="appendix-e" class="pt-6 border-t-2 border-[var(--border)] space-y-4">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-wider text-purple-400">Appendix E · Working Draft</div>
-        <h2 class="text-xl font-bold pb-1">Comparing Theoretical Compute Against Realized Token Usage (<code>tokens_used</code>)</h2>
-        <p class="text-sm text-[var(--muted-foreground)]">
-          Because our tasks are synthetically generated with exact solvers, we can compute a baseline <strong>abstract compute cost</strong> directly from the task parameters and compare it against each model's measured <code>tokens_used</code>. Even when strong models hit 100% accuracy, <code>tokens_used</code> continues to vary cleanly with task complexity.
-        </p>
-      </div>
-      <div class="math-display">
-        baseline_compute  =  num_candidates_to_check  ×  num_test_inputs  ×  eval_steps_per_input
-      </div>
-      <div class="tbd-box rounded p-3 text-xs">
-        <strong>[Draft Note]</strong> Once we finalize our exact task dimensions and Python task structure (Appendix B), we will lock in the per-task expected-compute formulas here and plot measured <code>tokens_used</code> directly against <code>baseline_compute</code>.
       </div>
     </section>
 

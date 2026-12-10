@@ -103,6 +103,7 @@
         <a href="#sec-results" class="hover:underline">4. Pilot Results (Figs 1–4)</a>
         <a href="#sec-discussion" class="hover:underline">5. Discussion</a>
         <a href="#appendix-a" class="hover:underline">Appendix A (Proofs &amp; RASP-L)</a>
+        <a href="#appendix-b" class="hover:underline">Appendix B (Cross-Domain Mapping)</a>
       </nav>
     </header>
 
@@ -769,6 +770,178 @@ d_next          = d_mid &amp; supported_mask</div>
               Because <em>τ</em> = <em>T<sub>max</sub></em> / <em>M</em> <em>decreases</em> as <em>M</em> grows, widening search breadth <em>M</em> inside a fixed CoT budget simultaneously increases <strong>both</strong> √(2 ln <em>M</em>) and <em>σ</em>(<em>T<sub>max</sub></em>/<em>M</em>, <em>c</em>), producing an inverted-U accuracy curve in <em>M</em> and causing the model to reject an optimal <em>S*</em> already generated in its trace (<code>Recall@Trace &gt;&gt; Exact</code>). Offloading <em>f</em>(<em>S</em>) to an exact oracle tool sets <em>σ</em>(<em>τ</em>, 1) = 0 (collapsing <em>c</em> → 1), eliminating the Optimizer's Curse whenever <em>S*</em> lies in the model's proposal distribution while exposing pure proposal collapse whenever <em>S*</em> is never queried.
             </li>
           </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- Appendix B: Cross-Domain Structural Alignment -->
+    <section id="appendix-b" class="pt-6 border-t-2 border-[var(--border)] space-y-5">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Appendix B · Optional Reference Section</div>
+        <h2 class="text-xl font-bold pb-1">Cross-Domain Structural Alignment: Mapping JSTR &amp; CoT-RASP Dimensions Across Domains</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          A central claim of the <strong>Joint Selection Theory of Reasoning (JSTR)</strong> is that seemingly unrelated reasoning tasks—combinatorial games, logic puzzles, code portfolios, autobattler team drafting, chemical reaction design, dinner-party optimization, and deductive logic—share the exact same underlying computational coordinates in <span class="eq-block">CoT-RASP(L, W, T<sub>max</sub>, ε)</span>. This appendix aligns every formal dimension across our four benchmark organisms and their conceptual/real-world analogs.
+        </p>
+      </div>
+
+      <!-- B.1 Formal Dimension Dictionary -->
+      <div class="space-y-2.5 text-sm">
+        <h3 class="text-base font-bold">B.1 Formal Dimension-to-Analog Dictionary</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-blue-400">Effective Selection Breadth · <em>N<sub>eff</sub>(n, k, d, Δ<sub>greedy</sub>)</em></div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              Number of coupled candidate sets surviving single-pass RASP-L pruning. Driven by candidate space <em>C(n, k)</em> and <strong>frustration</strong> <span class="eq-block">Δ<sub>greedy</sub> = f* − f<sub>greedy</sub></span> (how badly individually strong items fail when combined).
+            </p>
+            <p class="mb-0 pt-1"><strong>Analogs:</strong> Catalyst-hidden portfolios (Python/Chem) ↔ non-obvious draft synergies where weak solo units form an unbeatable team (Autobattler) ↔ incompatible guest cliques (Dinner Party) ↔ candidate tuples <em>C(n, k−1)</em> (Match-<em>k</em>) ↔ unresolved backtrack forks <em>B</em> (Zebra).</p>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-purple-400">Serial Evaluation Depth · <em>c<sub>depth</sub></em></div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              Minimum sequential non-shortcuttable state transitions required to evaluate <em>one</em> candidate in <em>one</em> world. Crosses the <strong>Depth Wall</strong> once <span class="eq-block">c<sub>depth</sub> &gt; L</span> (model layer depth).
+            </p>
+            <p class="mb-0 pt-1"><strong>Analogs:</strong> Loop cycles / program execution length (Python) ↔ combat rounds / simulation ticks until battle resolves (Autobattler) ↔ reaction cycles (Chemistry) ↔ word length <em>L</em> of non-abelian permutations (<em>S</em><sub>5</sub>) ↔ AC-3 propagation rounds <em>D</em> (Zebra).</p>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-amber-400">Simultaneous Alternative Worlds · <em>c<sub>worlds</sub></em></div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              Number of distinct initial conditions, matchups, or disjunctive hypotheses that must be held open and aggregated (e.g., worst-case <span class="eq-block">min<sub>w</sub> f(S, w)</span>) to avoid <strong>ETR focal-world collapse</strong> (Richardson et al., 2026).
+            </p>
+            <p class="mb-0 pt-1"><strong>Analogs:</strong> Initial input states <code>(x<sub>0</sub>, y<sub>0</sub>)</code> (Python) ↔ enemy team matchups / RNG battle rollouts (Autobattler) ↔ temperature/pH reaction conditions (Chemistry) ↔ hypothetical branch worlds when <code>B≥1</code> (Zebra) ↔ disjunctive premises in deductive syllogisms (ETR Logic).</p>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1">
+            <div class="font-bold text-emerald-400">Interaction Arity &amp; Tool Offload · <em>c<sub>arity</sub></em> &amp; (<em>c</em> → 1)</div>
+            <p class="text-[var(--muted-foreground)] mb-0">
+              <strong><em>c<sub>arity</sub></em> (<em>d</em>):</strong> number of items jointly interacting inside a single rule/payoff step (crosses the <strong>Width Wall</strong> at <em>k, d</em> ≥ 3). <strong>Tool Offload (<em>c</em> → 1):</strong> replacing mental rollout of <em>f(S)</em> with an external deterministic oracle.
+            </p>
+            <p class="mb-0 pt-1"><strong>Analogs:</strong> Multi-threshold <code>if x≥t1 and y≥t2</code> triggers (Python) ↔ 3-unit faction auras &amp; combat simulator API (Autobattler) ↔ multi-guest social rules &amp; score calculator (Dinner Party) ↔ <em>k</em>-way vector sum in 𝔽<sub><em>q</em></sub><sup><em>m</em></sup> (Match-<em>k</em>).</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- B.2 Master Cross-Domain Alignment Table -->
+      <div class="space-y-2.5">
+        <h3 class="text-base font-bold">B.2 Master Cross-Domain Alignment Table</h3>
+        <div class="overflow-x-auto text-xs">
+          <table>
+            <thead>
+              <tr class="text-left text-[var(--muted-foreground)]">
+                <th>Domain</th>
+                <th>Selection Space <em>F</em> &amp; Breadth <em>N<sub>eff</sub></em></th>
+                <th>Frustration Δ<sub>greedy</sub></th>
+                <th>Serial Depth <em>c<sub>depth</sub></em></th>
+                <th>Alt. Worlds <em>c<sub>worlds</sub></em></th>
+                <th>Arity <em>c<sub>arity</sub></em></th>
+                <th>CoT Token Cost <em>T*</em> &amp; Tool (<em>c</em>→1)</th>
+              </tr>
+            </thead>
+            <tbody class="align-top">
+              <tr>
+                <td class="font-semibold">1. Match-<em>k</em> / Set<br/><span class="text-[var(--muted-foreground)] font-normal">(Org 1 · Active)</span></td>
+                <td><em>k</em>-tuples from <em>n</em> cards; <em>N<sub>eff</sub></em> = <em>C(n, k−1)</em> after lookup</td>
+                <td>Planted near-sets matching on <em>m</em>−1 coords</td>
+                <td>1 (atomic sum mod <em>q</em>)</td>
+                <td>1</td>
+                <td><em>k</em> (tuple arity)</td>
+                <td><span class="eq-block">Θ(C(n, k−1))</span>; collapses at <em>k</em>=3→4</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">2. <em>S</em><sub>5</sub> vs ℤ<sub>5</sub><br/><span class="text-[var(--muted-foreground)] font-normal">(Org 2 · Active)</span></td>
+                <td><em>k</em>=1 final state (<em>N<sub>eff</sub></em> = 1)</td>
+                <td>0 (pure eval control)</td>
+                <td>Word length <em>L</em><sub>seq</sub> (non-abelian)</td>
+                <td>1</td>
+                <td>2 (binary composition)</td>
+                <td><span class="eq-block">Θ(L<sub>seq</sub> / L)</span>; pure depth wall</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">3. Iso-Grid Zebra<br/><span class="text-[var(--muted-foreground)] font-normal">(Org 3 · Active)</span></td>
+                <td>1 for <code>B=0</code>; search tree leaves for <code>B≥1</code></td>
+                <td>Clues locking AC-3 at non-singleton fixed point</td>
+                <td>AC-3 propagation rounds <em>D</em></td>
+                <td>Hypothetical branches <code>B</code></td>
+                <td>2 (binary clues) + <em>N</em> (AllDiff)</td>
+                <td><span class="eq-block">Θ(D/L)</span> (<code>B=0</code>) vs <span class="eq-block">Θ(B · D/L)</span> (<code>B≥1</code>)</td>
+              </tr>
+              <tr class="bg-blue-500/5">
+                <td class="font-semibold">4a. Python Transform Portfolio<br/><span class="text-[var(--muted-foreground)] font-normal">(Org 4 · Flagship)</span></td>
+                <td><em>k</em> of <em>n</em> functions <code>f1..fn</code>; <em>N<sub>eff</sub></em> scales with Δ<sub>greedy</sub></td>
+                <td>Catalyst primer + threshold payoff beats solo distractors</td>
+                <td>Loop cycles <code>c_depth</code> × <em>k</em> steps (program trace length)</td>
+                <td>Initial states <code>(x<sub>0</sub>, y<sub>0</sub>)</code> under <code>min</code></td>
+                <td>Threshold order <em>d</em> (1–3 vars)</td>
+                <td><span class="eq-block">Θ(N<sub>eff</sub> · c<sub>worlds</sub> · c<sub>depth</sub>/L)</span>; tool = <code>eval_candidate</code></td>
+              </tr>
+              <tr>
+                <td class="font-semibold">4b. Chemical Reaction Network<br/><span class="text-[var(--muted-foreground)] font-normal">(Org 4 · Transfer)</span></td>
+                <td><em>k</em> of <em>n</em> reagents <code>R1..Rn</code></td>
+                <td>Catalyst reagent + yield reaction beats solo enhancers</td>
+                <td>Reaction cycles over <code>(A, B)</code></td>
+                <td>Batch conditions (temp / feed) under <code>min</code></td>
+                <td>Multi-species rate conditions</td>
+                <td>Exact isomorphism to 4a; tool = reaction simulator</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Analog A: Autobattler Draft<br/><span class="text-[var(--muted-foreground)] font-normal">(Conceptual)</span></td>
+                <td><em>k</em>-unit squad from <em>n</em>-unit shop/pool</td>
+                <td>Weak solo tank/buffer unlocks glass-cannon carry</td>
+                <td>Combat ticks / battle rounds to resolution</td>
+                <td>Opponent lineups &amp; positioning matchups</td>
+                <td>Faction trait synergies (2/3/4-unit auras)</td>
+                <td>Same hyperbola; tool = headless battle simulator</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Analog B: Dinner Party<br/><span class="text-[var(--muted-foreground)] font-normal">(Legacy 2024 JSTR)</span></td>
+                <td><em>k</em> guests from <em>n</em> invitees</td>
+                <td>Pairwise rivalries / cliques defeat individually popular guests</td>
+                <td>Rule-evaluation chain / seating constraints</td>
+                <td>Alternative seating / topic scenarios</td>
+                <td>Pairwise / <em>d</em>-way host &amp; guest rules</td>
+                <td>Same hyperbola; tool = party-score evaluator</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Analog C: ETR Deductive Logic<br/><span class="text-[var(--muted-foreground)] font-normal">(Richardson et al., 2026)</span></td>
+                <td>Candidate conclusions / truth assignments</td>
+                <td>Salient focal premise lures away from valid inference</td>
+                <td>Inference chain length</td>
+                <td>Disjunctive mental models / worlds</td>
+                <td>Predicate / quantifier arity</td>
+                <td>ETR focal-world collapse = setting <em>c<sub>worlds</sub></em> → 1</td>
+              </tr>
+              <tr>
+                <td class="font-semibold">Analog D: ML Pipeline / Microservice Design<br/><span class="text-[var(--muted-foreground)] font-normal">(Real-World Eng.)</span></td>
+                <td><em>k</em> transforms / services from <em>n</em> modules</td>
+                <td>Feature interactions &amp; schema/latency bottlenecks</td>
+                <td>Pipeline stage depth / call-graph length</td>
+                <td>Input traffic / edge-case workloads under worst-case SLA</td>
+                <td>Cross-module coupling order</td>
+                <td>Same hyperbola; tool = unit test / benchmark runner</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- B.3 Formal Structural Isomorphism & Why Python Portfolio Is Flagship -->
+      <div class="space-y-2.5 text-sm">
+        <h3 class="text-base font-bold">B.3 Formal Unification &amp; Domain-Selection Rationale</h3>
+        <p class="text-xs sm:text-sm">
+          Formally, every domain in Table B.2 is an instance of the same finite-state joint-selection problem:
+        </p>
+        <div class="math-display">
+          S*  =  argmax<sub>S ∈ F(n, k)</sub>  Agg<sub>w ∈ {1..c<sub>worlds</sub>}</sub>  Φ( T<sub>S</sub><sup>(c<sub>depth</sub>)</sup> ( s<sub>0</sub><sup>(w)</sup> ) )
+        </div>
+        <p class="text-xs sm:text-sm">
+          where <span class="eq-block">T<sub>S</sub></span> is the subset-induced transition operator (a Python loop step, an autobattler combat tick, a chemical reaction step, an AC-3 propagation round, or a permutation composition), <span class="eq-block">s<sub>0</sub><sup>(w)</sup></span> is the initial world state (an input tuple, an enemy lineup, a batch condition, or a hypothetical branch assignment), and <span class="eq-block">Agg</span> aggregates across worlds (worst-case <code>min</code> or universal satisfaction <code>∀w</code>).
+        </p>
+        <div class="insight-box rounded p-3.5 text-xs sm:text-sm space-y-1">
+          <div class="font-bold">Why Python Transform Portfolio (+ Chemistry Transfer) Rather Than Autobattler or Dinner Party?</div>
+          <p class="mb-0">
+            An <strong>autobattler</strong> and a <strong>dinner party</strong> sit at the exact same point in this formal space—for instance, autobattler combat rounds map 1-to-1 onto Python loop cycles (<em>c<sub>depth</sub></em>), enemy matchups onto initial worlds (<em>c<sub>worlds</sub></em>), and unit trait combos onto catalyst frustration (Δ<sub>greedy</sub>). However, autobattlers and dinner parties carry heavy prose overhead, ad-hoc game rules, and uncontrolled pretraining lore priors. Expressing the identical transition operator <span class="eq-block">T<sub>S</sub></span> as 1-line Python functions gives (1) zero-ambiguity semantics readable by any researcher in 10 seconds, (2) exact exhaustive ground truth over all <em>C(n, k)</em> subsets, (3) clean orthogonal control of <em>c<sub>depth</sub></em>, <em>c<sub>worlds</sub></em>, and Δ<sub>greedy</sub> (including our nonlinear <code>osc</code> <em>N<sub>eff</sub></em>=1 control), and (4) a natural deterministic verifier tool (<code>eval_candidate</code>) for the <em>c</em>→1 causal intervention—while the isomorphic Chemistry skin verifies that findings transfer outside code syntax.
+          </p>
         </div>
       </div>
     </section>

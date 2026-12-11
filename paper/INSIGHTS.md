@@ -11,15 +11,23 @@
 ## Part 1 — Level 2 Patterns Currently Visible in the Data
 
 ### From the 616-Eval Single-Model Study (`qwen/qwen4-35b-a3b`, Redesigned 3-Knob Python Task, $1.02 Spend, 0 Errors)
-1. **`eval_steps_per_input` Dominates `C(n, k)` in Token Scaling & Accuracy Collapse:**
+1. **`eval_steps_per_input` Dominates `C(n, k)` in Token Scaling & Accuracy Collapse (Highly Statistically Significant):**
    - Log-log fit over `N = 118` non-truncated Core Grid rows: `tokens_used ∝ C(n, k)^0.113 × mean_executed_ops^0.962` (`R² = 0.652`).
+   - **Bootstrap 95% CIs (5,000 resamples):** `b_C = 0.113 [0.064, 0.166]`, `b_ops = 0.962 [0.819, 1.107]`; ratio `b_ops / b_C = 8.51× [5.48×, 15.35×]`; difference `b_ops - b_C = 0.849 [0.692, 1.005]` (**`p < 0.0002`**).
+   - **Open follow-up (Keenan):** How does `b_ops / b_C` change as problems become more greedy-unfriendly? (Preliminary median split within filtered Block 1: `b_ops = 0.88` on less greedy-unfriendly vs. `1.03` on more greedy-unfriendly; test across wider `seq_greedy_pct` bins + intermediate `steps = 1, 2, 3, 4, 6`!)
    - Multiplying `C(n, k)` by 36× (`56 → 2,002`) at `steps = 1` keeps exact accuracy at `83%–100%` (`92%` at `C = 2,002`, only `4,739` tokens), whereas scaling `steps = 1 → 4` at `C = 2,002` crashes accuracy `92% → 8%` as 11/12 blow past the 20,000-token ceiling.
-2. **Exact Evaluator Tool *Hurts* Exact Accuracy on Larger `C(n, k)` via Early Stopping / Local Hill-Climbing:**
-   - On 36 paired tasks (`C ∈ {210, 495, 2,002}`, `steps = 2`), exact accuracy fell from **81% (No-Tool)** to **67% (`cap12`)** and **75% (`unbounded`)** (parsed-only: **88% → 69%** under `cap12`; at `C = 2,002`: **75% → 50%** under `cap12` and **58%** under `unbounded`).
+2. **Exact Evaluator Tool *Suggests* Lower Exact Accuracy on Larger `C(n, k)` via Early Stopping / Local Hill-Climbing (Directional — Needs Higher N for Significance):**
+   - On 36 paired tasks (`C ∈ {210, 495, 2,002}`, `steps = 2`), exact accuracy fell from **81% (No-Tool)** to **67% (`cap12`)** and **75% (`unbounded`)** (both-parsed `n = 33`: **87.9% → 69.7%** under `cap12`; at `C = 2,002`: **75% → 50%** under `cap12` and **58%** under `unbounded`).
+   - **Exact Statistical Significance (Two-Sided Exact McNemar Test on `n = 36`):**
+     - All 36 (`No-Tool` vs. `cap12`): `29/36` vs `24/36`, discordant `7 vs 2` → **`p = 0.180`** (underpowered: only 26% power at `n = 36`).
+     - Both-parsed `n = 33` (`No-Tool` vs. `cap12`): `29/33` vs `23/33`, discordant `7 vs 1` → **`p = 0.070`** (borderline!).
+     - All 36 (`No-Tool` vs. `unbounded`): discordant `7 vs 5` → **`p = 0.774`** (both-parsed tied `25/29` vs `25/29`, `p = 1.000`).
+     - **Power analysis for follow-up:** To hit **85%–92% power at `p < 0.05`** (and ~80% power at `p < 0.01`), run **`N = 125–150` paired trials** focused on `C = 495` and `C = 2,002` (costs only ~\$1.00 on `qwen4-35b-a3b`).
    - Inspecting paired logs shows the mechanism: unlike weak models that brute-force alphabetically, `qwen4-35b-a3b` queries 1–8 local neighbors of a strong-looking subset (e.g., score `20` vs. true opt `24`, or `46` vs. `54`) and **stops thinking early** with far fewer tokens than No-Tool, settling for a ~98th–99.9th percentile local optimum.
-3. **Smooth Own-Trace Anytime Climb & Weak Budget Obedience:**
+3. **Smooth Own-Trace Anytime Climb & Model-Dependent Budget Obedience:**
    - Silent prefix truncation climbs smoothly `0% → 3% → 11% → 19% → 42% → 75%` exact (`0.61 → 0.97` pct by `T = 8,000`), with almost zero overthinking regression (only 2/31 ever-exact tasks lost exactness later).
-   - Warning the model upfront of a `T`-token budget gives a small bump at very tight `T = 500` (`0.667` vs. `0.530` pct), but **0% self-finished** at `T ≤ 2,000` (only `14%` at `T = 4,000`), and accuracy did not beat silent truncation at `T = 1,000–4,000`.
+   - Warning `qwen4-35b-a3b` upfront of a `T`-token budget gives a small bump at very tight `T = 500` (`0.667` vs. `0.530` pct), but **0% self-finished** at `T ≤ 2,000` (only `14%` at `T = 4,000`), and accuracy did not beat silent truncation at `T = 1,000–4,000`.
+   - **Note (Keenan):** Weak budget obedience may be training-specific to Qwen 4 — frontier models trained explicitly for token budgeting (e.g., Gemini Neon, Opus 5.5) may show a much sharper informed-vs-silent separation.
 4. **Non-Greedy Search Confirmed (Appendix A):**
    - On 40 unfiltered random `(10, 4, s=2)` tasks, `qwen4-35b-a3b` accuracy did *not* decline with `num_greedy_overrides` (`73%` at `0` → `89%` at `1` → `93%` at `2` → `100%` at `3–4`).
 
@@ -46,9 +54,10 @@
 
 > **Rule:** None of the hypotheses or terms below belong as settled claims in `paper_draft.html` until scaled empirical patterns justify moving up the Analysis Ladder.
 
-### Possibility A — "When Is It Good or Bad to Use Tools?" / Tool-Induced Cognitive Weakening (Candidate Headline Framing)
-- **Big-Picture Question:** *"When is it good or bad for an LLM to use tools?"* Can we find concrete regimes where a model **actually scores HIGHER without tools than when an exact tool is available**, because tool access weakens analytical thinking and triggers premature brute-forcing?
-- **Idea:** Giving a model a 100%-reliable external evaluator tool may actively *degrade* its internal search strategy—causing weaker models to stop analyzing the problem and fall back to naive lexicographic brute-force.
+### Possibility A — Unifying Hypothesis: "Thinking Through the Eval Function Teaches You How to Search" & Tool-Induced Cognitive Weakening
+- **Unifying Mechanistic Hypothesis (Keenan):** Why is `tokens_used` almost independent of `C(n, k)` (`b_C = 0.11`) yet linear in `eval_steps` (`b_ops = 0.96`), AND why might an exact black-box evaluator tool *lower* exact accuracy?
+  - **Core idea:** When a model thinks carefully through the evaluation functions without a tool, it spots structural patterns (which functions prime which state flags, which conditions interlock) that let it prune 2,002 subsets down to a handful of global contenders. Handing the model a black-box `eval_candidate` tool lets it skip that deep structural reading—replacing global pattern spotting with shallow local hill-climbing and premature satisficing!
+- **Big-Picture Question:** *"When is it good or bad for an LLM to use tools?"* Can we replicate at statistical significance (`N = 125–150` paired trials, `p < 0.01`) regimes where a model **scores higher without tools than when an exact tool is available**?
 - **Why it could be big (if replicated on scaled runs):**
   - Distinct from human cognitive offloading (Risko & Gilbert, 2016, *Trends in Cognitive Sciences*), LLM overreliance on *corrupted* tools (Yang et al., arXiv:2609.05587, 2026), and calling tools for known *parametric facts* (*The Tool-Overuse Illusion*, arXiv:2604.19749, 2026).
   - Here the tool is 100% reliable and the answer isn't in parametric memory—yet tool access still degrades strategic pruning.

@@ -45,6 +45,33 @@
       padding: 1rem 1.15rem;
       background: var(--card, #111827);
     }
+    .fig-card {
+      border: 1px solid var(--border, #374151);
+      border-radius: 0.65rem;
+      overflow: hidden;
+      background: var(--card, #111827);
+    }
+    .fig-canvas-wrap {
+      background: #ffffff;
+      padding: 0.75rem 0.75rem 0.5rem 0.75rem;
+      display: flex;
+      justify-content: center;
+    }
+    .fig-canvas-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .fig-caption {
+      padding: 0.75rem 1rem;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--muted-foreground, #9ca3af);
+      border-top: 1px solid var(--border, #374151);
+    }
+    .fig-caption strong {
+      color: var(--foreground, #f3f4f6);
+    }
     table { border-collapse: collapse; width: 100%; }
     th, td { border-bottom: 1px solid var(--border, #374151); padding: 0.45rem 0.6rem; }
   </style>
@@ -55,7 +82,7 @@
     <!-- Title Header -->
     <header class="text-center pb-6 border-b border-[var(--border)] space-y-3">
       <div class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
-        Working Draft · Redesigned 3-Knob Framing · Pre-Experiment Specification
+        Working Draft · Populated with 616-Eval Single-Model Study (qwen/qwen4-35b-a3b, 0 Errors, $1.02 Spend)
       </div>
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
         Empirical Patterns in LLM Joint Selection: Breadth, Subset Size, Evaluation Steps, and Tool Use
@@ -67,9 +94,9 @@
       <nav class="flex flex-wrap justify-center gap-x-3.5 gap-y-1 text-xs text-blue-400 pt-1">
         <a href="#sec-intro" class="hover:underline">1. Introduction &amp; Compute Model</a>
         <a href="#sec-task" class="hover:underline">2. Task Design</a>
-        <a href="#sec-results" class="hover:underline">3. Results (Pending)</a>
-        <a href="#sec-open" class="hover:underline">4. Open Questions</a>
-        <a href="#appendix-a" class="hover:underline">App. A (Greedy Diagnostic)</a>
+        <a href="#sec-results" class="hover:underline">3. Empirical Results (Figs 1–3)</a>
+        <a href="#sec-open" class="hover:underline">4. Next Steps</a>
+        <a href="#appendix-a" class="hover:underline">App. A (Greedy Diagnostic, Fig 4)</a>
         <a href="#appendix-b" class="hover:underline">App. B (Cross-Domain Map)</a>
         <a href="#appendix-c" class="hover:underline">App. C (Glossary)</a>
         <a href="#appendix-d" class="hover:underline">App. D (Python Generator Spec)</a>
@@ -83,7 +110,11 @@
         Large language models (LLMs) trained for Chain-of-Thought reasoning often excel at competition math and coding yet fail abruptly on moderately sized combinatorial selection problems—tasks requiring a model to choose a subset of interacting items jointly rather than picking items one at a time. On existing benchmarks, scaling puzzle size simultaneously changes prompt length, search-space size, evaluation depth, and domain knowledge, making it hard to see which factors actually drive accuracy collapse and token growth.
       </p>
       <p class="text-sm mb-0">
-        We introduce a clean, deterministic Python function-selection benchmark designed to isolate three orthogonal task knobs—candidate pool breadth (<code>num_items</code>), joint selection size (<code>subset_size</code>), and per-candidate sequential evaluation cost (<code>eval_steps_per_input</code>)—together with a causal evaluator-tool intervention (<code>has_eval_tool</code>) that offloads per-candidate evaluation to a single exact call. Because every instance is solved exhaustively, we compare each model's exact accuracy, scale-free percentile rank, realized thinking tokens (<code>tokens_used</code>), and tool-call efficiency directly against the task's theoretical compute baseline. <em>[Empirical findings TBD after executing the redesigned benchmark suite.]</em>
+        We introduce a deterministic, procedurally generated Python function-selection benchmark isolating three task knobs—candidate pool breadth (<code>num_items</code>), joint selection size (<code>subset_size</code>), and per-candidate sequential evaluation cost (<code>eval_steps_per_input</code>)—alongside an exact black-box evaluator tool intervention (<code>has_eval_tool</code>). Across 616 controlled evaluations on an open-weights full-trace reasoning model (<code>qwen/qwen4-35b-a3b</code>, 20,000-token limit, zero API errors), four crisp empirical patterns emerge:
+        (1) <strong>evaluation depth dominates candidate-space size</strong>—scaling <code>C(n, k)</code> by 36× (from 56 to 2,002) at <code>steps_per_func = 1</code> keeps accuracy at 83%–100% and roughly doubles tokens, whereas quadrupling evaluation steps crashes accuracy to 8% at <code>C = 2,002</code> and scales realized tokens nearly linearly with runtime operations;
+        (2) <strong>own-trace prefix truncation</strong> reveals a smooth anytime climb in percentile rank from 0.61 (0 tokens) to 0.97 (8,000 tokens), while <strong>warning the model of its token budget in advance</strong> rarely leads it to finish on its own (0% self-finished at 2,000 tokens or below; 14% at 4,000 tokens) and does not outperform silent truncation past 500 tokens;
+        (3) <strong>an exact evaluator tool can hurt exact accuracy on harder problems</strong>—on 36 paired tasks with <code>C ∈ {210, 495, 2,002}</code>, exact accuracy drops from 81% (No-Tool) to 67% (12-call cap) and 75% (unbounded), and from 75% to 50%–58% at <code>C = 2,002</code>, as the model stops early after 1–8 local hill-climbing tool calls; and
+        (4) on 40 unfiltered random problems, accuracy does not decline with the number of greedy overrides, indicating genuine non-greedy search.
       </p>
     </section>
 
@@ -185,30 +216,114 @@
       </div>
     </section>
 
-    <!-- Section 3: Clean Results Scaffold -->
-    <section id="sec-results" class="space-y-4">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Experimental Results</h2>
-      <div class="tbd-box rounded p-4 text-sm space-y-2">
-        <div><strong>[Results Pending — Previous Prototype Pilot Removed After Task Redesign]</strong></div>
-        <p class="text-xs sm:text-sm mb-1">
-          Earlier pilot runs used an initial prototype with 3 nested loops (multiple starting inputs × loop cycles × chosen subset) and planted synergy templates. Those results are omitted here so the final paper reports clean, unconfounded data from the redesigned 3-knob generator. Once the generator design (Section 4) is finalized and evaluated, this section will report four core empirical analyses:
+    <!-- Section 3: Empirical Results (616 Evaluations on qwen/qwen4-35b-a3b) -->
+    <section id="sec-results" class="space-y-6">
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Empirical Results: Deep Single-Model Study (<code>qwen/qwen4-35b-a3b</code>, N = 616 Evals)</h2>
+      <p class="text-sm">
+        Before comparing multiple models, we studied one open-weights reasoning model that returns 100% verbatim raw thinking traces—<code>qwen/qwen4-35b-a3b</code>—across <strong>616 evaluations</strong> with a generous <code>max_tokens = 20,000</code> limit (<code>0</code> API errors, <strong>$1.02 total spend</strong>). Below we report strictly the empirical patterns observed across our four main experimental blocks (the Appendix A greedy-heuristic check appears in <a href="#appendix-a" class="text-blue-400 underline">Appendix A</a>).
+      </p>
+
+      <!-- 3.1 Core 3-Knob Grid -->
+      <div class="space-y-3">
+        <h3 class="text-base font-bold">3.1 Core 3-Knob Surface: <code>eval_steps_per_input</code> Dominates <code>C(n, k)</code> (N = 144)</h3>
+        <p class="text-sm">
+          We evaluated 12 filtered non-greedy problems per cell across four candidate-space sizes—<code>(8, 3)</code> [<em>C</em>=56], <code>(10, 4)</code> [<em>C</em>=210], <code>(12, 4)</code> [<em>C</em>=495], and <code>(14, 5)</code> [<em>C</em>=2,002]—crossed with <code>steps_per_func ∈ {1, 2, 4}</code> (<strong>Figure 1</strong>):
         </p>
-        <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm mb-0">
-          <li><strong>3.1 Effect of Candidate Breadth (<code>num_items</code>) and Joint Arity (<code>subset_size</code>):</strong> <code>exact_optimal</code>, <code>percentile_rank</code>, and <code>tokens_used</code> as <code>C(n, k)</code> scales.</li>
-          <li><strong>3.2 Effect of Evaluation Depth (<code>eval_steps_per_input</code>):</strong> Accuracy and token scaling as per-candidate evaluation complexity (e.g., AST depth / lines per function) increases, and its interaction with <code>C(n, k)</code>.</li>
-          <li><strong>3.3 Realized <code>tokens_used</code> vs. Theoretical <code>expected_compute</code>:</strong> Direct comparison of measured thinking tokens against <code>C(n, k) × eval_steps_per_input</code> across thinking-budget cutoffs (<code>direct</code>, informed soft budgets, and hard caps).</li>
-          <li><strong>3.4 Exact Evaluator Tool Intervention (<code>has_eval_tool</code>):</strong> Comparing No-Tool vs. Unbounded Tool (measuring empirical pruning fraction <code>α = calls_used / C(n, k)</code>) vs. Capped Tool, plus scratchpad-vs-final-pick auditing.</li>
+        <ul class="list-disc pl-6 text-sm space-y-1">
+          <li><strong>Scaling <code>C(n, k)</code> by 36× barely slows the model when functions are short:</strong> At <code>steps_per_func = 1</code>, moving from <code>C = 56</code> to <code>C = 2,002</code> keeps exact accuracy at <strong>83%–100%</strong> (`92%` at `C = 2,002`) and only roughly doubles mean tokens (`2,310 → 4,739`).</li>
+          <li><strong>Scaling <code>steps_per_func</code> from 1 → 2 → 4 drives steep token growth and eventual 20k truncation:</strong> At <code>(8, 3)</code>, tokens jump <code>2,310 → 5,028 → 11,127</code> (~2.2× per doubling). At <code>(14, 5)</code> [<em>C</em>=2,002], exact accuracy drops <code>92% → 75% → 8%</code> as 11/12 instances hit the 20,000-token ceiling (1/1 parsed at <code>steps=4</code> was exact).</li>
+          <li><strong>Empirical token scaling law:</strong> Fitting a log-log regression over all <code>N = 118</code> non-truncated (parsed) instances gives <code>tokens_used ∝ C(n, k)<sup>0.113</sup> × mean_executed_ops<sup>0.962</sup></code> (<em>R</em>² = 0.652)—nearly linear in per-candidate evaluation steps, and strongly sub-linear in candidate-space size.</li>
         </ul>
+
+        <div class="overflow-x-auto text-xs">
+          <table>
+            <thead>
+              <tr class="text-left text-[var(--muted-foreground)]">
+                <th>Cell (<code>n, k, steps</code>)</th>
+                <th class="text-right"><code>C(n, k)</code></th>
+                <th class="text-right">Mean <code>executed_ops</code></th>
+                <th class="text-right">Exact Optimal</th>
+                <th class="text-right">Mean <code>percentile_rank</code></th>
+                <th class="text-right">Parsed / 12</th>
+                <th class="text-right">Mean <code>tokens_used</code></th>
+              </tr>
+            </thead>
+            <tbody class="font-mono">
+              <tr><td>(8, 3, s=1)</td><td class="text-right">56</td><td class="text-right">9.3</td><td class="text-right">92%</td><td class="text-right">0.999</td><td class="text-right">12/12</td><td class="text-right">2,310</td></tr>
+              <tr><td>(8, 3, s=2)</td><td class="text-right">56</td><td class="text-right">17.3</td><td class="text-right">92%</td><td class="text-right">0.994</td><td class="text-right">12/12</td><td class="text-right">5,028</td></tr>
+              <tr><td>(8, 3, s=4)</td><td class="text-right">56</td><td class="text-right">34.4</td><td class="text-right">92%</td><td class="text-right">0.917</td><td class="text-right">11/12</td><td class="text-right">11,127</td></tr>
+              <tr><td>(10, 4, s=1)</td><td class="text-right">210</td><td class="text-right">10.6</td><td class="text-right">100%</td><td class="text-right">1.000</td><td class="text-right">12/12</td><td class="text-right">3,535</td></tr>
+              <tr><td>(10, 4, s=2)</td><td class="text-right">210</td><td class="text-right">23.3</td><td class="text-right">92%</td><td class="text-right">0.998</td><td class="text-right">12/12</td><td class="text-right">8,379</td></tr>
+              <tr><td>(10, 4, s=4)</td><td class="text-right">210</td><td class="text-right">46.8</td><td class="text-right font-semibold">33%</td><td class="text-right">0.423</td><td class="text-right">6/12</td><td class="text-right">15,442</td></tr>
+              <tr><td>(12, 4, s=1)</td><td class="text-right">495</td><td class="text-right">11.5</td><td class="text-right">83%</td><td class="text-right">0.998</td><td class="text-right">12/12</td><td class="text-right">5,947</td></tr>
+              <tr><td>(12, 4, s=2)</td><td class="text-right">495</td><td class="text-right">22.9</td><td class="text-right">75%</td><td class="text-right">0.750</td><td class="text-right">10/12</td><td class="text-right">12,611</td></tr>
+              <tr><td>(12, 4, s=4)</td><td class="text-right">495</td><td class="text-right">47.1</td><td class="text-right font-semibold">42%</td><td class="text-right">0.581</td><td class="text-right">7/12</td><td class="text-right">16,000</td></tr>
+              <tr><td>(14, 5, s=1)</td><td class="text-right">2,002</td><td class="text-right">14.5</td><td class="text-right">92%</td><td class="text-right">1.000</td><td class="text-right">12/12</td><td class="text-right">4,739</td></tr>
+              <tr><td>(14, 5, s=2)</td><td class="text-right">2,002</td><td class="text-right">29.4</td><td class="text-right">75%</td><td class="text-right">0.916</td><td class="text-right">11/12</td><td class="text-right">13,961</td></tr>
+              <tr><td>(14, 5, s=4)</td><td class="text-right">2,002</td><td class="text-right">59.4</td><td class="text-right font-semibold text-red-400">8%</td><td class="text-right">0.083</td><td class="text-right">1/12</td><td class="text-right">19,362</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="fig-card">
+          <div class="fig-canvas-wrap">
+            <img src="figures/q4_fig1_3knob_surface.png" alt="Figure 1: Core 3-Knob Grid on qwen/qwen4-35b-a3b" />
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Figure 1 — Core 3-Knob Grid on <code>qwen/qwen4-35b-a3b</code> (N = 144, <code>max_tokens = 20,000</code>).</strong> <em>Left (a):</em> Exact optimal accuracy across candidate space <code>C(n, k)</code> from 56 to 2,002 and <code>steps_per_func ∈ {1, 2, 4}</code>. <em>Right (b):</em> Log-log scaling of mean <code>tokens_used</code> vs. mean runtime <code>executed_ops</code> per subset; tokens scale nearly linearly with <code>executed_ops</code> (exponent 0.96) and weakly with <code>C(n, k)</code> (exponent 0.11).
+          </figcaption>
+        </figure>
+      </div>
+
+      <!-- 3.2 Silent Prefix Cutoff vs Informed Budget -->
+      <div class="space-y-3">
+        <h3 class="text-base font-bold">3.2 Own-Trace Silent Prefix Cutoff vs. Informed Budget (36 Paired Tasks, N = 360 Evals)</h3>
+        <p class="text-sm">
+          On 36 anti-brute-force tasks (12 each of <code>(10,4,2)</code>, <code>(12,4,2)</code>, and <code>(14,5,2)</code>), we measured two anytime curves side-by-side (<strong>Figure 2</strong>): (1) <strong>Silent Prefix Cutoff</strong>, taking the first <code>T ∈ {0, 500, 1000, 2000, 4000, 8000}</code> tokens of the model's <em>own</em> uncapped trace and forcing an immediate <code>Answer:</code> guess; and (2) <strong>Informed Budget</strong>, warning the model upfront that it only has <code>T ∈ {500, 1000, 2000, 4000}</code> thinking tokens before cutoff (with the same forced-answer fallback if truncated).
+        </p>
+        <ul class="list-disc pl-6 text-sm space-y-1">
+          <li><strong>Smooth anytime climb with almost no overthinking regression:</strong> Under silent truncation, exact accuracy climbs monotonically <code>0% → 3% → 11% → 19% → 42% → 75%</code> (mean <code>percentile_rank</code> rises from <code>0.61 → 0.97</code> by <code>T = 8,000</code>). Only 2 of 31 tasks that ever reached exact optimal later lost it by the end of the trace.</li>
+          <li><strong>Warning the model of its budget rarely changes behavior past 500 tokens:</strong> Even when explicitly warned of the cutoff, <code>qwen/qwen4-35b-a3b</code> self-finished <strong>0%</strong> of the time at <code>T ≤ 2,000</code> and only <strong>14%</strong> at <code>T = 4,000</code>. Informed warning gave a noticeable percentile bump at very tight <code>T = 500</code> (<code>0.667</code> vs. <code>0.530</code> silent), but tracked or slightly trailed silent truncation at <code>T = 1,000–4,000</code> (<code>36%</code> vs. <code>42%</code> exact at <code>T = 4,000</code>).</li>
+        </ul>
+        <figure class="fig-card">
+          <div class="fig-canvas-wrap">
+            <img src="figures/q4_fig2_anytime_silent_vs_informed.png" alt="Figure 2: Own-Trace Silent Prefix Cutoff vs. Informed Budget" />
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Figure 2 — Own-Trace Silent Prefix Cutoff vs. Informed Thinking Budget (36 Paired Tasks).</strong> <em>Left (a):</em> Mean <code>percentile_rank</code> vs. thinking tokens <code>T</code>. <em>Right (b):</em> Exact optimal accuracy vs. <code>T</code>. Silent prefix truncation climbs smoothly to 75% exact / 0.97 percentile by <code>T = 8,000</code>; warning the model of its budget helps slightly at <code>T = 500</code> but does not prevent cutoff (0% self-finished at <code>T ≤ 2,000</code>).
+          </figcaption>
+        </figure>
+      </div>
+
+      <!-- 3.3 Paired Tool Ablation -->
+      <div class="space-y-3">
+        <h3 class="text-base font-bold">3.3 Paired Tool Ablation: Exact Evaluator Tool <em>Lowers</em> Exact Accuracy on Larger <code>C(n, k)</code> (N = 108 Paired Evals)</h3>
+        <p class="text-sm">
+          On the exact same 36 tasks (<code>steps_per_func = 2</code>), we compared <strong>No-Tool</strong> against giving <code>qwen/qwen4-35b-a3b</code> an exact black-box <code>eval_candidate(S)</code> tool under a 12-call cap (<code>cap12</code>) and with no stated cap (<code>unbounded</code>) (<strong>Figure 3</strong>):
+        </p>
+        <ul class="list-disc pl-6 text-sm space-y-1">
+          <li><strong>Exact accuracy drops with tool access on harder problems:</strong> Across all 36 tasks, exact accuracy fell from <strong>81% (No-Tool)</strong> to <strong>67% (<code>cap12</code>)</strong> and <strong>75% (<code>unbounded</code>)</strong> (parsed-only: <strong>88% → 69%</strong> under <code>cap12</code>). At <code>C = 2,002</code> (<code>n=14, k=5</code>), exact accuracy fell from <strong>75% (No-Tool)</strong> to <strong>50% (<code>cap12</code>)</strong> and <strong>58% (<code>unbounded</code>)</strong>.</li>
+          <li><strong>Tradeoff with truncation vs. early stopping:</strong> Inspecting the paired tool logs explains the drop cleanly. On tasks where No-Tool solved the global optimum in <code>5k–18k</code> tokens, tool-assisted runs often evaluated one strong-looking subset (e.g., score <code>20</code> vs. true optimum <code>24</code>, or <code>46</code> vs. <code>54</code>), tested 1–8 nearby 1-swap neighbors, and <strong>stopped early with far fewer tokens</strong>—achieving a very high <code>percentile_rank</code> (<code>0.97–0.999</code>) while missing the exact global optimum.</li>
+          <li><strong>Tiny empirical pruning fraction <code>α</code>:</strong> Even under <code>unbounded</code> tool access, mean calls stayed small (<code>17.8</code> on <code>C=210</code> [<code>α=0.085</code>], <code>8.0</code> on <code>C=495</code> [<code>α=0.016</code>], and <code>7.6</code> on <code>C=2,002</code> [<code>α=0.004</code>])—showing aggressive pruning rather than brute-forcing.</li>
+        </ul>
+        <figure class="fig-card">
+          <div class="fig-canvas-wrap">
+            <img src="figures/q4_fig3_tool_ablation.png" alt="Figure 3: Paired Tool Ablation on Exact Same 36 Tasks" />
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Figure 3 — Paired Tool Ablation on Exact Same 36 Tasks (<code>steps_per_func = 2</code>, <code>qwen/qwen4-35b-a3b</code>).</strong> <em>Left (a):</em> Exact optimal accuracy comparing No-Tool vs. <code>cap12</code> vs. <code>unbounded</code> tool access. Tool access lowers exact accuracy on both <code>C = 495</code> and <code>C = 2,002</code>. <em>Right (b):</em> Mean tool calls used and empirical pruning fraction <code>α = calls_used / C(n, k)</code>.
+          </figcaption>
+        </figure>
       </div>
     </section>
 
-    <!-- Section 4: Open Design Questions -->
+    <!-- Section 4: Next Steps -->
     <section id="sec-open" class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Remaining Decisions Before Running Experiments</h2>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Next Empirical Steps</h2>
       <ul class="list-disc pl-6 space-y-1.5 text-sm">
-        <li><strong>Boundary tasks scope:</strong> Decide whether to include Card Matching (Set / Match-<em>k</em>) and Single-Symbol Tracking (<em>S</em><sub>5</sub>) alongside the Python suite, or keep the paper focused purely on Python.</li>
-        <li><strong>Tool-use &amp; thinking-budget design:</strong> Finalize the exact model lineup, thinking-budget cutoffs (informed vs. silent hard cutoffs), and capped tool budget(s) alongside the unbounded-tool condition.</li>
-        <li><strong>Small sanity pilot:</strong> Run a low-cost sanity check (~$3–$5) on the finalized <code>PythonSubsetTask</code> suite before scaling up.</li>
+        <li><strong>Replicate key patterns across 2–3 additional open-weights models:</strong> Test whether (a) the <code>ops^~1 × C^~0.1</code> token scaling law, (b) the <code>No-Tool &gt; Tool</code> early-stopping pattern on <code>C = 495 / 2,002</code>, and (c) the flat informed-vs-silent budget gap generalize to other open-weights models (e.g., <code>openai/gpt-oss-120b</code>, <code>deepseek/deepseek-v4.1-flash</code>, and a smaller Qwen model).</li>
+        <li><strong>Inspect full reasoning traces for search strategies:</strong> Categorize how the model prunes 2,002 subsets down to ~5–15 candidates at <code>steps = 1</code> vs. why it runs out of 20k tokens at <code>steps = 4</code>.</li>
+        <li><strong>Isomorphic second domain:</strong> Once the Python patterns are replicated across models, verify transfer to a non-code isomorphic skin.</li>
       </ul>
     </section>
 
@@ -241,9 +356,18 @@
           <li><strong><code>greedy_regret</code> (continuous, ≥ 0):</strong> <code>(optimal_score − greedy_score) / (optimal_score − mean_score)</code>. Measures how far greedy falls short of optimal relative to a random choice.</li>
         </ul>
         <p class="text-xs text-[var(--muted-foreground)] pt-1 mb-0">
-          <strong>Diagnostic signature:</strong> If a model achieves high accuracy (e.g., 85%) on random instances where <code>num_greedy_overrides == 0</code>, drops sharply at <code>1</code>, and collapses near <code>k</code>—even though every instance came from the exact same random generator—that provides direct empirical evidence that the model is relying on a greedy heuristic rather than joint search. Conversely, if accuracy is flat across <code>num_greedy_overrides</code> and drops only with <code>eval_steps_per_input</code>, the bottleneck is evaluation rather than greedy search.
+          <strong>Empirical Result on <code>qwen/qwen4-35b-a3b</code> (N = 40 unfiltered random <code>n=10, k=4, s=2</code> tasks):</strong> Accuracy did <em>not</em> decline with <code>num_greedy_overrides</code>—it rose from <strong>73%</strong> at <code>overrides=0</code> (n=11, 1 timeout at 20k) to <strong>89%</strong> at <code>1</code> (n=9), <strong>93%</strong> at <code>2</code> (n=15), and <strong>100%</strong> at <code>3–4</code> (n=5), indicating that <code>qwen/qwen4-35b-a3b</code> genuinely searches non-greedy combinations rather than silently riding a greedy heuristic (<strong>Figure 4</strong>).
         </p>
       </div>
+
+      <figure class="fig-card">
+        <div class="fig-canvas-wrap">
+          <img src="figures/q4_fig4_greedy_diagnostic.png" alt="Figure 4 (Appendix A): Unfiltered Random vs. num_greedy_overrides" />
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Figure 4 (Appendix A) — Unfiltered Random <code>(n=10, k=4, steps=2)</code> Performance by <code>num_greedy_overrides</code> (N = 40, <code>qwen/qwen4-35b-a3b</code>).</strong> Exact optimal accuracy and mean <code>percentile_rank</code> do not drop as greedy fails more severely, ruling out a pure greedy heuristic on this model.
+        </figcaption>
+      </figure>
     </section>
 
     <!-- Appendix B: Clean 1-to-1 Cross-Domain Alignment of the 3 Knobs + Tool -->

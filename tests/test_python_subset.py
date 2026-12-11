@@ -147,3 +147,125 @@ def test_build_python_subset_suite_smoke(tmp_path: Path):
     assert manifest["counts"]["total"] == 10
     rows = [json.loads(l) for l in out_file.read_text().splitlines() if l.strip()]
     assert len(rows) == 10
+
+
+def test_openrouter_runner_dispatches_python_subset_tool_calls():
+    from jstr.runner.openrouter import BudgetTracker, evaluate_single_record
+
+    task = PythonSubsetTask.generate(num_items=8, subset_size=3, steps_per_func=2, seed=606)
+    rec = task.to_record("pysub_tool_dispatch", tool_offload=True, tool_call_budget=2)
+    opt_names = [f"f{i}" for i in task.exact_stats.opt_indices]
+
+    turn_counter = {"n": 0}
+
+    def fake_chat(**kwargs):
+        turn_counter["n"] += 1
+        if turn_counter["n"] == 1:
+            assert kwargs["tools"] is not None
+            return {
+                "usage": {"prompt_tokens": 100, "completion_tokens": 20, "cost": 0.001},
+                "choices": [{
+                    "message": {
+                        "content": "",
+                        "tool_calls": [{
+                            "id": "call_1",
+                            "function": {
+                                "name": "eval_candidate",
+                                "arguments": json.dumps({"selected_items": opt_names}),
+                            },
+                        }],
+                    }
+                }],
+            }
+        return {
+            "usage": {"prompt_tokens": 140, "completion_tokens": 15, "cost": 0.001},
+            "choices": [{
+                "message": {"content": "Answer: " + ", ".join(opt_names)},
+            }],
+        }
+
+    out = evaluate_single_record(
+        record=rec,
+        api_key="fake",
+        model="fake/model",
+        regime="reasoning",
+        reasoning_budget=512,
+        reasoning_effort=None,
+        max_tokens=1024,
+        budget_tracker=BudgetTracker(1.0),
+        chat_fn=fake_chat,
+    )
+    assert out is not None
+    assert out["error"] is None
+    assert len(out["tool_calls"]) == 1
+    assert out["tool_calls"][0]["result"]["score"] == task.exact_stats.opt_score
+    assert out["metrics"]["exact_optimal"] == 1.0
+    assert out["metrics"]["percentile_rank"] == 1.0
+
+
+def test_prefix_truncation_and_informed_budget_helpers():
+    from jstr.runner.openrouter import (
+        BudgetTracker,
+        evaluate_informed_budget,
+        evaluate_prefix_truncation,
+        truncate_trace_to_tokens,
+    )
+
+    # Proportional truncation
+    text = " ".join(f"step{i}" for i in range(100))
+    pref, full = truncate_trace_to_tokens(text, total_reasoning_tokens=1000, target_tokens=500)
+    assert not full
+    assert 0.4 * len(text) <= len(pref) <= 0.55 * len(text)
+    pref_full, is_full = truncate_trace_to_tokens(text, total_reasoning_tokens=1000, target_tokens=1500)
+    assert is_full and pref_full == text
+
+    task = PythonSubsetTask.generate(num_items=8, subset_size=3, steps_per_func=2, seed=707)
+    rec = task.to_record("pysub_trunc_0")
+    opt_line = "Answer: " + ", ".join(f"f{i}" for i in task.exact_stats.opt_indices)
+
+    base_res = {
+        "id": rec["id"],
+        "reasoning_text": text,
+        "response_text": opt_line,
+        "metrics": {"parse_ok": True, "exact_optimal": 1.0, "percentile_rank": 1.0},
+        "usage": {"reasoning_tokens": 1000, "completion_tokens": 1050},
+    }
+
+    # Silent prefix >= full reuses exact result with 0 API calls
+    called = {"n": 0}
+    def fake_chat(**kwargs):
+        called["n"] += 1
+        return {
+            "usage": {"prompt_tokens": 50, "completion_tokens": 10, "cost": 0.0001},
+            "choices": [{"message": {"content": opt_line}}],
+        }
+
+    r_reuse = evaluate_prefix_truncation(rec, base_res, 2000, "fake/m", "k", BudgetTracker(1.0), chat_fn=fake_chat)
+    assert r_reuse is not None and r_reuse["reached_full"] is True and called["n"] == 0
+
+    # Silent prefix < full calls model with disable_reasoning=True
+    r_cut = evaluate_prefix_truncation(rec, base_res, 500, "fake/m", "k", BudgetTracker(1.0), chat_fn=fake_chat)
+    assert r_cut is not None and r_cut["reached_full"] is False and called["n"] == 1
+    assert r_cut["metrics"]["exact_optimal"] == 1.0
+
+    # Informed budget triggers forced-answer extraction when first turn truncates mid-thought
+    turn = {"n": 0}
+    def fake_trunc_chat(**kwargs):
+        turn["n"] += 1
+        if turn["n"] == 1:
+            assert "IMPORTANT BUDGET CONSTRAINT" in kwargs["messages"][1]["content"]
+            return {
+                "usage": {"prompt_tokens": 50, "completion_tokens": 500, "cost": 0.0002},
+                "choices": [{"message": {"content": "", "reasoning": "partial thoughts..."}}],
+            }
+        assert kwargs["disable_reasoning"] is True
+        return {
+            "usage": {"prompt_tokens": 100, "completion_tokens": 10, "cost": 0.0001},
+            "choices": [{"message": {"content": opt_line}}],
+        }
+
+    r_inf = evaluate_informed_budget(rec, 500, "fake/m", "k", BudgetTracker(1.0), chat_fn=fake_trunc_chat)
+    assert r_inf is not None and r_inf["self_finished"] is False and turn["n"] == 2
+    assert r_inf["metrics"]["exact_optimal"] == 1.0
+
+

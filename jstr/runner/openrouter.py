@@ -199,7 +199,10 @@ def evaluate_single_record(
         return None
 
     guide = record["scoring_guide"]
-    is_tool_offload = bool(guide.get("tool_offload", False)) and record["task_family"] == "transform_portfolio"
+    is_tool_offload = bool(guide.get("tool_offload", False)) and record["task_family"] in (
+        "transform_portfolio",
+        "python_subset",
+    )
     disable_reasoning = regime == "direct"
 
     user_prompt = str(record["question"])
@@ -235,8 +238,9 @@ def evaluate_single_record(
     guide = record.get("scoring_guide") or {}
     if record.get("task_family") == "python_subset":
         cfg_budget = guide.get("tool_call_budget")
-        max_tool_calls_total = int(cfg_budget) if cfg_budget is not None else 250
-        turns = max(max_tool_turns, max_tool_calls_total + 2) if is_tool_offload else 1
+        n_subs = int((guide.get("exact_stats") or {}).get("num_subsets") or 60)
+        max_tool_calls_total = int(cfg_budget) if cfg_budget is not None else min(100, n_subs + 4)
+        turns = min(25, max(max_tool_turns, max_tool_calls_total + 2)) if is_tool_offload else 1
     else:
         max_tool_calls_total = 12
         turns = max_tool_turns if is_tool_offload else 1
@@ -246,8 +250,9 @@ def evaluate_single_record(
                 error_str = "budget_cap_reached_mid_turn"
                 break
             is_last_turn = (_turn == turns - 1)
-            allow_tools = is_tool_offload and (not is_last_turn) and (len(tool_calls_log) < max_tool_calls_total)
-            if is_tool_offload and is_last_turn and messages[-1].get("role") == "tool":
+            budget_hit = len(tool_calls_log) >= max_tool_calls_total
+            allow_tools = is_tool_offload and (not is_last_turn) and (not budget_hit)
+            if is_tool_offload and (is_last_turn or budget_hit) and messages[-1].get("role") == "tool":
                 messages.append(
                     {
                         "role": "user",
@@ -369,6 +374,289 @@ def evaluate_single_record(
         "response_text": final_content,
         "reasoning_text": full_reasoning,
         "error": error_str,
+    }
+
+
+def truncate_trace_to_tokens(
+    reasoning_text: str,
+    total_reasoning_tokens: int,
+    target_tokens: int,
+    fallback_chars_per_token: float = 2.0,
+) -> Tuple[str, bool]:
+    """
+    Truncate a saved reasoning trace proportionally to `target_tokens`.
+    Returns `(prefix_text, reached_full)`.
+    """
+    if target_tokens <= 0 or not reasoning_text:
+        return "", (target_tokens > 0 and not reasoning_text)
+    if total_reasoning_tokens > 0:
+        if target_tokens >= total_reasoning_tokens:
+            return reasoning_text, True
+        cut_chars = max(1, int(len(reasoning_text) * (target_tokens / total_reasoning_tokens)))
+    else:
+        cut_chars = int(target_tokens * fallback_chars_per_token)
+        if cut_chars >= len(reasoning_text):
+            return reasoning_text, True
+    prefix = reasoning_text[:cut_chars]
+    last_ws = max(prefix.rfind("\n"), prefix.rfind(" "))
+    if last_ws > int(cut_chars * 0.85):
+        prefix = prefix[:last_ws]
+    return prefix.rstrip(), False
+
+
+def evaluate_prefix_truncation(
+    record: Dict[str, Any],
+    base_result: Dict[str, Any],
+    target_tokens: int,
+    model: str,
+    api_key: str,
+    budget_tracker: BudgetTracker,
+    chat_fn: Callable[..., Dict[str, Any]] = call_openrouter_chat,
+) -> Optional[Dict[str, Any]]:
+    """
+    Silent prefix-cutoff intervention (`first-T-tokens` of the model's OWN trace):
+    Feeds the first `target_tokens` of `base_result['reasoning_text']` back to the
+    same model with reasoning disabled and forces an immediate final 'Answer: ...'.
+    If `target_tokens >= full reasoning length` and base_result parsed cleanly,
+    reuses the exact full result with zero extra API spend.
+    """
+    if not budget_tracker.can_spend():
+        return None
+
+    family = str(record["task_family"])
+    scorer = TASK_SCORERS[family]
+    base_reasoning = str(base_result.get("reasoning_text") or "")
+    base_usage = base_result.get("usage") or {}
+    base_rtoks = int(base_usage.get("reasoning_tokens") or base_usage.get("completion_tokens") or 0)
+    prefix_text, reached_full = truncate_trace_to_tokens(base_reasoning, base_rtoks, target_tokens)
+
+    if reached_full and (base_result.get("metrics") or {}).get("parse_ok"):
+        return {
+            "id": f"{record['id']}__silent_T{target_tokens}",
+            "base_id": record["id"],
+            "task_family": family,
+            "slice": "silent_prefix_cutoff",
+            "model": model,
+            "condition": "silent_prefix",
+            "target_tokens": target_tokens,
+            "reached_full": True,
+            "prefix_chars": len(base_reasoning),
+            "response_text": base_result.get("response_text", ""),
+            "metrics": dict(base_result["metrics"]),
+            "error": None,
+            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "reasoning_tokens": 0, "cost_usd": 0.0},
+        }
+
+    user_prompt = str(record["question"])
+    sys_msg = (
+        "Output ONLY the single final 'Answer: ...' line immediately. "
+        "Do NOT include any explanation, scratchpad, or extra text."
+    )
+    if target_tokens <= 0:
+        messages = [
+            {"role": "system", "content": sys_msg},
+            {
+                "role": "user",
+                "content": user_prompt + "\n\nAnswer IMMEDIATELY with ONLY the final 'Answer: ...' line:",
+            },
+        ]
+    else:
+        messages = [
+            {"role": "system", "content": sys_msg},
+            {"role": "user", "content": user_prompt},
+            {"role": "assistant", "content": prefix_text},
+            {
+                "role": "user",
+                "content": (
+                    "Your thinking time is up. Based ONLY on your partial reasoning above, "
+                    "output your single best final line right now in the exact format 'Answer: f1, f2, ...'."
+                ),
+            },
+        ]
+
+    final_content = ""
+    error_str: Optional[str] = None
+    pt = ct = rt = 0
+    call_cost = 0.0
+    try:
+        data = chat_fn(
+            api_key=api_key,
+            model=model,
+            messages=messages,
+            max_tokens=64,
+            disable_reasoning=True,
+        )
+        usage = data.get("usage") or {}
+        pt = int(usage.get("prompt_tokens") or 0)
+        ct = int(usage.get("completion_tokens") or 0)
+        rt = int(usage.get("reasoning_tokens") or 0)
+        cost = usage.get("cost")
+        call_cost = float(cost) if cost is not None else _estimate_fallback_cost(pt, ct)
+        budget_tracker.add_cost(call_cost)
+        choices = data.get("choices") or []
+        if choices:
+            final_content, _ = _extract_reasoning_and_content(choices[0].get("message") or {})
+        else:
+            error_str = "empty_choices"
+    except Exception as exc:
+        error_str = str(exc)
+
+    score_res = scorer(record, final_content)
+    return {
+        "id": f"{record['id']}__silent_T{target_tokens}",
+        "base_id": record["id"],
+        "task_family": family,
+        "slice": "silent_prefix_cutoff",
+        "model": model,
+        "condition": "silent_prefix",
+        "target_tokens": target_tokens,
+        "reached_full": False,
+        "prefix_chars": len(prefix_text),
+        "response_text": final_content,
+        "metrics": score_res,
+        "error": error_str,
+        "usage": {
+            "prompt_tokens": pt,
+            "completion_tokens": ct,
+            "reasoning_tokens": rt,
+            "cost_usd": round(call_cost, 6),
+        },
+    }
+
+
+def evaluate_informed_budget(
+    record: Dict[str, Any],
+    target_tokens: int,
+    model: str,
+    api_key: str,
+    budget_tracker: BudgetTracker,
+    chat_fn: Callable[..., Dict[str, Any]] = call_openrouter_chat,
+) -> Optional[Dict[str, Any]]:
+    """
+    Informed thinking-budget intervention:
+    Explicitly tells the model in advance that it has approximately `target_tokens`
+    of thinking budget to work with, enforces a hard cap at `target_tokens + 96`
+    completion tokens, and (if truncated before outputting 'Answer: ...') performs
+    one cheap forced-answer extraction turn so we always obtain a clean pick.
+    """
+    if not budget_tracker.can_spend():
+        return None
+
+    family = str(record["task_family"])
+    scorer = TASK_SCORERS[family]
+    sys_msg = (
+        "Do all deliberation cleanly inside your thinking/reasoning trace. "
+        "Respect the stated thinking budget by prioritizing high-value candidates, "
+        "and end your final visible reply with the exact 'Answer: ...' line."
+    )
+    budget_note = (
+        f"\n\nIMPORTANT BUDGET CONSTRAINT: You have a strict thinking budget of approximately "
+        f"{target_tokens} tokens before you will be cut off. Prioritize strategically so you "
+        f"identify your best candidate subset within {target_tokens} tokens, then output your "
+        f"final 'Answer: ...' line."
+    )
+    user_prompt = str(record["question"]) + budget_note
+    messages = [
+        {"role": "system", "content": sys_msg},
+        {"role": "user", "content": user_prompt},
+    ]
+
+    total_cost = 0.0
+    total_pt = total_ct = total_rt = 0
+    final_content = ""
+    reasoning_text = ""
+    self_finished = False
+    error_str: Optional[str] = None
+
+    try:
+        data = chat_fn(
+            api_key=api_key,
+            model=model,
+            messages=messages,
+            max_tokens=int(target_tokens) + 96,
+            reasoning_budget=int(target_tokens),
+            disable_reasoning=False,
+        )
+        usage = data.get("usage") or {}
+        total_pt += int(usage.get("prompt_tokens") or 0)
+        total_ct += int(usage.get("completion_tokens") or 0)
+        total_rt += int(
+            (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
+            or usage.get("reasoning_tokens")
+            or 0
+        )
+        cost = usage.get("cost")
+        c1 = float(cost) if cost is not None else _estimate_fallback_cost(total_pt, total_ct)
+        total_cost += c1
+        budget_tracker.add_cost(c1)
+
+        choices = data.get("choices") or []
+        if not choices:
+            error_str = "empty_choices"
+        else:
+            final_content, reasoning_text = _extract_reasoning_and_content(choices[0].get("message") or {})
+            first_score = scorer(record, final_content)
+            if first_score.get("parse_ok"):
+                self_finished = True
+            elif budget_tracker.can_spend():
+                partial = (reasoning_text + "\n" + final_content).strip()
+                extract_msgs = [
+                    {
+                        "role": "system",
+                        "content": "Output ONLY the single final 'Answer: ...' line immediately. Zero explanation.",
+                    },
+                    {"role": "user", "content": str(record["question"])},
+                    {"role": "assistant", "content": partial},
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your thinking budget has been reached. Based on your partial reasoning above, "
+                            "output ONLY your single best final 'Answer: ...' line right now."
+                        ),
+                    },
+                ]
+                data2 = chat_fn(
+                    api_key=api_key,
+                    model=model,
+                    messages=extract_msgs,
+                    max_tokens=64,
+                    disable_reasoning=True,
+                )
+                u2 = data2.get("usage") or {}
+                pt2 = int(u2.get("prompt_tokens") or 0)
+                ct2 = int(u2.get("completion_tokens") or 0)
+                total_pt += pt2
+                total_ct += ct2
+                c2_raw = u2.get("cost")
+                c2 = float(c2_raw) if c2_raw is not None else _estimate_fallback_cost(pt2, ct2)
+                total_cost += c2
+                budget_tracker.add_cost(c2)
+                ch2 = data2.get("choices") or []
+                if ch2:
+                    final_content, _ = _extract_reasoning_and_content(ch2[0].get("message") or {})
+    except Exception as exc:
+        error_str = str(exc)
+
+    score_res = scorer(record, final_content)
+    return {
+        "id": f"{record['id']}__informed_T{target_tokens}",
+        "base_id": record["id"],
+        "task_family": family,
+        "slice": "informed_budget_cutoff",
+        "model": model,
+        "condition": "informed_budget",
+        "target_tokens": target_tokens,
+        "self_finished": self_finished,
+        "response_text": final_content,
+        "reasoning_text": reasoning_text,
+        "metrics": score_res,
+        "error": error_str,
+        "usage": {
+            "prompt_tokens": total_pt,
+            "completion_tokens": total_ct,
+            "reasoning_tokens": total_rt,
+            "cost_usd": round(total_cost, 6),
+        },
     }
 
 

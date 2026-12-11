@@ -8,7 +8,22 @@
 
 ---
 
-## Part 1 — Level 2 Patterns Currently Visible in the Pilot Data
+## Part 1 — Level 2 Patterns Currently Visible in the Data
+
+### From the 616-Eval Single-Model Study (`qwen/qwen4-35b-a3b`, Redesigned 3-Knob Python Task, $1.02 Spend, 0 Errors)
+1. **`eval_steps_per_input` Dominates `C(n, k)` in Token Scaling & Accuracy Collapse:**
+   - Log-log fit over `N = 118` non-truncated Core Grid rows: `tokens_used ∝ C(n, k)^0.113 × mean_executed_ops^0.962` (`R² = 0.652`).
+   - Multiplying `C(n, k)` by 36× (`56 → 2,002`) at `steps = 1` keeps exact accuracy at `83%–100%` (`92%` at `C = 2,002`, only `4,739` tokens), whereas scaling `steps = 1 → 4` at `C = 2,002` crashes accuracy `92% → 8%` as 11/12 blow past the 20,000-token ceiling.
+2. **Exact Evaluator Tool *Hurts* Exact Accuracy on Larger `C(n, k)` via Early Stopping / Local Hill-Climbing:**
+   - On 36 paired tasks (`C ∈ {210, 495, 2,002}`, `steps = 2`), exact accuracy fell from **81% (No-Tool)** to **67% (`cap12`)** and **75% (`unbounded`)** (parsed-only: **88% → 69%** under `cap12`; at `C = 2,002`: **75% → 50%** under `cap12` and **58%** under `unbounded`).
+   - Inspecting paired logs shows the mechanism: unlike weak models that brute-force alphabetically, `qwen4-35b-a3b` queries 1–8 local neighbors of a strong-looking subset (e.g., score `20` vs. true opt `24`, or `46` vs. `54`) and **stops thinking early** with far fewer tokens than No-Tool, settling for a ~98th–99.9th percentile local optimum.
+3. **Smooth Own-Trace Anytime Climb & Weak Budget Obedience:**
+   - Silent prefix truncation climbs smoothly `0% → 3% → 11% → 19% → 42% → 75%` exact (`0.61 → 0.97` pct by `T = 8,000`), with almost zero overthinking regression (only 2/31 ever-exact tasks lost exactness later).
+   - Warning the model upfront of a `T`-token budget gives a small bump at very tight `T = 500` (`0.667` vs. `0.530` pct), but **0% self-finished** at `T ≤ 2,000` (only `14%` at `T = 4,000`), and accuracy did not beat silent truncation at `T = 1,000–4,000`.
+4. **Non-Greedy Search Confirmed (Appendix A):**
+   - On 40 unfiltered random `(10, 4, s=2)` tasks, `qwen4-35b-a3b` accuracy did *not* decline with `num_greedy_overrides` (`73%` at `0` → `89%` at `1` → `93%` at `2` → `100%` at `3–4`).
+
+### Earlier Prototype Pilot Observations (Prior 214-Prompt Suite, Archived for Reference)
 
 1. **Scratchpad-vs-Final-Answer Gap (Python Task):**
    - On synergy-coupled ("frustrated") Python tasks, `qwen3.7-flash` wrote down the true optimal 3-function subset inside its thinking trace on **60%** of problems, yet submitted it as its final answer only **25%** of the time (`gemini-2.5-flash-lite`: **35% → 22%**).
@@ -31,7 +46,8 @@
 
 > **Rule:** None of the hypotheses or terms below belong as settled claims in `paper_draft.html` until scaled empirical patterns justify moving up the Analysis Ladder.
 
-### Possibility A — "Tool-Induced Cognitive Offloading" (Candidate Headline Claim)
+### Possibility A — "When Is It Good or Bad to Use Tools?" / Tool-Induced Cognitive Weakening (Candidate Headline Framing)
+- **Big-Picture Question:** *"When is it good or bad for an LLM to use tools?"* Can we find concrete regimes where a model **actually scores HIGHER without tools than when an exact tool is available**, because tool access weakens analytical thinking and triggers premature brute-forcing?
 - **Idea:** Giving a model a 100%-reliable external evaluator tool may actively *degrade* its internal search strategy—causing weaker models to stop analyzing the problem and fall back to naive lexicographic brute-force.
 - **Why it could be big (if replicated on scaled runs):**
   - Distinct from human cognitive offloading (Risko & Gilbert, 2016, *Trends in Cognitive Sciences*), LLM overreliance on *corrupted* tools (Yang et al., arXiv:2609.05587, 2026), and calling tools for known *parametric facts* (*The Tool-Overuse Illusion*, arXiv:2604.19749, 2026).

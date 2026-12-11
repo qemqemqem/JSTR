@@ -10,26 +10,28 @@
 
 ## Part 1 — Level 2 Patterns Currently Visible in the Data
 
-### From the 616-Eval Single-Model Study (`qwen/qwen4-35b-a3b`, Redesigned 3-Knob Python Task, $1.02 Spend, 0 Errors)
-1. **`eval_steps_per_input` Dominates `C(n, k)` in Token Scaling & Accuracy Collapse (Highly Statistically Significant):**
-   - Log-log fit over `N = 118` non-truncated Core Grid rows: `tokens_used ∝ C(n, k)^0.113 × mean_executed_ops^0.962` (`R² = 0.652`).
-   - **Bootstrap 95% CIs (5,000 resamples):** `b_C = 0.113 [0.064, 0.166]`, `b_ops = 0.962 [0.819, 1.107]`; ratio `b_ops / b_C = 8.51× [5.48×, 15.35×]`; difference `b_ops - b_C = 0.849 [0.692, 1.005]` (**`p < 0.0002`**).
-   - **Open follow-up (Keenan):** How does `b_ops / b_C` change as problems become more greedy-unfriendly? (Preliminary median split within filtered Block 1: `b_ops = 0.88` on less greedy-unfriendly vs. `1.03` on more greedy-unfriendly; test across wider `seq_greedy_pct` bins + intermediate `steps = 1, 2, 3, 4, 6`!)
-   - Multiplying `C(n, k)` by 36× (`56 → 2,002`) at `steps = 1` keeps exact accuracy at `83%–100%` (`92%` at `C = 2,002`, only `4,739` tokens), whereas scaling `steps = 1 → 4` at `C = 2,002` crashes accuracy `92% → 8%` as 11/12 blow past the 20,000-token ceiling.
-2. **Exact Evaluator Tool *Suggests* Lower Exact Accuracy on Larger `C(n, k)` via Early Stopping / Local Hill-Climbing (Directional — Needs Higher N for Significance):**
-   - On 36 paired tasks (`C ∈ {210, 495, 2,002}`, `steps = 2`), exact accuracy fell from **81% (No-Tool)** to **67% (`cap12`)** and **75% (`unbounded`)** (both-parsed `n = 33`: **87.9% → 69.7%** under `cap12`; at `C = 2,002`: **75% → 50%** under `cap12` and **58%** under `unbounded`).
-   - **Exact Statistical Significance (Two-Sided Exact McNemar Test on `n = 36`):**
-     - All 36 (`No-Tool` vs. `cap12`): `29/36` vs `24/36`, discordant `7 vs 2` → **`p = 0.180`** (underpowered: only 26% power at `n = 36`).
-     - Both-parsed `n = 33` (`No-Tool` vs. `cap12`): `29/33` vs `23/33`, discordant `7 vs 1` → **`p = 0.070`** (borderline!).
-     - All 36 (`No-Tool` vs. `unbounded`): discordant `7 vs 5` → **`p = 0.774`** (both-parsed tied `25/29` vs `25/29`, `p = 1.000`).
-     - **Power analysis for follow-up:** To hit **85%–92% power at `p < 0.05`** (and ~80% power at `p < 0.01`), run **`N = 125–150` paired trials** focused on `C = 495` and `C = 2,002` (costs only ~\$1.00 on `qwen4-35b-a3b`).
-   - Inspecting paired logs shows the mechanism: unlike weak models that brute-force alphabetically, `qwen4-35b-a3b` queries 1–8 local neighbors of a strong-looking subset (e.g., score `20` vs. true opt `24`, or `46` vs. `54`) and **stops thinking early** with far fewer tokens than No-Tool, settling for a ~98th–99.9th percentile local optimum.
-3. **Smooth Own-Trace Anytime Climb & Model-Dependent Budget Obedience:**
-   - Silent prefix truncation climbs smoothly `0% → 3% → 11% → 19% → 42% → 75%` exact (`0.61 → 0.97` pct by `T = 8,000`), with almost zero overthinking regression (only 2/31 ever-exact tasks lost exactness later).
-   - Warning `qwen4-35b-a3b` upfront of a `T`-token budget gives a small bump at very tight `T = 500` (`0.667` vs. `0.530` pct), but **0% self-finished** at `T ≤ 2,000` (only `14%` at `T = 4,000`), and accuracy did not beat silent truncation at `T = 1,000–4,000`.
-   - **Note (Keenan):** Weak budget obedience may be training-specific to Qwen 4 — frontier models trained explicitly for token budgeting (e.g., Gemini Neon, Opus 5.5) may show a much sharper informed-vs-silent separation.
-4. **Non-Greedy Search Confirmed (Appendix A):**
-   - On 40 unfiltered random `(10, 4, s=2)` tasks, `qwen4-35b-a3b` accuracy did *not* decline with `num_greedy_overrides` (`73%` at `0` → `89%` at `1` → `93%` at `2` → `100%` at `3–4`).
+### From the 4,667-Eval 5-Model & High-Power Study ($12.42 Total Spend, 5 Open-Weights Models)
+1. **Universal `6.4×–8.5×` `b_ops / b_C` Ratio Across Strong Reasoning Families — and Negative `b_ops` (Effort Collapse) in Under-Thinking Models:**
+   - Replicated across 3 distinct strong reasoning models (`qwen/qwen4-35b-a3b`: `b_ops = 0.901, b_C = 0.115 [7.9×]` over extended `steps ∈ {1,2,3,4,6}`, `R² = 0.672`; `deepseek/deepseek-v4.1-flash`: `0.854 vs 0.134 [6.4×]`, `R² = 0.652`; `qwen/qwen3.8-flash`: `0.538 vs 0.068 [7.9×]`, `R² = 0.503` while strictly honoring `reasoning_budget = 16,000`).
+   - **Greedy-unfriendliness invariance (`qwen4` extended, `n = 172`):** Splitting at median `seq_greedy_pct = 0.80` gives `b_C = 0.122, b_ops = 0.906` (`7.4×`) on harder greedy-unfriendly tasks vs. `b_C = 0.108, b_ops = 0.893` (`8.2×`) on milder tasks.
+   - **Effort Collapse (`openai/gpt-oss-120b` & `20b`):** Instead of scaling tokens up as functions deepen, `gpt-oss-120b` collapses from `799` median tokens at `steps = 1` to `117` median tokens at `steps = 4` (`b_ops = −0.883`, `95% CI [−1.135, −0.624]`), with verbatim traces reading `"Try brute mental? ... Hard. Guess high: f5 then f6 then f8."` `gpt-oss-20b` collapses even earlier (`856 → 138` tokens at `steps = 2`).
+2. **High-Power (`N = 597` Fresh Pairs) Tool Sign-Reversal Paradox & Budget-Induced Call Aversion on `qwen/qwen4-35b-a3b`:**
+   - **Sign Reversal between All Tasks vs. Both-Parsed Tasks:**
+     - **All Tasks (`n = 597`):** `cap12` *raises* overall exact accuracy from `63.7% → 68.3%` (`p = 0.0474`; at `C = 2,002`, `n = 397`: `58.7% → 65.2%`, `p = 0.0255`) by cutting 20k-token timeouts from `163 → 47` (`131 → 34` at `C = 2,002`).
+     - **Both-Parsed Tasks (`n = 409`, where both finished cleanly):** `cap12` causes a **highly statistically significant `−8.6 pp` drop** in exact optimality (**`88.8% → 80.2%`**, discordant **`62 vs 27`**, exact two-sided McNemar **`p = 0.00027`**; at `C = 2,002`, `n = 251`: **`88.8% → 78.1%`**, discordant **`40 vs 13`**, **`p = 0.00027`**).
+   - **Smoking-Gun Mechanism — Budget-Induced Call Aversion (NOT Exhausting Calls):**
+     - Across all `62` discordant `No-Tool WIN / cap12 LOSS` pairs, `cap12` stopped voluntarily at **median `3.0` calls** (`mean 3.45`, **`51/62` used `≤ 5` calls**, only **`1/62`** hit 12 calls, **`0/62`** queried the true optimum!), cut thinking tokens by 31% (`13,196 → 9,050`), and settled for a **`0.9980`** median-percentile local optimum.
+     - Simply removing the stated 12-call cap (`unbounded`, `n = 299` pairs) raises mean calls to **`11.0`** — *still under 12!* — and **completely eliminates the Both-Parsed harm (`88.0% vs 87.0%`, `14 vs 12`, `p = 0.845`)**!
+   - **Model-Dependent Tool Regimes (5-Model Replication, `N = 36` shared pairs):**
+     - `qwen/qwen3.8-flash`: clean monotonic gain (`83.3% → 91.7% cap12 → 97.2% unbounded`, `0` timeouts, halving median tokens `16,280 → 9,333`).
+     - `openai/gpt-oss-120b`: flat low exact (`19% → 22% / 17%`), massive `percentile_rank` boost (`0.800 → 0.945 cap12`, Wilcoxon `p = 0.00042`; `→ 0.978 unbounded`, `p = 0.00016`).
+     - `deepseek/deepseek-v4.1-flash`: tied at `94%–100%` exact on Both-Parsed (`0 vs 0`), but tool overhead increased 20k timeouts (`10 → 15` unparsed).
+3. **Budget Awareness Separates Models Sharply (5-Model Silent vs. Informed Curves):**
+   - `qwen/qwen3.8-flash` actively honors stated budgets (`self_finished = 64%/72%/75%/42%` at `T = 500/1k/2k/4k`) and beats silent prefix truncation at every `T`, nearly doubling exact accuracy at `T = 4,000` (`47%` informed vs. `25%` silent).
+   - `qwen/qwen4-35b-a3b` and `deepseek/deepseek-v4.1-flash` climb smoothly under silent truncation (`0% → 75%` exact, `0.61–0.65 → 0.97–0.99` pct by `T = 8,000`) but rarely self-finish (`0%–14%` at `T ≤ 4,000`).
+4. **Appendix A Greedy Diagnostic Separates Weak vs. Strong Models (`N = 40` Unfiltered):**
+   - Strong models (`qwen4`, `qwen3.8`, `deepseek-v4.1`) stay flat at `73%–100%` across `0..3+` greedy overrides.
+   - Weak `openai/gpt-oss-20b` is the only model declining monotonically (`27% → 11% → 13% → 0%` exact; `0.76 → 0.60` pct).
 
 ### Earlier Prototype Pilot Observations (Prior 214-Prompt Suite, Archived for Reference)
 

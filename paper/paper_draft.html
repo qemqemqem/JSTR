@@ -72,6 +72,7 @@
         <a href="#appendix-a" class="hover:underline">App. A (Greedy Diagnostic)</a>
         <a href="#appendix-b" class="hover:underline">App. B (Cross-Domain Map)</a>
         <a href="#appendix-c" class="hover:underline">App. C (Glossary)</a>
+        <a href="#appendix-d" class="hover:underline">App. D (Python Generator Spec)</a>
       </nav>
     </header>
 
@@ -116,13 +117,14 @@
     <section id="sec-task" class="space-y-5">
       <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">2. Task Design: The Three Manipulated Knobs &amp; Tool Intervention</h2>
       <p class="text-sm">
-        In our primary task, the model is given <code>num_items</code> (<em>n</em>) small, deterministic Python functions operating on a pair of integers <code>(x, y)</code>. Starting from a fixed deterministic initial state <code>(x, y) = (1, 1)</code> (avoiding zero-multiplication degeneracy), the model must choose a subset <code>S</code> of exactly <code>subset_size</code> (<em>k</em>) distinct functions. The chosen functions are applied once in ascending index order, and the score of <code>S</code> is the final value of <code>x</code>:
+        In our primary task, the model is given <code>num_items</code> (<em>n</em>) small, deterministic Python functions operating on an integer score <code>x</code> and a shared state dictionary <code>state</code> (containing numeric keys initialized to <code>1</code> and boolean flags initialized to <code>False</code>—including only the keys that actually appear in <code>f1..fn</code>). Starting from <code>x = 1</code>, the model must choose a subset <code>S</code> of exactly <code>subset_size</code> (<em>k</em>) distinct functions. The chosen functions are applied once in ascending index order, and the score of <code>S</code> is the final value of <code>x</code>:
       </p>
       <div class="code-block">def evaluate(S):
-    x, y = 1, 1                          # fixed deterministic initial state
-    for fn in sorted(S):                 # apply the k chosen functions once in ascending index order
-        x, y = fn(x, y)
-    return x                             # goal: maximize final x</div>
+    x = 1
+    state = {"a": 1, "b": 1, "p": False, "q": False, "r": False}  # only keys used in f1..fn
+    for fn in sorted(S):                                           # applied once in ascending index order
+        x, state = fn(x, state)
+    return x                                                       # goal: maximize final x</div>
 
       <div class="overflow-x-auto text-xs sm:text-sm">
         <table>
@@ -137,22 +139,22 @@
             <tr>
               <td class="font-mono font-semibold">num_items (n)</td>
               <td>Candidate pool breadth</td>
-              <td>Pool of available Python functions (e.g., <code>n ∈ {6, 8, 10, 12}</code>).</td>
+              <td>Pool of available Python functions (e.g., <code>n ∈ {8, 10, 12}</code>).</td>
             </tr>
             <tr>
               <td class="font-mono font-semibold">subset_size (k)</td>
               <td>Joint selection arity</td>
-              <td>Number of functions selected together (e.g., <code>k ∈ {2, 3, 4}</code>), scaling <code>C(n, k)</code>.</td>
+              <td>Number of functions selected together (e.g., <code>k ∈ {3, 4}</code>), scaling <code>C(n, k)</code>.</td>
             </tr>
             <tr>
               <td class="font-mono font-semibold">eval_steps_per_input</td>
               <td>Sequential work per candidate</td>
-              <td>Number of sequential lines/operations inside each function (<code>1</code>-liners → <code>m</code>-liners; alternative operationalizations under review in Section 5).</td>
+              <td>Measured by <strong>average runtime <code>executed_ops</code></strong> per subset (skipping untaken branches), scaled via <code>steps_per_func ∈ {2, 4}</code> sequential statements/branches inside each function (zero loops). See <a href="#appendix-d" class="text-blue-400 underline">Appendix D</a>.</td>
             </tr>
             <tr>
               <td class="font-mono font-semibold">has_eval_tool &amp; tool_call_budget</td>
               <td>Causal intervention (<code>eval_steps → 1</code>)</td>
-              <td>No tool vs. exact <code>eval_candidate(S)</code> tool under both unbounded budget (<code>∞</code>, measuring pruning fraction <code>α</code> directly) and capped budgets (<code>&lt; C(n, k)</code>).</td>
+              <td>No tool vs. black-box <code>eval_candidate(S)</code> returning only exact final <code>x</code>, under both unbounded budget (<code>∞</code>, measuring pruning fraction <code>α</code> directly) and capped budgets (e.g., <code>12 &lt; C(n, k)</code>).</td>
             </tr>
           </tbody>
         </table>
@@ -161,15 +163,15 @@
       <!-- Random Generation + Scoring Box -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
-          <div class="font-bold">Uncontrived Random Generation</div>
+          <div class="font-bold">Uncontrived Random Generation + Minimal Filtering</div>
           <p class="text-xs text-[var(--muted-foreground)] mb-0">
-            Functions are sampled from a single uniform random grammar of small integer operations (addition, subtraction, small multiplication, and conditional thresholds on <code>x</code> and <code>y</code>)—with <strong>no hand-planted synergy templates</strong> and <strong>no outer multi-world loop</strong>. Every instance is solved exhaustively over all <code>C(n, k)</code> subsets to obtain exact ground truth.
+            Functions are overgenerated from a single uniform random grammar (guarded <code>if</code> and <code>if/else</code> statements, modulo checks, compound multi-key <code>and</code>/<code>or</code> conditions, small multiplies, and rare resets/swaps—no loops, no planted synergy templates) and filtered on 4 clean criteria: greedy fails (<code>seq_greedy_pct ≤ 0.85</code>), unique non-redundant optimum, no dominating auto-pick in all top-10% subsets, and non-flat bounded scores (<code>span ≥ 10</code>, <code>|x| ≤ 100,000</code>). Full details in <a href="#appendix-d" class="text-blue-400 underline">Appendix D</a>.
           </p>
         </div>
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
           <div class="font-bold">Evaluation Metrics &amp; Scoring</div>
           <ul class="list-disc pl-4 space-y-1 text-xs text-[var(--muted-foreground)] mb-0">
-            <li><strong><code>exact_optimal</code>:</strong> 1 if the model picks a global optimal subset <code>S*</code>, else 0.</li>
+            <li><strong><code>exact_optimal</code>:</strong> 1 if the model picks the unique global optimal subset <code>S*</code>, else 0.</li>
             <li><strong><code>percentile_rank</code> (in [0, 1]):</strong> Fraction of all <code>C(n, k)</code> subsets the model's choice beats or ties—scale-free and robust to negative numbers or multiplicative outliers (0.50 = random, 1.00 = optimal).</li>
             <li><strong><code>tokens_used</code> &amp; <code>calls_used</code>:</strong> Actual thinking tokens and tool calls spent, compared directly against theoretical <code>expected_compute</code>.</li>
           </ul>
@@ -202,11 +204,11 @@
 
     <!-- Section 4: Open Design Questions -->
     <section id="sec-open" class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Open Design Questions Before Running Experiments</h2>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Remaining Decisions Before Running Experiments</h2>
       <ul class="list-disc pl-6 space-y-1.5 text-sm">
-        <li><strong>Operationalizing <code>eval_steps_per_input</code>:</strong> Choosing between multi-line statements (<code>lines_per_func</code>), AST complexity inside each function (<code>ast_depth</code> / <code>ast_nodes</code>), or a hybrid, and verifying resistance to algebraic shortcuts.</li>
-        <li><strong>Random Python grammar calibration:</strong> Verifying (via pure-Python simulation, zero API spend) that purely random functions starting from <code>(1, 1)</code> produce bounded integer outputs, non-trivial score spread, and a healthy natural distribution of greedy difficulty.</li>
-        <li><strong>Thinking-budget cutoffs:</strong> Deciding what concrete empirical questions to ask around informed soft budgets vs. hard token cutoffs (e.g., whether models prioritize better when warned of a tight budget).</li>
+        <li><strong>Boundary tasks scope:</strong> Decide whether to include Card Matching (Set / Match-<em>k</em>) and Single-Symbol Tracking (<em>S</em><sub>5</sub>) alongside the Python suite, or keep the paper focused purely on Python.</li>
+        <li><strong>Tool-use &amp; thinking-budget design:</strong> Finalize the exact model lineup, thinking-budget cutoffs (informed vs. silent hard cutoffs), and capped tool budget(s) alongside the unbounded-tool condition.</li>
+        <li><strong>Small sanity pilot:</strong> Run a low-cost sanity check (~$3–$5) on the finalized <code>PythonSubsetTask</code> suite before scaling up.</li>
       </ul>
     </section>
 
@@ -362,6 +364,117 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </section>
+
+    <!-- Appendix D: Python Function-Subset Generator Specification & Worked Example -->
+    <section id="appendix-d" class="pt-6 border-t-2 border-[var(--border)] space-y-5">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-sky-400">Appendix D · Generator Specification</div>
+        <h2 class="text-xl font-bold pb-1">Python Function-Subset Generator, Filtering Rules &amp; Worked Example</h2>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Implemented and unit-tested in <code>jstr/tasks/python_subset.py</code> (<code>PythonSubsetTask</code>). Below are the exact procedural grammar, hygiene rules, acceptance filters, runtime op-counting method, and a verbatim generated example.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
+          <div class="font-bold text-sm">1. Random Grammar &amp; Hygiene Rules</div>
+          <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)] mb-0">
+            <li><strong>State representation:</strong> Integer <code>x = 1</code> plus a dictionary <code>state</code> initialized with <em>only</em> the keys actually referenced across <code>f1..fn</code> (numeric keys <code>"a", "b"</code> → <code>1</code>; boolean flags <code>"p", "q", "r"</code> → <code>False</code>).</li>
+            <li><strong>Control flow (no loops):</strong> Each function has <code>steps_per_func</code> sequential statements mixing guarded <code>if</code> blocks (no <code>else</code>), <code>if/else</code> blocks with smaller fallbacks, and top-level state updates.</li>
+            <li><strong>Conditions &amp; actions:</strong> Boolean flag checks, numeric thresholds, modulo tests (<code>% 2, % 3, % 4</code>), compound multi-key <code>and</code>/<code>or</code> conditions on <em>distinct</em> variables, rare resets/swaps (<code>state["a"] = x</code>), and bounded small multiplications.</li>
+            <li><strong>Peephole hygiene:</strong> Disallows adjacent collapsible <code>x ± c</code> statements, immediate overwrites of the same key, tautological branch writes (e.g., <code>if state["p"]: state["p"] = True</code>), and same-variable compound checks (e.g., <code>x % 4 == 0 and x % 2 == 0</code>).</li>
+          </ul>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
+          <div class="font-bold text-sm">2. Minimal Filters &amp; Runtime <code>executed_ops</code></div>
+          <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)] mb-0">
+            <li><strong>Greedy fails cleanly:</strong> Sequential greedy percentile <code>≤ 0.85</code> and unary greedy score <code>&lt; opt_score</code> (toggleable via <code>filter_greedy=False</code> for the Appendix A diagnostic slice).</li>
+            <li><strong>Unique, non-redundant optimum:</strong> Exactly 1 optimal subset <code>S*</code>, and dropping any function from <code>S*</code> strictly lowers the score.</li>
+            <li><strong>No dominating auto-pick:</strong> No single function appears in 100% of the top-10% subsets.</li>
+            <li><strong>Non-flat &amp; bounded:</strong> Score span <code>≥ 10</code> and <code>max(|x|) ≤ 100,000</code>.</li>
+            <li><strong>Exact <code>eval_steps_per_input</code>:</strong> Measured via an AST-walking interpreter counting true runtime operations executed (skipping untaken branches), averaged across all <code>C(n, k)</code> subsets (or 500 random samples when <code>C(n, k) &gt; 500</code>).</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Verbatim Verified Worked Example -->
+      <div class="example-card space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-bold text-sm">Verbatim Generated Example (<code>seed = 2026</code>, <code>n = 8</code>, <code>k = 3</code>, <code>steps_per_func = 2</code>)</h3>
+          <span class="text-xs font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30">mean_executed_ops = 17.3 / subset</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mb-0">
+          <strong>Initial state:</strong> <code>x = 1</code>, <code>state = {'a': 1, 'b': 1, 'p': False, 'q': False, 'r': False}</code><br/>
+          <strong>True Optimum:</strong> <code>{f1, f3, f6}</code> → <strong>14</strong> (2nd best: 12, mean across 56 subsets: 3.3, min: 0)<br/>
+          <strong>Sequential &amp; Unary Greedy:</strong> <code>{f1, f2, f3}</code> → <strong>4</strong> (77th percentile — misses the <code>f3 → f6</code> parity interaction)
+        </p>
+        <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-2.5 overflow-x-auto">
+          <strong>Exact Trace of {f1, f3, f6}:</strong><br/>
+          Start: x=1, a=1, b=1, p=q=r=False<br/>
+          after f1: x = 1 + 3 = <strong>4</strong>  (b&lt;6, so guard skipped)<br/>
+          after f3: state["a"] = x = <strong>4</strong>  (q=False, so guard skipped; a is now EVEN!)<br/>
+          after f6: b&lt;6 → x = 4 - 1 = 3; then <strong>state["a"] % 2 == 0</strong> fires → x = 3 + 11 = <strong>14</strong>
+        </div>
+        <div class="code-block">def f1(x, state):
+    x = x + 3
+    if state["b"] &gt;= 6 and state["a"] % 2 == 0:
+        x = x - 5
+    return (x, state)
+
+def f2(x, state):
+    state["b"] = state["b"] + 3
+    if state["q"] and state["r"]:
+        x = x + 11
+    return (x, state)
+
+def f3(x, state):
+    state["a"] = x
+    if x % 3 == 1 and state["q"]:
+        x = x + 10
+    return (x, state)
+
+def f4(x, state):
+    if state["b"] % 2 == 0 and state["a"] &gt;= 5:
+        state["q"] = True
+    else:
+        state["a"] = state["a"] + 2
+    if state["a"] &gt;= 6 and state["p"]:
+        x = x * (state["a"] % 4 + 1)
+    return (x, state)
+
+def f5(x, state):
+    if state["p"]:
+        x = x + state["a"] * 2
+    else:
+        state["p"] = True
+    state["a"] = state["a"] + 2
+    return (x, state)
+
+def f6(x, state):
+    if state["b"] &gt;= 6:
+        x = x + 12
+    else:
+        x = x - 1
+    if state["a"] % 2 == 0 or x &gt;= 6:
+        x = x + 11
+    return (x, state)
+
+def f7(x, state):
+    if state["r"] or state["a"] &gt;= 3:
+        x = x + state["a"] * 2
+    if state["b"] &gt;= 3 and state["p"]:
+        x = x * (state["b"] % 4 + 1)
+    return (x, state)
+
+def f8(x, state):
+    if state["q"]:
+        x = state["a"]
+    if state["r"]:
+        x = x * 2
+    return (x, state)</div>
       </div>
     </section>
 

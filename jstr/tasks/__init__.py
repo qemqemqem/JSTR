@@ -1,5 +1,12 @@
 from jstr.tasks.hypergraph_selection import HypergraphSelectionTask, score_hypergraph_response
 from jstr.tasks.match_k import MatchKCard, MatchKGame, score_match_k_response
+from jstr.tasks.python_subset import (
+    GeneratedFunc,
+    PythonSubsetTask,
+    SubsetExactStats,
+    eval_python_subset_tool,
+    score_python_subset_response,
+)
 from jstr.tasks.sequential_depth import SequentialDepthTask, score_sequential_depth_response
 from jstr.tasks.transform_portfolio import (
     TransformPortfolioTask,
@@ -14,6 +21,7 @@ TASK_SCORERS = {
     "sequential_depth": score_sequential_depth_response,
     "zebra": score_zebra_response,
     "transform_portfolio": score_transform_portfolio_response,
+    "python_subset": score_python_subset_response,
     "hypergraph_selection": score_hypergraph_response,
 }
 
@@ -28,6 +36,11 @@ __all__ = [
     "TransformSpec",
     "TransformPortfolioTask",
     "eval_candidate_tool",
+    "GeneratedFunc",
+    "SubsetExactStats",
+    "PythonSubsetTask",
+    "eval_python_subset_tool",
+    "score_python_subset_response",
     "HypergraphSelectionTask",
     "TASK_SCORERS",
 ]

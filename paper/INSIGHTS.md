@@ -55,7 +55,15 @@
 - **Idea:** Multi-world / multi-input failures ("picking a candidate that scores huge on Input 1 while crashing on Input 2") may be a quantitative optimization analog of ETR focal-world collapse in deductive logic.
 - **Status:** Only test/claim if we design an unbiased multi-input task without heavy-handed World 1 vs. World 2 planting.
 
-### Possibility F — Candidate Practical Implications for Users & Model Builders
+### Possibility F — Thinking-Budget Cutoff Questions (Informed vs. Hard Cutoffs)
+- **Idea:** Limiting LLMs to explicit thinking budgets forces them to prioritize rather than exhaustively simulate every candidate. Three clean Level 1–2 empirical questions to test once the redesigned Python task is finalized:
+  1. **Informed vs. Uninformed Budget:** Under the exact same hard cutoff (e.g., 500 thinking tokens), does *telling the model its budget upfront* improve `percentile_rank` compared to silently cutting it off?
+  2. **Graceful Degradation vs. Cliff:** As thinking budget shrinks (`4096 → 1024 → 256 → direct`), does `percentile_rank` degrade smoothly (good anytime prioritization) or collapse abruptly toward random (`0.50`)?
+  3. **Budget Allocation Across `C(n, k)` vs. `eval_steps_per_input`:** At equal theoretical `C(n, k) × eval_steps_per_input` under a tight budget, do models lose more accuracy from larger candidate breadth or deeper per-candidate evaluation?
+
+---
+
+### Possibility G — Candidate Practical Implications for Users & Model Builders
 *(Moved out of Section 5 of `paper_draft.html` until full-scale data validates each point.)*
 - **For Model Users / Agent Builders:**
   1. Diagnose whether a task is failing from verification noise vs. greedy proposal fixation before deciding between longer CoT and deterministic tool offload.

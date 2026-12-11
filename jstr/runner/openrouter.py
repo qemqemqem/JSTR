@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import requests
 
 from jstr.analysis.trace_audit import audit_transform_trace
-from jstr.tasks import TASK_SCORERS, eval_candidate_tool
+from jstr.tasks import TASK_SCORERS, eval_candidate_tool, eval_python_subset_tool
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -232,9 +232,14 @@ def evaluate_single_record(
     tool_calls_log: List[Dict[str, Any]] = []
     final_content = ""
     error_str: Optional[str] = None
-    max_tool_calls_total = 12
-
-    turns = max_tool_turns if is_tool_offload else 1
+    guide = record.get("scoring_guide") or {}
+    if record.get("task_family") == "python_subset":
+        cfg_budget = guide.get("tool_call_budget")
+        max_tool_calls_total = int(cfg_budget) if cfg_budget is not None else 250
+        turns = max(max_tool_turns, max_tool_calls_total + 2) if is_tool_offload else 1
+    else:
+        max_tool_calls_total = 12
+        turns = max_tool_turns if is_tool_offload else 1
     try:
         for _turn in range(turns):
             if not budget_tracker.can_spend():
@@ -302,7 +307,10 @@ def evaluate_single_record(
                             "error": f"Tool call limit ({max_tool_calls_total}) reached. Provide your final Answer now.",
                         }
                     else:
-                        tool_out = eval_candidate_tool(record, sel)
+                        if record.get("task_family") == "python_subset":
+                            tool_out = eval_python_subset_tool(record, sel)
+                        else:
+                            tool_out = eval_candidate_tool(record, sel)
                         tool_calls_log.append({"args": sel, "result": tool_out})
                     messages.append(
                         {

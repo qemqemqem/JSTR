@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from jstr.tasks.match_k import MatchKGame
+from jstr.tasks.python_subset import PythonSubsetTask
 from jstr.tasks.sequential_depth import SequentialDepthTask
 from jstr.tasks.transform_portfolio import TransformPortfolioTask
 from jstr.tasks.zebra import ZebraTask
@@ -171,6 +172,104 @@ def build_pilot_suite(
     return manifest
 
 
+def build_python_subset_suite(
+    output_path: str | Path,
+    seed: int = 2026,
+    n_per_cell: int = 8,
+    n_tool_pairs: int = 8,
+    n_unfiltered_diag: int = 12,
+    seq_greedy_cap: float = 0.85,
+) -> Dict[str, Any]:
+    """
+    Build the redesigned 3-knob + tool Python function-subset benchmark suite:
+      1. Core 3-knob grid: (num_items, subset_size) in {(8, 3), (10, 4)} x steps_per_func in {2, 4}
+      2. Paired tool intervention on (8, 3, steps=4) and (10, 4, steps=2):
+         - no_tool (already in core grid)
+         - tool_unbounded (`tool_call_budget=None`, directly measures pruning fraction alpha)
+         - tool_capped (`tool_call_budget=12`, forces strategic pruning before calling)
+      3. Appendix A greedy-heuristic diagnostic slice: unfiltered random instances from
+         the exact same grammar (`filter_greedy=False`) spanning natural `num_greedy_overrides`.
+    """
+    records: List[Dict[str, Any]] = []
+    cur_seed = seed
+    paired_tasks: List[Tuple[str, PythonSubsetTask]] = []
+
+    grid_specs = [
+        (8, 3, 2),
+        (8, 3, 4),
+        (10, 4, 2),
+        (10, 4, 4),
+    ]
+    for n_items, k_size, steps in grid_specs:
+        for i in range(n_per_cell):
+            task = PythonSubsetTask.generate(
+                num_items=n_items,
+                subset_size=k_size,
+                steps_per_func=steps,
+                filter_greedy=True,
+                seq_greedy_cap=seq_greedy_cap,
+                seed=cur_seed,
+            )
+            cur_seed += 1
+            rec_id = f"pysub_n{n_items}_k{k_size}_s{steps}_{i}"
+            records.append(task.to_record(rec_id, slice_name="python_subset_grid", tool_offload=False))
+            if (n_items, k_size, steps) in ((8, 3, 4), (10, 4, 2)) and i < n_tool_pairs:
+                paired_tasks.append((rec_id, task))
+
+    # Paired tool conditions (unbounded & capped=12) on the exact same instances
+    for base_id, task in paired_tasks:
+        records.append(
+            task.to_record(
+                f"{base_id}_tool_unbounded",
+                slice_name="python_subset_tool_unbounded",
+                tool_offload=True,
+                tool_call_budget=None,
+            )
+        )
+        records.append(
+            task.to_record(
+                f"{base_id}_tool_cap12",
+                slice_name="python_subset_tool_cap12",
+                tool_offload=True,
+                tool_call_budget=12,
+            )
+        )
+
+    # Appendix A unfiltered greedy-heuristic diagnostic slice
+    for i in range(n_unfiltered_diag):
+        task = PythonSubsetTask.generate(
+            num_items=8,
+            subset_size=3,
+            steps_per_func=3,
+            filter_greedy=False,
+            seed=cur_seed,
+        )
+        cur_seed += 1
+        records.append(
+            task.to_record(
+                f"pysub_unfiltered_n8_k3_s3_{i}",
+                slice_name="python_subset_greedy_diag",
+                tool_offload=False,
+            )
+        )
+
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w") as f:
+        for rec in records:
+            f.write(json.dumps(rec) + "\n")
+
+    counts: Dict[str, int] = {}
+    for r in records:
+        sl = str(r["slice"])
+        counts[sl] = counts.get(sl, 0) + 1
+    counts["total"] = len(records)
+
+    manifest = {"output_path": str(out), "seed": seed, "counts": counts}
+    (out.with_suffix(".manifest.json")).write_text(json.dumps(manifest, indent=2) + "\n")
+    return manifest
+
+
 def build_scaled_suite(
     output_path: str = "results/scaled_suite.jsonl",
     seed: int = 1000,
@@ -301,6 +400,104 @@ def build_scaled_suite(
                 rec = t.to_record(f"seq_{grp}_L{depth}_{i}")
                 rec["slice"] = "sequential_depth"
                 records.append(rec)
+
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w") as f:
+        for rec in records:
+            f.write(json.dumps(rec) + "\n")
+
+    counts: Dict[str, int] = {}
+    for r in records:
+        sl = str(r["slice"])
+        counts[sl] = counts.get(sl, 0) + 1
+    counts["total"] = len(records)
+
+    manifest = {"output_path": str(out), "seed": seed, "counts": counts}
+    (out.with_suffix(".manifest.json")).write_text(json.dumps(manifest, indent=2) + "\n")
+    return manifest
+
+
+def build_python_subset_suite(
+    output_path: str | Path,
+    seed: int = 2026,
+    n_per_cell: int = 8,
+    n_tool_pairs: int = 8,
+    n_unfiltered_diag: int = 12,
+    seq_greedy_cap: float = 0.85,
+) -> Dict[str, Any]:
+    """
+    Build the redesigned 3-knob + tool Python function-subset benchmark suite:
+      1. Core 3-knob grid: (num_items, subset_size) in {(8, 3), (10, 4)} x steps_per_func in {2, 4}
+      2. Paired tool intervention on (8, 3, steps=4) and (10, 4, steps=2):
+         - no_tool (already in core grid)
+         - tool_unbounded (`tool_call_budget=None`, directly measures pruning fraction alpha)
+         - tool_capped (`tool_call_budget=12`, forces strategic pruning before calling)
+      3. Appendix A greedy-heuristic diagnostic slice: unfiltered random instances from
+         the exact same grammar (`filter_greedy=False`) spanning natural `num_greedy_overrides`.
+    """
+    records: List[Dict[str, Any]] = []
+    cur_seed = seed
+    paired_tasks: List[Tuple[str, PythonSubsetTask]] = []
+
+    grid_specs = [
+        (8, 3, 2),
+        (8, 3, 4),
+        (10, 4, 2),
+        (10, 4, 4),
+    ]
+    for n_items, k_size, steps in grid_specs:
+        for i in range(n_per_cell):
+            task = PythonSubsetTask.generate(
+                num_items=n_items,
+                subset_size=k_size,
+                steps_per_func=steps,
+                filter_greedy=True,
+                seq_greedy_cap=seq_greedy_cap,
+                seed=cur_seed,
+            )
+            cur_seed += 1
+            rec_id = f"pysub_n{n_items}_k{k_size}_s{steps}_{i}"
+            records.append(task.to_record(rec_id, slice_name="python_subset_grid", tool_offload=False))
+            if (n_items, k_size, steps) in ((8, 3, 4), (10, 4, 2)) and i < n_tool_pairs:
+                paired_tasks.append((rec_id, task))
+
+    # Paired tool conditions (unbounded & capped=12) on the exact same instances
+    for base_id, task in paired_tasks:
+        records.append(
+            task.to_record(
+                f"{base_id}_tool_unbounded",
+                slice_name="python_subset_tool_unbounded",
+                tool_offload=True,
+                tool_call_budget=None,
+            )
+        )
+        records.append(
+            task.to_record(
+                f"{base_id}_tool_cap12",
+                slice_name="python_subset_tool_cap12",
+                tool_offload=True,
+                tool_call_budget=12,
+            )
+        )
+
+    # Appendix A unfiltered greedy-heuristic diagnostic slice
+    for i in range(n_unfiltered_diag):
+        task = PythonSubsetTask.generate(
+            num_items=8,
+            subset_size=3,
+            steps_per_func=3,
+            filter_greedy=False,
+            seed=cur_seed,
+        )
+        cur_seed += 1
+        records.append(
+            task.to_record(
+                f"pysub_unfiltered_n8_k3_s3_{i}",
+                slice_name="python_subset_greedy_diag",
+                tool_offload=False,
+            )
+        )
 
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)

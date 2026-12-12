@@ -425,6 +425,110 @@ def make_fig4(out_dir: Path, deep_suite: Dict[str, Any]) -> None:
     plt.close(fig)
 
 
+def make_fig5_2x2(out_dir: Path) -> Path | None:
+    d2x2 = Path("results/qwen4_tool_2x2")
+    if not (d2x2 / "silent_cap12_neutral.jsonl").exists():
+        return None
+
+    def load_map(path: Path, strip_suffix: str = "") -> Dict[str, Any]:
+        out: Dict[str, Any] = {}
+        for l in path.read_text().splitlines():
+            if not l.strip():
+                continue
+            r = json.loads(l)
+            if r.get("error"):
+                continue
+            rid = str(r["id"])
+            if strip_suffix and rid.endswith(strip_suffix):
+                rid = rid[: -len(strip_suffix)]
+            out[rid] = r
+        return out
+
+    pids = [f"hp_n14_k5_s2_{i:03d}" for i in range(150)]
+    nt = load_map(Path("results/qwen4_highpower/hp_notool.jsonl"))
+    specs = [
+        ("No-Tool\n(0 calls)", nt, "#1d4ed8"),
+        ("Stated 12\nNeutral", load_map(Path("results/qwen4_highpower/hp_tool_cap12.jsonl"), "_tool_cap12"), "#dc2626"),
+        ("Silent 12\nNeutral", load_map(d2x2 / "silent_cap12_neutral.jsonl", "__silent_cap12_neutral"), "#ea580c"),
+        ("Stated 12\nExplore", load_map(d2x2 / "stated_cap12_explore.jsonl", "__stated_cap12_explore"), "#d97706"),
+        ("Silent 12\nExplore", load_map(d2x2 / "silent_cap12_explore.jsonl", "__silent_cap12_explore"), "#b91c1c"),
+        ("Unbounded\nNeutral", load_map(Path("results/qwen4_highpower/hp_tool_unbounded.jsonl"), "_tool_unbounded"), "#0f766e"),
+    ]
+
+    labels, bp_acc, p_vals, mean_calls, med_toks, colors = [], [], [], [], [], []
+    for lbl, cmap, col in specs:
+        sub = [p for p in pids if p in cmap and p in nt]
+        bp_sub = [p for p in sub if nt[p]["metrics"]["parse_ok"] and cmap[p]["metrics"]["parse_ok"]]
+        acc = float(np.mean([cmap[p]["metrics"]["exact_optimal"] for p in bp_sub])) * 100.0
+        nt_w = sum(1 for p in bp_sub if nt[p]["metrics"]["exact_optimal"] and not cmap[p]["metrics"]["exact_optimal"])
+        tl_w = sum(1 for p in bp_sub if cmap[p]["metrics"]["exact_optimal"] and not nt[p]["metrics"]["exact_optimal"])
+        pval = float(binomtest(nt_w, nt_w + tl_w, 0.5).pvalue) if (nt_w + tl_w) else 1.0
+        mc = float(np.mean([int(cmap[p].get("num_tool_calls") or 0) for p in sub]))
+        mt = float(np.median([int((cmap[p].get("usage") or {}).get("completion_tokens") or 0) for p in sub if cmap[p]["metrics"]["parse_ok"]])) / 1000.0
+        labels.append(lbl)
+        bp_acc.append(acc)
+        p_vals.append(pval)
+        mean_calls.append(mc)
+        med_toks.append(mt)
+        colors.append(col)
+
+    plt.rcParams.update({"font.size": 9.2, "axes.spines.top": False, "axes.spines.right": False})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.0, 4.6), gridspec_kw={"width_ratios": [1.15, 1.0]})
+
+    x = np.arange(len(labels))
+    bars = ax1.bar(x, bp_acc, width=0.62, color=colors, alpha=0.92)
+    ax1.axhline(bp_acc[0], color="#1d4ed8", ls="--", lw=1.2, alpha=0.7)
+    ax1.axvspan(0.5, 4.5, color="#fef2f2", alpha=0.55, zorder=0)
+    for i, bar in enumerate(bars):
+        h = bar.get_height()
+        txt = f"{h:.1f}%"
+        if 1 <= i <= 4:
+            txt += f"\n({_fmt_p(p_vals[i])})"
+        elif i == 5:
+            txt += f"\n({_fmt_p(p_vals[i])})"
+        ax1.text(bar.get_x() + bar.get_width() / 2, h + 1.5, txt, ha="center", va="bottom", fontsize=7.6,
+                 fontweight="bold" if 1 <= i <= 4 else "normal",
+                 color="#991b1b" if 1 <= i <= 4 else "#1e293b")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels, fontsize=8.0)
+    ax1.set_ylim(0, 108)
+    ax1.set_ylabel("Both-Parsed exact accuracy (%)", fontsize=9.3)
+    ax1.set_title("A. All 4 Cap-12 Framings Still Lose to No-Tool (C=2,002, N=150)", fontsize=10.0, fontweight="bold", pad=8)
+    ax1.text(2.5, 104.5, "2×2 Prompt-Framing Grid (all p < 0.036 vs. No-Tool)", ha="center", va="top", fontsize=8.0, color="#991b1b", fontweight="bold")
+
+    # Panel B: Dual-axis Mean Tool Calls (bars) vs Median Thinking Tokens (line)
+    w2 = 0.55
+    b_calls = ax2.bar(x, mean_calls, width=w2, color="#94a3b8", alpha=0.75, label="Mean tool calls")
+    for bar, mc in zip(b_calls, mean_calls):
+        ax2.text(bar.get_x() + bar.get_width() / 2, mc + 0.25, f"{mc:.1f}", ha="center", va="bottom", fontsize=7.8, color="#334155")
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(labels, fontsize=8.0)
+    ax2.set_ylabel("Mean tool calls used", fontsize=9.3, color="#334155")
+    ax2.set_ylim(0, 14.5)
+    ax2.axhline(12.0, color="#991b1b", ls=":", lw=1.1)
+    ax2.text(0.05, 12.25, "12-call cap", fontsize=7.5, color="#991b1b")
+
+    ax2b = ax2.twinx()
+    ax2b.spines["top"].set_visible(False)
+    ax2b.plot(x, med_toks, "-o", color="#1d4ed8", lw=2.2, ms=6.5, label="Median thinking tokens (k)")
+    for xi, mt in zip(x, med_toks):
+        dy = 8 if xi == 0 else -15
+        ax2b.annotate(f"{mt:.1f}k", (xi, mt), xytext=(0, dy), textcoords="offset points", ha="center", fontsize=7.8, color="#1e3a8a", fontweight="bold")
+    ax2b.set_ylabel("Median completion tokens (k, parsed)", fontsize=9.3, color="#1e3a8a")
+    ax2b.set_ylim(5.5, 15.2)
+    ax2.set_title("B. More Calls (2.8 → 9.4) Did Not Restore Thinking Depth", fontsize=10.0, fontweight="bold", pad=8)
+
+    lines1, labels1 = ax2.get_legend_handles_labels()
+    lines2, labels2 = ax2b.get_legend_handles_labels()
+    ax2.legend(lines1 + lines2, labels1 + labels2, loc="lower right", fontsize=7.8, frameon=True, facecolor="white")
+
+    fig.tight_layout(w_pad=2.2)
+    out_path = out_dir / "mm_fig5_tool_2x2_ablation.png"
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
 def generate_all_multimodel_figures(out_dir: str | Path = "paper/figures") -> List[Path]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -436,12 +540,16 @@ def generate_all_multimodel_figures(out_dir: str | Path = "paper/figures") -> Li
     make_fig2(out)
     make_fig3(out)
     make_fig4(out, deep_suite)
-    return [
+    paths = [
         out / "mm_fig1_exponents_multimodel.png",
         out / "mm_fig2_tool_paradox_highpower.png",
         out / "mm_fig3_budget_curves_multimodel.png",
         out / "mm_fig4_effort_collapse_and_greedy.png",
     ]
+    p5 = make_fig5_2x2(out)
+    if p5 is not None:
+        paths.append(p5)
+    return paths
 
 
 if __name__ == "__main__":

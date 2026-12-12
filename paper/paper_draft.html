@@ -82,7 +82,7 @@
     <!-- Title Header -->
     <header class="text-center pb-6 border-b border-[var(--border)] space-y-3">
       <div class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
-        Working Draft · 5-Model &amp; High-Power Empirical Study (4,667 Evals, $12.42 Total Spend)
+        Working Draft · 5-Model, High-Power &amp; 2×2 Tool-Framing Study (5,114 Evals, $14.61 Total Spend)
       </div>
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
         Empirical Patterns in LLM Joint Selection: Breadth, Subset Size, Evaluation Steps, and Tool Use
@@ -94,7 +94,7 @@
       <nav class="flex flex-wrap justify-center gap-x-3.5 gap-y-1 text-xs text-blue-400 pt-1">
         <a href="#sec-intro" class="hover:underline">1. Introduction &amp; Compute Model</a>
         <a href="#sec-task" class="hover:underline">2. Task Design</a>
-        <a href="#sec-results" class="hover:underline">3. Empirical Results (Figs 1–4)</a>
+        <a href="#sec-results" class="hover:underline">3. Empirical Results (Figs 1–5)</a>
         <a href="#sec-open" class="hover:underline">4. Next Steps</a>
         <a href="#appendix-a" class="hover:underline">App. A (Greedy Diagnostic)</a>
         <a href="#appendix-b" class="hover:underline">App. B (Cross-Domain Map)</a>
@@ -317,6 +317,44 @@
             <strong>Figure 2 — High-Power Tool Ablation &amp; 5-Model Comparison.</strong> <em>Left (A):</em> Sign reversal on <code>N = 597</code> fresh <code>qwen4-35b-a3b</code> pairs—tool access helps overall by reducing 20k timeouts, yet <code>cap12</code> significantly lowers Both-Parsed exact accuracy (<code>p = 0.00027</code>) while <code>unbounded</code> recovers it. <em>Center (B):</em> Call-count distribution on parsed runs shows <code>cap12</code> stopping at mean 3.4 calls vs. <code>unbounded</code>'s 12.9 (11.0 overall). <em>Right (C):</em> Shared <code>N = 36</code> tool comparison across all five models.
           </figcaption>
         </figure>
+
+        <!-- 3.2.1 2x2 Prompt-Framing Causal Ablation -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
+          <div class="font-bold text-sm">Causal Follow-Up — 2×2 Prompt-Framing Ablation Rules Out Mere Prompt Wording (N = 150 Paired C = 2,002 Tasks, 447 New Evals)</div>
+          <p class="text-xs sm:text-sm mb-0">
+            Was the <code>cap12</code> penalty simply an artifact of warning the model about a 12-call limit? On the first 150 paired <code>C = 2,002</code> tasks, we ran a full <strong>2×2 ablation</strong> crossing <em>Cap Disclosure</em> (Stated 12-call cap vs. Silent 12-call cap) × <em>Exploration Framing</em> (Neutral vs. explicit "do not stop—use calls to verify competing alternatives") under the exact same hard 12-call runtime ceiling (<strong>Figure 5</strong>). The manipulation cleanly <strong>more than tripled mean tool calls</strong> (<code>2.83 → 7.50 → 8.21 → 9.36</code>; median <code>3.0 → 12.0</code>), yet <strong>every single one of the four <code>cap = 12</code> cells still suffered a significant −10 to −14 pp Both-Parsed accuracy drop vs. No-Tool</strong> (<code>p = 0.0072</code> to <code>0.0352</code>), and all four kept median thinking tokens ~3,000 tokens below No-Tool (<code>9.3k–10.3k</code> vs. <code>12.9k</code>). Removing the hard 12-call wall (<code>Unbounded</code>) let 38% of tasks make ≥12 calls and restored both thinking depth (<code>12.1k</code>) and Both-Parsed accuracy (<code>84.1%</code> vs. <code>87.5%</code>, <code>p = 0.58</code>; directly beating <code>Silent12 + Neutral</code> <code>20 vs. 8</code>, <code>p = 0.0357</code>).
+          </p>
+          <div class="overflow-x-auto text-xs">
+            <table>
+              <thead>
+                <tr class="text-left text-[var(--muted-foreground)]">
+                  <th>Condition (Same N = 150, C = 2,002)</th>
+                  <th class="text-right">Mean Calls (Med / Hit 12)</th>
+                  <th class="text-right">Med Tokens (Parsed)</th>
+                  <th class="text-right">All Exact (Unp)</th>
+                  <th class="text-right">Both-Parsed vs. NT (disc.)</th>
+                  <th class="text-right">BP McNemar <code>p</code></th>
+                </tr>
+              </thead>
+              <tbody class="font-mono">
+                <tr><td>No-Tool (baseline)</td><td class="text-right">0.00 (0.0 / 0)</td><td class="text-right font-semibold">12,933</td><td class="text-right">59.1% (48)</td><td class="text-right">87.1% (n=101)</td><td class="text-right">—</td></tr>
+                <tr><td>Stated 12 + Neutral (orig cap12)</td><td class="text-right">2.83 (3.0 / 1)</td><td class="text-right">9,794</td><td class="text-right">64.9% (18)</td><td class="text-right text-red-400">89.4% vs. 75.5% (17v4)</td><td class="text-right font-semibold text-red-400">0.0072</td></tr>
+                <tr><td>Silent 12 + Neutral</td><td class="text-right">7.50 (8.0 / 42)</td><td class="text-right">9,775</td><td class="text-right">68.0% (19)</td><td class="text-right text-red-400">89.0% vs. 79.1% (12v3)</td><td class="text-right font-semibold text-red-400">0.0352</td></tr>
+                <tr><td>Stated 12 + Explore</td><td class="text-right">8.21 (8.0 / 33)</td><td class="text-right">10,312</td><td class="text-right">62.4% (17)</td><td class="text-right text-red-400">87.4% vs. 75.8% (16v5)</td><td class="text-right font-semibold text-red-400">0.0266</td></tr>
+                <tr><td>Silent 12 + Explore</td><td class="text-right">9.36 (12.0 / 77)</td><td class="text-right">9,319</td><td class="text-right">60.4% (22)</td><td class="text-right text-red-400">89.1% vs. 77.2% (13v2)</td><td class="text-right font-semibold text-red-400">0.0074</td></tr>
+                <tr><td>Unbounded + Neutral</td><td class="text-right">10.36 (10.0 / 57≥12)</td><td class="text-right font-semibold">12,131</td><td class="text-right">67.8% (26)</td><td class="text-right text-emerald-400">87.5% vs. 84.1% (8v5)</td><td class="text-right">0.5811</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figure class="fig-card mt-2">
+            <div class="fig-canvas-wrap">
+              <img src="figures/mm_fig5_tool_2x2_ablation.png" alt="Figure 5: 2x2 Prompt-Framing Tool Ablation on C=2,002" />
+            </div>
+            <figcaption class="fig-caption">
+              <strong>Figure 5 — 2×2 Prompt-Framing Ablation (<code>qwen/qwen4-35b-a3b</code>, N = 150 Paired <code>C = 2,002</code> Tasks).</strong> <em>Left (A):</em> Every <code>cap = 12</code> framing—even hiding the cap and instructing exploration—loses significantly to No-Tool on Both-Parsed accuracy (<code>p = 0.0072–0.0352</code>). <em>Right (B):</em> Prompt framing triples mean calls (<code>2.8 → 9.4</code>) without restoring internal thinking tokens (<code>~9.3k–10.3k</code> vs. <code>12.9k</code> No-Tool); only <code>Unbounded</code> restores both thinking depth (<code>12.1k</code>) and accuracy.
+            </figcaption>
+          </figure>
+        </div>
       </div>
 
       <!-- 3.3 Silent Prefix Cutoff vs Informed Budget Across 5 Models -->

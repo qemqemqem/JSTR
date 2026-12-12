@@ -22,6 +22,13 @@
    - **Smoking-Gun Mechanism — Budget-Induced Call Aversion (NOT Exhausting Calls):**
      - Across all `62` discordant `No-Tool WIN / cap12 LOSS` pairs, `cap12` stopped voluntarily at **median `3.0` calls** (`mean 3.45`, **`51/62` used `≤ 5` calls**, only **`1/62`** hit 12 calls, **`0/62`** queried the true optimum!), cut thinking tokens by 31% (`13,196 → 9,050`), and settled for a **`0.9980`** median-percentile local optimum.
      - Simply removing the stated 12-call cap (`unbounded`, `n = 299` pairs) raises mean calls to **`11.0`** — *still under 12!* — and **completely eliminates the Both-Parsed harm (`88.0% vs 87.0%`, `14 vs 12`, `p = 0.845`)**!
+   - **2×2 Causal Prompt-Framing Ablation (`N = 150` paired `C = 2,002` tasks, 447 new evals, $2.19) — REFUTES mere prompt-wording artifact and CONFIRMS cognitive offloading:**
+     - Crossing `(Stated 12 vs. Silent 12)` × `(Neutral vs. Explore)` cleanly tripled mean tool calls (`2.83 → 7.50 → 8.21 → 9.36`; median `3.0 → 12.0`), **yet ALL FOUR `cap = 12` cells STILL lost significantly to No-Tool on Both-Parsed accuracy**:
+       - `Stated12 + Neutral`: `89.4% → 75.5%` (`17 vs 4`, `p = 0.0072`), med toks `9,794`
+       - `Silent12 + Neutral`: `89.0% → 79.1%` (`12 vs 3`, `p = 0.0352`), med toks `9,775`
+       - `Stated12 + Explore`: `87.4% → 75.8%` (`16 vs 5`, `p = 0.0266`), med toks `10,312`
+       - `Silent12 + Explore`: `89.1% → 77.2%` (`13 vs 2`, `p = 0.0074`), med toks `9,319`
+     - **Why:** Tool access itself shifts ~3,000 tokens out of static white-box code analysis (`12,933 → ~9,300–10,300` tokens) into interactive probing; once that shift happens, 12 black-box queries are not enough to recover global optimality in `C = 2,002`. Removing the hard 12-call ceiling (`Unbounded`, `57/149` using `≥ 12` calls, `12,131` med tokens) directly beats `Silent12 + Neutral` (`20 vs 8`, `p = 0.0357`) and closes the gap vs. No-Tool (`87.5% vs 84.1%`, `p = 0.581`).
    - **Model-Dependent Tool Regimes (5-Model Replication, `N = 36` shared pairs):**
      - `qwen/qwen3.8-flash`: clean monotonic gain (`83.3% → 91.7% cap12 → 97.2% unbounded`, `0` timeouts, halving median tokens `16,280 → 9,333`).
      - `openai/gpt-oss-120b`: flat low exact (`19% → 22% / 17%`), massive `percentile_rank` boost (`0.800 → 0.945 cap12`, Wilcoxon `p = 0.00042`; `→ 0.978 unbounded`, `p = 0.00016`).

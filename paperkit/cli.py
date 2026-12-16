@@ -282,8 +282,7 @@ def build_html(
             return inner
         if review:
             return (
-                f'<div class="unapproved-block unapproved-text" data-block-id="{html.escape(item_id)}">'
-                f'<div class="unapproved-badge">&#9656; UNAPPROVED · <code>{html.escape(item_id)}</code></div>'
+                f'<div class="unapproved-block unapproved-text" data-block-id="{html.escape(item_id)}" title="{html.escape(item_id)}">'
                 f"{inner}</div>"
             )
         return f'<div class="unapproved-text" data-block-id="{html.escape(item_id)}">{inner}</div>'
@@ -398,18 +397,18 @@ def build_html(
       color: #fca5a5 !important;
     }}
     .unapproved-block {{
+      position: relative;
       border-left: 3px solid #ef4444;
-      background: color-mix(in srgb, #ef4444 8%, transparent);
-      padding: 0.55rem 0.85rem;
-      border-radius: 0 0.45rem 0.45rem 0;
+      padding-left: 0.75rem;
     }}
-    .unapproved-badge {{
-      font-size: 0.68rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      color: #ef4444 !important;
-      margin-bottom: 0.35rem;
-      text-transform: uppercase;
+    .unapproved-block::before {{
+      content: "\\25B8";
+      position: absolute;
+      left: -0.95rem;
+      top: 0.1rem;
+      color: #ef4444;
+      font-size: 0.8rem;
+      line-height: 1;
     }}
     .fig-card {{
       border: 1px solid var(--border, #374151);

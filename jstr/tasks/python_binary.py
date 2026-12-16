@@ -547,12 +547,12 @@ class PythonBinaryTask:
             parts.extend(
                 [
                     "**Exact Evaluator Tool & Worked Example:**",
-                    "You have access to the exact black-box tool `eval_candidate(selected_items)` which returns the exact final score `x` for any subset `S` (any size from 0 to "
+                    "You have access to the exact black-box tool `eval_candidate(selected_items)` which returns the exact final `score(S) = x - len(S)` for any subset `S` (any size from 0 to "
                     f"{n}).",
                     f"For example, one possible subset is `{ex_names}`:",
                     f"  Tool call: `eval_candidate(selected_items={ex_call_str})`",
                     f"  Tool result: `{ex_resp_str}`",
-                    f"  (That subset achieves `x = {self.exact_stats.example_score}`.)",
+                    f"  (That subset achieves `score(S) = {self.exact_stats.example_score}`.)",
                 ]
             )
         else:
@@ -600,7 +600,7 @@ class PythonBinaryTask:
         parts.extend(
             [
                 "",
-                "Find the subset `S` of `{f1..f" + str(n) + "}` that maximizes the final value of `x`.",
+                "Find the subset `S` of `{f1..f" + str(n) + "}` that maximizes `score(S) = x - len(S)`.",
                 "End your final response with a single line listing the chosen functions in ascending order (or `none` for the empty set):",
                 "Answer: f1, f4, f7",
             ]

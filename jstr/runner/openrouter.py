@@ -170,6 +170,7 @@ def call_openrouter_chat(
     timeout_s: int = 600,
     max_retries: int = 3,
     session: Optional[requests.Session] = None,
+    provider_prefs: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -183,6 +184,8 @@ def call_openrouter_chat(
         "max_tokens": max_tokens,
         "temperature": temperature,
     }
+    if provider_prefs:
+        payload["provider"] = provider_prefs
     if disable_reasoning:
         payload["reasoning"] = {"enabled": False}
     elif reasoning_budget is not None:
@@ -230,6 +233,7 @@ def evaluate_single_record(
     max_tool_turns: int = 10,
     chat_fn: Callable[..., Dict[str, Any]] = call_openrouter_chat,
     forced_fallback_tokens: int = DEFAULT_FORCED_FALLBACK_TOKENS,
+    provider_prefs: Optional[Dict[str, Any]] = None,
 ) -> Optional[Dict[str, Any]]:
     if not budget_tracker.can_spend():
         return None
@@ -280,6 +284,7 @@ def evaluate_single_record(
     tool_calls_log: List[Dict[str, Any]] = []
     final_content = ""
     last_finish_reason: Optional[str] = None
+    last_provider: Optional[str] = None
     error_str: Optional[str] = None
     hit_total_budget = False
     guide = record.get("scoring_guide") or {}
@@ -334,7 +339,11 @@ def evaluate_single_record(
                 "enable_reasoning": enable_reasoning,
                 "tools": EVAL_CANDIDATE_TOOL_SCHEMA if allow_tools else None,
             }
+            if provider_prefs is not None:
+                chat_kwargs["provider_prefs"] = provider_prefs
             data = chat_fn(**chat_kwargs)
+            if data.get("provider"):
+                last_provider = str(data.get("provider"))
             usage = data.get("usage") or {}
             pt = int(usage.get("prompt_tokens") or 0)
             ct = int(usage.get("completion_tokens") or 0)
@@ -527,6 +536,7 @@ def evaluate_single_record(
         "slice": record.get("slice", family),
         "task_family": family,
         "model": model,
+        "provider": last_provider,
         "regime": regime,
         "max_tokens": max_tokens,
         "reasoning_budget": eff_budget,
@@ -927,6 +937,7 @@ def run_sweep(
 
     return {
         "model": model,
+        "provider": last_provider,
         "regime": regime,
         "reasoning_budget": reasoning_budget,
         "output_path": str(out_file),

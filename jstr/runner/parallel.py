@@ -131,6 +131,7 @@ class ParallelJob:
     max_tokens: int = STANDARD_REASONING_MAX_TOKENS
     max_tool_turns: int = 10
     forced_fallback_tokens: int = DEFAULT_FORCED_FALLBACK_TOKENS
+    provider_prefs: Optional[Dict[str, Any]] = None
     target_tokens: Optional[int] = None
     base_result: Optional[Dict[str, Any]] = None
     meta: Dict[str, Any] = field(default_factory=dict)
@@ -227,6 +228,7 @@ class ParallelRunner:
                 max_tokens=job.max_tokens,
                 max_tool_turns=job.max_tool_turns,
                 forced_fallback_tokens=job.forced_fallback_tokens,
+                provider_prefs=job.provider_prefs,
                 chat_fn=self._pooled_chat,
             )
         if job.kind == "silent_prefix":

@@ -425,7 +425,7 @@ def make_fig4(out_dir: Path, deep_suite: Dict[str, Any]) -> None:
     plt.close(fig)
 
 
-def make_fig5_2x2(out_dir: Path) -> Path | None:
+def make_fig5_cap_x_explore(out_dir: Path) -> Path | None:
     d2x2 = Path("results/qwen4_tool_2x2")
     if not (d2x2 / "silent_cap12_neutral.jsonl").exists():
         return None
@@ -448,11 +448,11 @@ def make_fig5_2x2(out_dir: Path) -> Path | None:
     nt = load_map(Path("results/qwen4_highpower/hp_notool.jsonl"))
     specs = [
         ("No-Tool\n(0 calls)", nt, "#1d4ed8"),
-        ("Stated 12\nNeutral", load_map(Path("results/qwen4_highpower/hp_tool_cap12.jsonl"), "_tool_cap12"), "#dc2626"),
-        ("Silent 12\nNeutral", load_map(d2x2 / "silent_cap12_neutral.jsonl", "__silent_cap12_neutral"), "#ea580c"),
+        ("Stated 12\nNormal", load_map(Path("results/qwen4_highpower/hp_tool_cap12.jsonl"), "_tool_cap12"), "#dc2626"),
+        ("Hidden 12\nNormal", load_map(d2x2 / "silent_cap12_neutral.jsonl", "__silent_cap12_neutral"), "#ea580c"),
         ("Stated 12\nExplore", load_map(d2x2 / "stated_cap12_explore.jsonl", "__stated_cap12_explore"), "#d97706"),
-        ("Silent 12\nExplore", load_map(d2x2 / "silent_cap12_explore.jsonl", "__silent_cap12_explore"), "#b91c1c"),
-        ("Unbounded\nNeutral", load_map(Path("results/qwen4_highpower/hp_tool_unbounded.jsonl"), "_tool_unbounded"), "#0f766e"),
+        ("Hidden 12\nExplore", load_map(d2x2 / "silent_cap12_explore.jsonl", "__silent_cap12_explore"), "#b91c1c"),
+        ("Unlimited\nNormal", load_map(Path("results/qwen4_highpower/hp_tool_unbounded.jsonl"), "_tool_unbounded"), "#0f766e"),
     ]
 
     labels, bp_acc, p_vals, mean_calls, med_toks, colors = [], [], [], [], [], []
@@ -473,7 +473,7 @@ def make_fig5_2x2(out_dir: Path) -> Path | None:
         colors.append(col)
 
     plt.rcParams.update({"font.size": 9.2, "axes.spines.top": False, "axes.spines.right": False})
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.0, 4.6), gridspec_kw={"width_ratios": [1.15, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 4.7), gridspec_kw={"width_ratios": [1.15, 1.0]})
 
     x = np.arange(len(labels))
     bars = ax1.bar(x, bp_acc, width=0.62, color=colors, alpha=0.92)
@@ -482,19 +482,17 @@ def make_fig5_2x2(out_dir: Path) -> Path | None:
     for i, bar in enumerate(bars):
         h = bar.get_height()
         txt = f"{h:.1f}%"
-        if 1 <= i <= 4:
-            txt += f"\n({_fmt_p(p_vals[i])})"
-        elif i == 5:
+        if 1 <= i <= 5:
             txt += f"\n({_fmt_p(p_vals[i])})"
         ax1.text(bar.get_x() + bar.get_width() / 2, h + 1.5, txt, ha="center", va="bottom", fontsize=7.6,
                  fontweight="bold" if 1 <= i <= 4 else "normal",
                  color="#991b1b" if 1 <= i <= 4 else "#1e293b")
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, fontsize=8.0)
-    ax1.set_ylim(0, 108)
-    ax1.set_ylabel("Both-Parsed exact accuracy (%)", fontsize=9.3)
-    ax1.set_title("A. All 4 Cap-12 Framings Still Lose to No-Tool (C=2,002, N=150)", fontsize=10.0, fontweight="bold", pad=8)
-    ax1.text(2.5, 104.5, "2×2 Prompt-Framing Grid (all p < 0.036 vs. No-Tool)", ha="center", va="top", fontsize=8.0, color="#991b1b", fontweight="bold")
+    ax1.set_ylim(0, 110)
+    ax1.set_ylabel("Finished-run exact accuracy (%)", fontsize=9.3)
+    ax1.set_title("A. Cap Disclosure × Exploration Instruction (C=2,002, N=150)", fontsize=9.8, fontweight="bold", pad=8)
+    ax1.text(2.5, 106.0, "Cap Disclosure × Exploration Instruction\n(all 4 cap-12 conditions p < 0.036 vs. No-Tool)", ha="center", va="top", fontsize=7.8, color="#991b1b", fontweight="bold")
 
     # Panel B: Dual-axis Mean Tool Calls (bars) vs Median Thinking Tokens (line)
     w2 = 0.55
@@ -514,16 +512,16 @@ def make_fig5_2x2(out_dir: Path) -> Path | None:
     for xi, mt in zip(x, med_toks):
         dy = 8 if xi == 0 else -15
         ax2b.annotate(f"{mt:.1f}k", (xi, mt), xytext=(0, dy), textcoords="offset points", ha="center", fontsize=7.8, color="#1e3a8a", fontweight="bold")
-    ax2b.set_ylabel("Median completion tokens (k, parsed)", fontsize=9.3, color="#1e3a8a")
+    ax2b.set_ylabel("Median completion tokens (k, finished runs)", fontsize=9.3, color="#1e3a8a")
     ax2b.set_ylim(5.5, 15.2)
-    ax2.set_title("B. More Calls (2.8 → 9.4) Did Not Restore Thinking Depth", fontsize=10.0, fontweight="bold", pad=8)
+    ax2.set_title("B. More Calls (2.8 → 9.4) Did Not Restore Thinking Depth", fontsize=9.8, fontweight="bold", pad=8)
 
     lines1, labels1 = ax2.get_legend_handles_labels()
     lines2, labels2 = ax2b.get_legend_handles_labels()
     ax2.legend(lines1 + lines2, labels1 + labels2, loc="lower right", fontsize=7.8, frameon=True, facecolor="white")
 
     fig.tight_layout(w_pad=2.2)
-    out_path = out_dir / "mm_fig5_tool_2x2_ablation.png"
+    out_path = out_dir / "mm_fig5_cap_disclosure_x_exploration.png"
     fig.savefig(out_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
     return out_path
@@ -546,7 +544,7 @@ def generate_all_multimodel_figures(out_dir: str | Path = "paper/figures") -> Li
         out / "mm_fig3_budget_curves_multimodel.png",
         out / "mm_fig4_effort_collapse_and_greedy.png",
     ]
-    p5 = make_fig5_2x2(out)
+    p5 = make_fig5_cap_x_explore(out)
     if p5 is not None:
         paths.append(p5)
     return paths

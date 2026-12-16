@@ -278,13 +278,15 @@ def build_html(
     meta = content["metadata"]
 
     def wrap_approval(item_id: str, approved: bool, inner: str) -> str:
-        if approved or not review:
+        if approved:
             return inner
-        return (
-            f'<div class="unapproved-block" data-block-id="{html.escape(item_id)}">'
-            f'<div class="unapproved-badge">&#9656; UNAPPROVED · <code>{html.escape(item_id)}</code></div>'
-            f"{inner}</div>"
-        )
+        if review:
+            return (
+                f'<div class="unapproved-block unapproved-text" data-block-id="{html.escape(item_id)}">'
+                f'<div class="unapproved-badge">&#9656; UNAPPROVED · <code>{html.escape(item_id)}</code></div>'
+                f"{inner}</div>"
+            )
+        return f'<div class="unapproved-text" data-block-id="{html.escape(item_id)}">{inner}</div>'
 
     all_ids = [bid for sec in ldef["sections"] for bid in sec.get("blocks") or []]
     n_app = sum(1 for bid in all_ids if blocks[bid].get("approved"))
@@ -379,18 +381,33 @@ def build_html(
       border-left: 3px solid var(--primary, #3b82f6);
       background: color-mix(in srgb, var(--primary, #3b82f6) 8%, transparent);
     }}
+    .unapproved-text,
+    .unapproved-text p,
+    .unapproved-text li,
+    .unapproved-text td,
+    .unapproved-text th,
+    .unapproved-text h1,
+    .unapproved-text figcaption,
+    .unapproved-text .math-display,
+    .unapproved-text .note-box,
+    .unapproved-text .font-bold {{
+      color: #ef4444 !important;
+    }}
+    .unapproved-text .code-block {{
+      border-color: #ef4444 !important;
+      color: #fca5a5 !important;
+    }}
     .unapproved-block {{
       border-left: 3px solid #ef4444;
-      background: color-mix(in srgb, #ef4444 7%, transparent);
+      background: color-mix(in srgb, #ef4444 8%, transparent);
       padding: 0.55rem 0.85rem;
       border-radius: 0 0.45rem 0.45rem 0;
-      color: #fca5a5;
     }}
     .unapproved-badge {{
       font-size: 0.68rem;
       font-weight: 700;
       letter-spacing: 0.04em;
-      color: #f87171;
+      color: #ef4444 !important;
       margin-bottom: 0.35rem;
       text-transform: uppercase;
     }}

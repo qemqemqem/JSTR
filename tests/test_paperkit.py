@@ -32,7 +32,8 @@ def test_status_and_review_build(tmp_path: Path) -> None:
     out_review = tmp_path / "review.html"
     build_html(out_path=out_review, review=True, approved_only=False)
     html_text = out_review.read_text(encoding="utf-8")
-    assert "UNAPPROVED" in html_text
+    assert "UNAPPROVED" not in html_text
+    assert "unapproved-block" in html_text
     assert "unapproved-text" in html_text
     assert "abs_problem" in html_text
 
@@ -40,11 +41,11 @@ def test_status_and_review_build(tmp_path: Path) -> None:
     out_plain = tmp_path / "plain.html"
     build_html(out_path=out_plain, review=False, approved_only=False)
     plain_text = out_plain.read_text(encoding="utf-8")
-    assert "unapproved-text" in plain_text
-    assert "UNAPPROVED" not in plain_text
+    assert 'class="unapproved-text"' in plain_text
+    assert 'class="unapproved-block' not in plain_text
 
     out_app_only = tmp_path / "approved_only.html"
     build_html(out_path=out_app_only, review=False, approved_only=True)
     app_text = out_app_only.read_text(encoding="utf-8")
-    assert "UNAPPROVED" not in app_text
     assert "abs_problem" not in app_text
+    assert "<section" not in app_text

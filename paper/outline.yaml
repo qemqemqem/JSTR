@@ -43,6 +43,12 @@ layouts:
         blocks:
           - res_v2_archive_note
           - res_v3_single_model_placeholder
+          - fig_v3_scaling
+          - fig_v3_grid
+          - res_v3_tool_prose
+          - fig_v3_tool_valley
+          - res_v3_tool_table
+          - fig_v3_feasible_greedy
           - res_v3_tool_placeholder
 
       - id: sec_discussion
@@ -103,6 +109,12 @@ layouts:
         blocks:
           - res_v2_archive_note
           - res_v3_single_model_placeholder
+          - fig_v3_scaling
+          - fig_v3_grid
+          - res_v3_tool_prose
+          - fig_v3_tool_valley
+          - res_v3_tool_table
+          - fig_v3_feasible_greedy
           - res_v3_tool_placeholder
       - id: sec_discussion
         blocks:

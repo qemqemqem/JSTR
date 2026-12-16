@@ -14,7 +14,7 @@ default_layout: default
 
 layouts:
   default:
-    description: Full working draft (Abstract, Main Sections 1-4, Appendices A-C)
+    description: Full working draft (Single-model v3 binary 2^n main body + Cross-Model Appendix B)
     sections:
       - id: abstract
         is_abstract: true
@@ -42,12 +42,7 @@ layouts:
       - id: sec_results
         blocks:
           - res_v2_archive_note
-          - res_elasticities_prose
-          - fig_v2_elasticities
-          - res_v2_elasticities_table
-          - fig_v2_surface
-          - res_tool_v2_prose
-          - fig_v2_tool_crossover
+          - res_v3_single_model_placeholder
           - res_v3_tool_placeholder
 
       - id: sec_discussion
@@ -63,10 +58,20 @@ layouts:
       - id: appendix_b
         appendix: true
         blocks:
+          - res_elasticities_prose
+          - fig_v2_elasticities
+          - res_v2_elasticities_table
+          - fig_v2_surface
+          - res_tool_v2_prose
+          - fig_v2_tool_crossover
+
+      - id: appendix_c
+        appendix: true
+        blocks:
           - app_cross_domain_table
           - app_glossary_table
 
-      - id: appendix_c
+      - id: appendix_d
         appendix: true
         blocks:
           - app_generator_spec
@@ -97,12 +102,7 @@ layouts:
       - id: sec_results
         blocks:
           - res_v2_archive_note
-          - res_elasticities_prose
-          - fig_v2_elasticities
-          - res_v2_elasticities_table
-          - fig_v2_surface
-          - res_tool_v2_prose
-          - fig_v2_tool_crossover
+          - res_v3_single_model_placeholder
           - res_v3_tool_placeholder
       - id: sec_discussion
         blocks:

@@ -61,10 +61,13 @@ sections:
     text: Appendix A. Greedy-Heuristic Diagnostics
   appendix_b:
     approved: false
-    text: Appendix B. Cross-Domain Mapping & Plain-English Glossary
+    text: Appendix B. Cross-Model Comparisons (Archived v2 C(n, k) & Multi-Model Checks)
   appendix_c:
     approved: false
-    text: Appendix C. Procedural Generator & Filtering Specification
+    text: Appendix C. Cross-Domain Mapping & Plain-English Glossary
+  appendix_d:
+    approved: false
+    text: Appendix D. Procedural Generator & Filtering Specification
 
 blocks:
   # ---------------------------------------------------------------------------
@@ -264,31 +267,48 @@ blocks:
   res_v2_archive_note:
     approved: false
     kind: note
-    title: Historical Baseline Note (Clean v2 C(n, k) Dataset — 2,047 Evals)
+    title: Primary Single-Model v3 Binary 2^n Results (deepseek/deepseek-v4.1-flash, DeepInfra fp8)
     ai_notes: >-
-      TEMPORARY BRIDGE BLOCK. Delete or move to an appendix once v3 binary 2^n results
-      replace these numbers. Full archive in LOG.md.
+      Primary Section 3 is focused on our single flagship model (deepseek/deepseek-v4.1-flash)
+      on full binary 2^n. Cross-model comparisons have been moved to Appendix B per Andrew's
+      2026-12-16 instruction. Refresh with full 960-eval numbers once the v3 sweep finishes.
     text: >-
-      The tables and figures below reflect our completed Clean v2 C(n, k) sweep (2,047
-      evaluations across five open-weights reasoning models at max_tokens = 65,536;
-      complete experiment history in LOG.md). They will be replaced with v3 binary 2^n
-      results once the new suite is run on stronger flagship reasoning models.
+      Main-body results focus on a single capable reasoning model (deepseek/deepseek-v4.1-flash,
+      pinned to DeepInfra fp8) on the full binary 2^n benchmark. Cross-model comparisons
+      (including our earlier five-model Clean v2 C(n, k) baseline) are archived in Appendix B.
+
+  res_v3_single_model_placeholder:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Initial 46-eval check results for deepseek/deepseek-v4.1-flash on binary 2^n; will be
+      updated with full 960-eval CIs, figures, and budgeted verbosity curves once the sweep completes.
+    text: >-
+      In our initial 46-evaluation binary 2^n check on deepseek/deepseek-v4.1-flash,
+      single-subset manual evaluation achieved 16/16 (100%) accuracy with median token cost
+      scaling nearly linearly in function depth (267, 389, 750, and 1,276 tokens at
+      steps_per_func = 1, 2, 4, and 6). On unconstrained 2^n x Eval scaling (2^8 = 256 to
+      2^14 = 16,384, zero 64k caps, 11/12 exact), thinking tokens scaled virtually flat
+      with search-space size (b_C = +0.023, 1.02x per 2x C) and nearly linearly with
+      evaluation depth (b_ops = +0.985, 1.98x per 2x depth, R^2 = 0.780). [Full 960-eval
+      DeepInfra fp8 dataset—covering 20-cell elasticities, budgeted tool verbosity, and
+      small-n feasible vs. large-n infeasible controls—currently running.]
 
   res_elasticities_prose:
     approved: false
     kind: prose
     ai_notes: >-
-      Verified verbatim against results/v2_64k/v2_analysis_summary.json (Stage 1, 15
-      cells, C in {56, 210, 2002, 8008}, steps in {1, 2, 4, 6}). Will be refreshed on 2^n.
+      MOVED TO APPENDIX B (Cross-Model Comparisons). Verified verbatim against
+      results/v2_64k/v2_analysis_summary.json (Stage 1, 15 cells, C in {56, 210, 2002, 8008}).
     text: >-
       Across all four capable reasoning models spanning three model families in our
-      Clean v2 C(n, k) grid (143x search-space range, 6x evaluation depth), fitting
-      log(tokens_used) = b_0 + b_C * log(C) + b_ops * log(mean_executed_ops) reveals a
+      archived Clean v2 C(n, k) grid (143x search-space range, 6x evaluation depth), fitting
+      log(tokens_used) = b_0 + b_C * log(C) + b_ops * log(mean_executed_ops) revealed a
       consistent scaling asymmetry (R^2 = 0.69 to 0.79, bootstrap p < 0.0002 on every
-      capable model). The search-space exponent b_C stays near zero (-0.031 to +0.148;
-      doubling C multiplies tokens by only 0.98x to 1.11x), while the evaluation-depth
-      exponent b_ops is roughly linear (+0.731 to +1.147; doubling eval_steps_per_input
-      multiplies tokens by 1.66x to 2.21x). All four strong models solved 32/32 (100%)
+      capable model). The search-space exponent b_C stayed near zero (-0.031 to +0.148;
+      doubling C multiplied tokens by only 0.98x to 1.11x), while the evaluation-depth
+      exponent b_ops was roughly linear (+0.731 to +1.147; doubling eval_steps_per_input
+      multiplied tokens by 1.66x to 2.21x). All four strong models solved 32/32 (100%)
       shallow tasks at C = 8,008, steps = 1 with zero 64k caps, whereas deepening
       functions to steps = 6 drove steep token saturation and accuracy drops.
 

@@ -1,5 +1,12 @@
 from jstr.tasks.hypergraph_selection import HypergraphSelectionTask, score_hypergraph_response
 from jstr.tasks.match_k import MatchKCard, MatchKGame, score_match_k_response
+from jstr.tasks.python_binary import (
+    BinaryExactStats,
+    PythonBinaryTask,
+    eval_python_binary_tool,
+    score_python_binary_eval_response,
+    score_python_binary_response,
+)
 from jstr.tasks.python_subset import (
     GeneratedFunc,
     PythonSubsetTask,
@@ -22,6 +29,8 @@ TASK_SCORERS = {
     "zebra": score_zebra_response,
     "transform_portfolio": score_transform_portfolio_response,
     "python_subset": score_python_subset_response,
+    "python_binary": score_python_binary_response,
+    "python_binary_eval": score_python_binary_eval_response,
     "hypergraph_selection": score_hypergraph_response,
 }
 
@@ -41,6 +50,11 @@ __all__ = [
     "PythonSubsetTask",
     "eval_python_subset_tool",
     "score_python_subset_response",
+    "BinaryExactStats",
+    "PythonBinaryTask",
+    "eval_python_binary_tool",
+    "score_python_binary_response",
+    "score_python_binary_eval_response",
     "HypergraphSelectionTask",
     "TASK_SCORERS",
 ]

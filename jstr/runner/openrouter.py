@@ -22,7 +22,13 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import requests
 
 from jstr.analysis.trace_audit import audit_transform_trace
-from jstr.tasks import TASK_SCORERS, eval_candidate_tool, eval_python_subset_tool
+from jstr.tasks import (
+    TASK_SCORERS,
+    eval_candidate_tool,
+    eval_python_binary_tool,
+    eval_python_subset_tool,
+)
+from jstr.tasks.python_binary import estimate_text_tokens
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 STANDARD_REASONING_MAX_TOKENS = 65536
@@ -232,6 +238,7 @@ def evaluate_single_record(
     is_tool_offload = bool(guide.get("tool_offload", False)) and record["task_family"] in (
         "transform_portfolio",
         "python_subset",
+        "python_binary",
     )
     eff_budget, eff_effort, disable_reasoning = default_reasoning_params(
         model=model,
@@ -267,13 +274,24 @@ def evaluate_single_record(
     total_prompt_toks = 0
     total_completion_toks = 0
     total_reasoning_toks = 0
+    total_tool_resp_toks_est = 0
+    per_turn_usage: List[Dict[str, Any]] = []
     all_reasoning_chunks: List[str] = []
     tool_calls_log: List[Dict[str, Any]] = []
     final_content = ""
     last_finish_reason: Optional[str] = None
     error_str: Optional[str] = None
+    hit_total_budget = False
     guide = record.get("scoring_guide") or {}
-    if record.get("task_family") == "python_subset":
+    total_token_budget: Optional[int] = (
+        int(guide["total_token_budget"]) if guide.get("total_token_budget") is not None else None
+    )
+    if record.get("task_family") == "python_binary":
+        cfg_budget = guide.get("tool_call_budget")
+        n_subs = int((guide.get("exact_stats") or {}).get("num_subsets") or 64)
+        max_tool_calls_total = int(cfg_budget) if cfg_budget is not None else min(500, n_subs + 4)
+        turns = min(60, max(max_tool_turns, 40)) if is_tool_offload else 1
+    elif record.get("task_family") == "python_subset":
         cfg_budget = guide.get("tool_call_budget")
         n_subs = int((guide.get("exact_stats") or {}).get("num_subsets") or 60)
         max_tool_calls_total = int(cfg_budget) if cfg_budget is not None else min(100, n_subs + 4)
@@ -286,6 +304,15 @@ def evaluate_single_record(
             if not budget_tracker.can_spend():
                 error_str = "budget_cap_reached_mid_turn"
                 break
+            episode_tokens_spent = total_completion_toks + total_tool_resp_toks_est
+            if total_token_budget is not None and episode_tokens_spent >= total_token_budget:
+                hit_total_budget = True
+                break
+            turn_max_tokens = (
+                min(max_tokens, max(64, total_token_budget - episode_tokens_spent))
+                if total_token_budget is not None
+                else max_tokens
+            )
             is_last_turn = (_turn == turns - 1)
             budget_hit = len(tool_calls_log) >= max_tool_calls_total
             allow_tools = is_tool_offload and (not is_last_turn) and (not budget_hit)
@@ -300,7 +327,7 @@ def evaluate_single_record(
                 "api_key": api_key,
                 "model": model,
                 "messages": messages,
-                "max_tokens": max_tokens,
+                "max_tokens": turn_max_tokens,
                 "reasoning_budget": eff_budget,
                 "reasoning_effort": eff_effort,
                 "disable_reasoning": disable_reasoning,
@@ -336,6 +363,8 @@ def evaluate_single_record(
                 all_reasoning_chunks.append(reasoning)
 
             tool_calls = msg.get("tool_calls") or []
+            turn_tool_resp_chars = 0
+            turn_tool_resp_toks = 0
             if is_tool_offload and tool_calls:
                 messages.append(msg)
                 for tc in tool_calls:
@@ -352,20 +381,56 @@ def evaluate_single_record(
                             "error": f"Tool call limit ({max_tool_calls_total}) reached. Provide your final Answer now.",
                         }
                     else:
-                        if record.get("task_family") == "python_subset":
+                        if record.get("task_family") == "python_binary":
+                            tool_out = eval_python_binary_tool(record, sel)
+                        elif record.get("task_family") == "python_subset":
                             tool_out = eval_python_subset_tool(record, sel)
                         else:
                             tool_out = eval_candidate_tool(record, sel)
                         tool_calls_log.append({"args": sel, "result": tool_out})
+                    tool_json = json.dumps(tool_out)
+                    turn_tool_resp_chars += len(tool_json)
+                    turn_tool_resp_toks += estimate_text_tokens(tool_json)
                     messages.append(
                         {
                             "role": "tool",
                             "tool_call_id": tc.get("id", f"call_{len(tool_calls_log)}"),
-                            "content": json.dumps(tool_out),
+                            "content": tool_json,
                         }
                     )
+                total_tool_resp_toks_est += turn_tool_resp_toks
+                per_turn_usage.append(
+                    {
+                        "turn": _turn,
+                        "prompt_tokens": pt,
+                        "completion_tokens": ct,
+                        "reasoning_tokens": rt,
+                        "tool_calls_in_turn": len(tool_calls),
+                        "tool_resp_chars": turn_tool_resp_chars,
+                        "tool_resp_tokens_est": turn_tool_resp_toks,
+                        "finish_reason": last_finish_reason,
+                    }
+                )
+                if (
+                    total_token_budget is not None
+                    and (total_completion_toks + total_tool_resp_toks_est) >= total_token_budget
+                ):
+                    hit_total_budget = True
+                    break
                 continue
 
+            per_turn_usage.append(
+                {
+                    "turn": _turn,
+                    "prompt_tokens": pt,
+                    "completion_tokens": ct,
+                    "reasoning_tokens": rt,
+                    "tool_calls_in_turn": 0,
+                    "tool_resp_chars": 0,
+                    "tool_resp_tokens_est": 0,
+                    "finish_reason": last_finish_reason,
+                }
+            )
             final_content = content
             break
     except Exception as exc:
@@ -376,12 +441,12 @@ def evaluate_single_record(
     scorer = TASK_SCORERS[family]
     raw_score_res = scorer(record, final_content)
     score_res = raw_score_res
-    hit_token_cap = (last_finish_reason == "length")
+    hit_token_cap = (last_finish_reason == "length") or hit_total_budget
     used_forced_fallback = False
     raw_metrics_saved: Optional[Dict[str, Any]] = None
     raw_response_text: Optional[str] = None
 
-    # Forced-answer fallback (512 tokens) ONLY when a reasoning run hits the token ceiling
+    # Forced-answer fallback (512 tokens) ONLY when a reasoning run hits the token ceiling/budget
     # or exhausts tokens inside <think> without producing a parseable final answer.
     if (
         error_str is None
@@ -391,21 +456,29 @@ def evaluate_single_record(
         and (hit_token_cap or (not final_content.strip() and bool(full_reasoning.strip())))
         and budget_tracker.can_spend()
     ):
+        tool_summary_lines = [
+            f"  eval_candidate({tc['args']}) -> {tc['result'].get('score', tc['result'])}"
+            for tc in tool_calls_log[-40:]
+        ]
+        summary_block = ""
+        if tool_summary_lines:
+            summary_block = "Tool calls observed so far:\n" + "\n".join(tool_summary_lines) + "\n\n"
+        partial_assistant = (summary_block + (full_reasoning[-28000:] if full_reasoning else final_content)).strip()
         fb_msgs = [
             {
                 "role": "system",
                 "content": (
-                    "Output your final 'Answer: ...' line cleanly right now based on your partial reasoning. "
+                    "Output your final 'Answer: ...' line cleanly right now based on your partial reasoning and tool results. "
                     "Do not restart the full derivation."
                 ),
             },
             {"role": "user", "content": user_prompt},
-            {"role": "assistant", "content": full_reasoning[-32000:] if full_reasoning else final_content},
+            {"role": "assistant", "content": partial_assistant},
             {
                 "role": "user",
                 "content": (
-                    "You reached the output token limit before stating a final answer. "
-                    "Based ONLY on your partial reasoning above, give your single best final line right now "
+                    "You reached the token budget before stating a final answer. "
+                    "Based ONLY on your partial reasoning and tool results above, give your single best final line right now "
                     "in the exact required format 'Answer: ...'."
                 ),
             },
@@ -477,6 +550,9 @@ def evaluate_single_record(
             "prompt_tokens": total_prompt_toks,
             "completion_tokens": total_completion_toks,
             "reasoning_tokens": total_reasoning_toks,
+            "tool_resp_tokens_est": total_tool_resp_toks_est,
+            "episode_tokens_est": total_completion_toks + total_tool_resp_toks_est,
+            "per_turn_usage": per_turn_usage,
             "cost_usd": total_cost,
         },
         "response_text": final_content,

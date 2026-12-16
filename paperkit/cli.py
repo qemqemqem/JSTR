@@ -65,6 +65,14 @@ def check_paper(
         if not isinstance(item, dict) or not isinstance(item.get("approved"), bool):
             errors.append(f"metadata.{key} must have a boolean 'approved' field")
 
+    sections_cfg = content.get("sections") or {}
+    if not isinstance(sections_cfg, dict) or not sections_cfg:
+        errors.append("content.yaml must define a non-empty 'sections' mapping for section headers")
+    else:
+        for sid, sdef in sections_cfg.items():
+            if not isinstance(sdef, dict) or not isinstance(sdef.get("approved"), bool) or not sdef.get("text"):
+                errors.append(f"sections.{sid} must have boolean 'approved' and non-empty 'text'")
+
     blocks = content.get("blocks") or {}
     if not isinstance(blocks, dict) or not blocks:
         errors.append("content.yaml must define a non-empty 'blocks' mapping")
@@ -122,6 +130,9 @@ def check_paper(
     for lname, ldef in layouts.items():
         seen: set[str] = set()
         for sec in ldef.get("sections") or []:
+            sid = sec.get("id")
+            if sid not in sections_cfg:
+                errors.append(f"layout '{lname}' references unknown section header '{sid}' in content.yaml")
             for bid in sec.get("blocks") or []:
                 if bid not in blocks:
                     errors.append(f"layout '{lname}' section '{sec.get('id')}' references unknown block '{bid}'")
@@ -152,9 +163,16 @@ def write_status_report(
     meta = content.get("metadata") or {}
     meta_items = [(f"metadata.{k}", meta[k]) for k in ("badge", "title", "authors") if k in meta]
 
-    total = len(meta_items) + len(ordered)
-    approved = sum(1 for _, m in meta_items if m.get("approved")) + sum(
-        1 for _, _, b in ordered if b.get("approved")
+    sections_cfg = content.get("sections") or {}
+    lname = layout_name or outline.get("default_layout") or "default"
+    layout_secs = (outline.get("layouts") or {})[lname].get("sections") or []
+    sec_items = [(f"sections.{s['id']}", sections_cfg[s["id"]]) for s in layout_secs if s["id"] in sections_cfg]
+
+    total = len(meta_items) + len(sec_items) + len(ordered)
+    approved = (
+        sum(1 for _, m in meta_items if m.get("approved"))
+        + sum(1 for _, s in sec_items if s.get("approved"))
+        + sum(1 for _, _, b in ordered if b.get("approved"))
     )
 
     lines: list[str] = [
@@ -168,12 +186,12 @@ def write_status_report(
         "",
         "---",
         "",
-        "## Unapproved Metadata",
+        "## Unapproved Metadata & Section Headers",
         "",
     ]
-    unapp_meta = [(k, m) for k, m in meta_items if not m.get("approved")]
+    unapp_meta = [(k, m) for k, m in meta_items + sec_items if not m.get("approved")]
     if not unapp_meta:
-        lines.append("*(All metadata approved.)*")
+        lines.append("*(All metadata and section headers approved.)*")
         lines.append("")
     else:
         for key, m in unapp_meta:
@@ -194,8 +212,9 @@ def write_status_report(
         if blk.get("approved"):
             continue
         any_unapp = True
-        if sec.get("heading") != current_sec:
-            current_sec = sec.get("heading")
+        sec_heading = sections_cfg.get(sec["id"], {}).get("text") or sec.get("heading") or sec["id"]
+        if sec_heading != current_sec:
+            current_sec = sec_heading
             lines.append(f"### {current_sec}")
             lines.append("")
         preview = (blk.get("text") or blk.get("caption") or blk.get("title") or "").strip().replace("\n", " ")
@@ -276,6 +295,7 @@ def build_html(
     ldef = layouts[lname]
     blocks = content["blocks"]
     meta = content["metadata"]
+    sections_cfg = content["sections"]
 
     def wrap_approval(item_id: str, approved: bool, inner: str) -> str:
         if approved:
@@ -288,14 +308,19 @@ def build_html(
         return f'<div class="unapproved-text" data-block-id="{html.escape(item_id)}">{inner}</div>'
 
     all_ids = [bid for sec in ldef["sections"] for bid in sec.get("blocks") or []]
-    n_app = sum(1 for bid in all_ids if blocks[bid].get("approved"))
-    n_tot = len(all_ids)
+    n_app = (
+        sum(1 for bid in all_ids if blocks[bid].get("approved"))
+        + sum(1 for sec in ldef["sections"] if sections_cfg[sec["id"]].get("approved"))
+    )
+    n_tot = len(all_ids) + len(ldef["sections"])
 
     nav_links = []
     sec_htmls = []
     for sec in ldef["sections"]:
         sec_id = sec["id"]
-        heading = sec["heading"]
+        sec_meta = sections_cfg[sec_id]
+        heading = sec_meta["text"].strip()
+        heading_approved = bool(sec_meta.get("approved"))
         is_abs = bool(sec.get("is_abstract"))
         is_app = bool(sec.get("appendix"))
 
@@ -311,20 +336,29 @@ def build_html(
             continue
 
         if not is_abs:
-            nav_links.append(f'<a href="#{html.escape(sec_id)}" class="hover:underline">{html.escape(heading)}</a>')
+            nav_cls = "hover:underline" if heading_approved else "hover:underline unapproved-nav"
+            nav_links.append(f'<a href="#{html.escape(sec_id)}" class="{nav_cls}">{html.escape(heading)}</a>')
 
         if is_abs:
+            hdr_html = wrap_approval(
+                f"sections.{sec_id}",
+                heading_approved,
+                f'<h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">{html.escape(heading)}</h2>',
+            )
             sec_htmls.append(
                 f'<section id="{html.escape(sec_id)}" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-5 space-y-2">'
-                f'<h2 class="text-sm font-bold uppercase tracking-wider text-[var(--muted-foreground)]">{html.escape(heading)}</h2>'
-                f"{''.join(rendered_blocks)}</section>"
+                f"{hdr_html}{''.join(rendered_blocks)}</section>"
             )
         else:
             extra_cls = "pt-6 border-t-2 border-[var(--border)] " if is_app else ""
+            hdr_html = wrap_approval(
+                f"sections.{sec_id}",
+                heading_approved,
+                f'<h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">{html.escape(heading)}</h2>',
+            )
             sec_htmls.append(
                 f'<section id="{html.escape(sec_id)}" class="{extra_cls}space-y-4">'
-                f'<h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">{html.escape(heading)}</h2>'
-                f"{''.join(rendered_blocks)}</section>"
+                f"{hdr_html}{''.join(rendered_blocks)}</section>"
             )
 
     badge_html = wrap_approval(
@@ -386,10 +420,12 @@ def build_html(
     .unapproved-text td,
     .unapproved-text th,
     .unapproved-text h1,
+    .unapproved-text h2,
     .unapproved-text figcaption,
     .unapproved-text .math-display,
     .unapproved-text .note-box,
-    .unapproved-text .font-bold {{
+    .unapproved-text .font-bold,
+    .unapproved-nav {{
       color: #ef4444 !important;
     }}
     .unapproved-text .code-block {{

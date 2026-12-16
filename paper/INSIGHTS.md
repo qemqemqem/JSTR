@@ -10,6 +10,23 @@
 
 ## Part 1 — Level 2 Patterns & Methodological Audit
 
+### Clean v3 Binary `2^n` Full Study (`deepseek/deepseek-v4.1-flash`, `DeepInfra fp8`, 960 Evals, 0 Errors, \$5.77)
+1. **Atomic Manual-Eval Cost Is Strictly Linear (`Block 1`, 80/80 = 100% exact):**
+   - `s=1`: `259` median toks (`15.2` ops), `s=2`: `455` (`31.1` ops), `s=4`: `894` (`60.3` ops), `s=6`: `1,341` (`92.9` ops) → constant **`~14.6` tokens per executed AST op**.
+2. **Search Effort Collapses Across Depth & Scales `~Linearly in n` (`Block 2`, 20-cell `2^7..2^14 × s=1..6`, 192/200 = 96.0% exact, 197/200 uncapped):**
+   - `b_C = +0.041 [0.012, 0.070]` (**`2× C → 1.03×`**) vs. `b_ops = +0.963 [0.886, 1.036]` (**`2× ops → 1.95×`**), `R² = 0.819`, `p = 0.0002`, ratio `23.5×`.
+   - Dividing cell median tokens by `tokens_per_manual_eval(s)` collapses `s ∈ {1, 2, 4, 6}` onto a single line growing linearly in `n`: **`~3.4 · n` equivalent manual evaluations** (`~19` at `n=7` → `~49` at `n=14` across a `128×` explosion in `2^n`!).
+3. **The Mid-Price Tool Trap — U-Shaped Valley in Pure-Overhead Tool Verbosity (`Block 3`, `s=4, B=12,000`, `40` pairs × `4` arms, `DeepInfra fp8`):**
+   - Measured API token cost per call: `terse ~103` → `medium ~450` → `verbose ~913`.
+   - Sharp rational demand decay: mean calls drop **`72.4 → 12.8 → 1.9`**.
+   - **U-shaped accuracy valley:** `No-Tool 30.0% (12/40)` · `Terse 27.5% (11/40)` · **`Medium 10.0% (4/40, −20.0 pp vs NT, McNemar p = 0.0386, Wilcoxon pct p = 0.0017)`** · `Verbose 22.5% (9/40, Wilcoxon pct p = 0.0274 vs Medium)`.
+   - **Smoking gun:** On `Medium` and `Verbose`, whenever the model *actually invoked* the tool it scored **`0/33 (0.0%)` exact** (`0/24` on `Medium`, `0/9` on `Verbose`); every single win came from runs where it *declined* the tool (`4/16 = 25.0%` on `Medium`, `9/31 = 29.0%` on `Verbose` — matching `No-Tool`'s `30.0%`)!
+4. **Methodological Discovery — Tool-Schema Chat Template Shift (`Block 3`, `s=2, B=8,000`, `80` pairs):**
+   - Even on the identical `DeepInfra fp8` provider, passing `tools=[...]` shifts `deepseek-v4.1-flash` from telegraphic RLVR reasoning (`"We need solve..."`) to full-sentence agentic reasoning (`"Let me analyze..."`), lifting `s=2, B=8k` accuracy from `51.2% → 66.2%/67.5%/68.8%` (`p = 0.0094`) even when `73/80 (91%)` of `Verbose` runs made `0` tool calls! That makes our within-schema `terse → medium → verbose` comparison at `s=4` completely confound-free (and makes the `Medium` drop *below* `No-Tool` despite the template tailwind even more striking!).
+5. **Explicit Feasibility Control (`Block 4`) & Unfiltered Binary Greedy (`Block 5`):**
+   - At feasible `n=7 (2^7=128)`, `Terse Tool` hits `30/30 (100%)` vs `86.7%` No-Tool while still pruning `>90%` (`mean 12.1` calls, `α = 9.5%`).
+   - On `80` unfiltered binary tasks (`n=10, s=2`), accuracy is `79/80 (98.8%)` (`100%/100%/98%` across `0/2/3+` overrides) with `0.0%` greedy error match.
+
 ### Clean v2 Full-Sweep Findings (2,047 Evals, 5 Open-Weights Models, `max_tokens = 65,536`, \$31.04)
 1. **Pattern 1 — Evaluation Depth Dominates Search-Space Size Across Every Strong Reasoning Family (`Stage 1`, 15-cell grid, `143×` breadth × `6×` depth):**
    - Fitting $\log(\text{tokens}) = b_0 + b_C \log C(n, k) + b_{\text{ops}} \log(\text{mean\_executed\_ops})$ on uncapped completions gives high explanatory power (`R² = 0.685–0.789`) across all four strong models:

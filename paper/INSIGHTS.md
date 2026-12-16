@@ -8,9 +8,26 @@
 
 ---
 
-## Part 1 — Level 2 Patterns Currently Visible in the Data
+## Part 1 — Level 2 Patterns & Methodological Audit
 
-### From the 4,667-Eval 5-Model & High-Power Study ($12.42 Total Spend, 5 Open-Weights Models)
+### Clean v2 Stage 0 Calibration Findings (Standard `max_tokens = 65,536`, `512`-Tok Fallback, Model-Aware `reasoning` Config)
+1. **Two Major Pilot Confounds Caught & Fixed (All Prior 20k Runs Archived & Excluded from v2 Paper):**
+   - **Confound A — `20,000`-token ceiling caused artificial crashes & sign reversals:** On `(14, 5, s=4)` where `qwen4-35b-a3b` previously scored `8%` (`11/12` timed out at 20k), raising the ceiling to the standard `65,536` let `qwen4-35b-a3b` finish naturally in `33k–43k` tokens and solve `(14, 5, s=4)` to exact optimality! Similarly, on `deepseek-v4.1-flash`, our `512`-token forced-answer fallback recovered the exact optimum (`1.000`) when the model was still self-verifying at 65,536 tokens.
+   - **Confound B — `gpt-oss-120b` "Effort Collapse" was an OpenRouter `reasoning` parameter artifact:** Passing `reasoning.max_tokens = 16000` (mutually exclusive with `effort` on OpenRouter) left `openai/gpt-oss-120b` in low/default effort (`90–971` tokens, 40% exact, giving up on `s=4`). Switching to `reasoning.effort = "high"` jumped `gpt-oss-120b` to **10k–22k tokens and 5/5 (100%) exact**—including solving the exact `q4_n8_k3_s4_0` task where it previously surrendered in 90 tokens! (`gpt-oss-20b` also jumped from `65–83` tokens to `4.1k–7.1k` tokens under `effort = "high"`.)
+2. **Unit-Exact Elasticity Framing (For Stage 1 Clean v2 Regressions):**
+   - Fit `tokens_used ∝ C(n, k)^{b_C} · mean_executed_ops^{b_ops}` with `< 2%` truncation.
+   - Report in concrete units: token multiplier per `2×` increase in `eval_steps_per_input` ($2^{b_{\text{ops}}}$) vs. per `2×` increase in `C(n, k)` ($2^{b_C}$), plus equivalent search-space multiple $2^{b_{\text{ops}} / b_C}$ matching a `2×` depth increase.
+3. **Clean Tool Comparison (`No-Tool` vs. `Unlimited-Tool`) + Two Tool Traps Ready:**
+   - Standard random `No-Tool` vs. `Unlimited-Tool` at `65,536` removes both the 20k timer and the arbitrary 12-call cap.
+   - **Trap 1 (Filtering — Natural Isolated Global Peak, `generate_isolated_peak`):** Uniform random grammar filtered for a strict 1-swap local peak in `>= 95th` percentile sharing `<= 1` function with `S*` (`0.56s/task`).
+   - **Trap 2 (Constructive — Flat Plateau + Hidden State Unlock, `generate_flat_plateau_unlock`):** `96%–99.9%` flat `x = 1` plateau with one hidden `k`-function unlock chain, one smaller reachable decoy payoff, and one larger unreachable mirage payoff (`0.01s/task`).
+4. **Universal Greedy-Choice Match Metrics Added to EVERY Evaluation:**
+   - Every scored response now logs `matches_seq_greedy`, `matches_unary_greedy`, `overlap_with_opt`, `overlap_with_seq_greedy`, `closer_to_greedy_than_opt`, and `num_greedy_overrides`.
+5. **Token-Budget Awareness Dropped from v2 Spend:**
+   - Well-studied in 2025–2026 literature (*s1*, Muennighoff et al. 2025; *L1/LCPO*, Aggarwal & Welleck COLM 2025; *TALE*, Han et al. 2025). Cite briefly; focus v2 spend on our core questions.
+
+### [ARCHIVED / CONFOUNDED PILOT — EXCLUDED FROM v2 PAPER] Earlier 20k-Ceiling Study (5,114 Evals, $14.61)
+*(Kept strictly as historical lab notes explaining why we upgraded to `max_tokens = 65,536`, `effort="high"` for `gpt-oss`, `512`-tok fallback, and `No-Tool` vs. `Unlimited-Tool`.)*
 1. **Universal `6.4×–8.5×` `b_ops / b_C` Ratio Across Strong Reasoning Families — and Negative `b_ops` (Effort Collapse) in Under-Thinking Models:**
    - Replicated across 3 distinct strong reasoning models (`qwen/qwen4-35b-a3b`: `b_ops = 0.901, b_C = 0.115 [7.9×]` over extended `steps ∈ {1,2,3,4,6}`, `R² = 0.672`; `deepseek/deepseek-v4.1-flash`: `0.854 vs 0.134 [6.4×]`, `R² = 0.652`; `qwen/qwen3.8-flash`: `0.538 vs 0.068 [7.9×]`, `R² = 0.503` while strictly honoring `reasoning_budget = 16,000`).
    - **Greedy-unfriendliness invariance (`qwen4` extended, `n = 172`):** Splitting at median `seq_greedy_pct = 0.80` gives `b_C = 0.122, b_ops = 0.906` (`7.4×`) on harder greedy-unfriendly tasks vs. `b_C = 0.108, b_ops = 0.893` (`8.2×`) on milder tasks.

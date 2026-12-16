@@ -25,6 +25,32 @@ from jstr.analysis.trace_audit import audit_transform_trace
 from jstr.tasks import TASK_SCORERS, eval_candidate_tool, eval_python_subset_tool
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+STANDARD_REASONING_MAX_TOKENS = 65536
+DEFAULT_FORCED_FALLBACK_TOKENS = 512
+
+
+def default_reasoning_params(
+    model: str,
+    regime: str,
+    reasoning_budget: Optional[int],
+    reasoning_effort: Optional[str],
+) -> Tuple[Optional[int], Optional[str], bool]:
+    """
+    Resolve model-aware OpenRouter reasoning parameters without conflating
+    mutually exclusive `effort` vs. `max_tokens` fields:
+      - `direct` regime disables reasoning.
+      - Explicit caller overrides (`reasoning_budget` or `reasoning_effort`) are honored verbatim.
+      - OpenAI effort-based models (`gpt-oss`, `o1`/`o3`/`o4`) default to `effort='high'`.
+      - All other reasoning models leave both `None` (enabling uncapped reasoning up to `max_tokens`).
+    """
+    if regime == "direct":
+        return None, None, True
+    if reasoning_budget is not None or reasoning_effort is not None:
+        return reasoning_budget, reasoning_effort, False
+    ml = model.lower()
+    if any(tok in ml for tok in ("gpt-oss", "/o1", "/o3", "/o4")):
+        return None, "high", False
+    return None, None, False
 
 EVAL_CANDIDATE_TOOL_SCHEMA = [
     {
@@ -128,13 +154,14 @@ def call_openrouter_chat(
     api_key: str,
     model: str,
     messages: List[Dict[str, Any]],
-    max_tokens: int = 2048,
+    max_tokens: int = STANDARD_REASONING_MAX_TOKENS,
     reasoning_budget: Optional[int] = None,
     reasoning_effort: Optional[str] = None,
     disable_reasoning: bool = False,
+    enable_reasoning: bool = False,
     tools: Optional[List[Dict[str, Any]]] = None,
     temperature: float = 0.0,
-    timeout_s: int = 120,
+    timeout_s: int = 600,
     max_retries: int = 3,
     session: Optional[requests.Session] = None,
 ) -> Dict[str, Any]:
@@ -142,7 +169,7 @@ def call_openrouter_chat(
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "HTTP-Referer": "https://github.com/qemqemqem/JSTR",
-        "X-Title": "JSTR-CoT-RASP-Eval",
+        "X-Title": "JSTR-Eval",
     }
     payload: Dict[str, Any] = {
         "model": model,
@@ -156,6 +183,8 @@ def call_openrouter_chat(
         payload["reasoning"] = {"max_tokens": int(reasoning_budget), "exclude": False}
     elif reasoning_effort is not None:
         payload["reasoning"] = {"effort": str(reasoning_effort), "exclude": False}
+    elif enable_reasoning:
+        payload["reasoning"] = {"enabled": True, "exclude": False}
     if tools:
         payload["tools"] = tools
         payload["tool_choice"] = "auto"
@@ -188,12 +217,13 @@ def evaluate_single_record(
     model: str,
     api_key: str,
     budget_tracker: BudgetTracker,
-    regime: str = "cot",
+    regime: str = "reasoning",
     reasoning_budget: Optional[int] = None,
     reasoning_effort: Optional[str] = None,
-    max_tokens: int = 2048,
+    max_tokens: int = STANDARD_REASONING_MAX_TOKENS,
     max_tool_turns: int = 10,
     chat_fn: Callable[..., Dict[str, Any]] = call_openrouter_chat,
+    forced_fallback_tokens: int = DEFAULT_FORCED_FALLBACK_TOKENS,
 ) -> Optional[Dict[str, Any]]:
     if not budget_tracker.can_spend():
         return None
@@ -203,7 +233,13 @@ def evaluate_single_record(
         "transform_portfolio",
         "python_subset",
     )
-    disable_reasoning = regime == "direct"
+    eff_budget, eff_effort, disable_reasoning = default_reasoning_params(
+        model=model,
+        regime=regime,
+        reasoning_budget=reasoning_budget,
+        reasoning_effort=reasoning_effort,
+    )
+    enable_reasoning = (not disable_reasoning) and (eff_budget is None) and (eff_effort is None)
 
     user_prompt = str(record["question"])
     if disable_reasoning:
@@ -234,6 +270,7 @@ def evaluate_single_record(
     all_reasoning_chunks: List[str] = []
     tool_calls_log: List[Dict[str, Any]] = []
     final_content = ""
+    last_finish_reason: Optional[str] = None
     error_str: Optional[str] = None
     guide = record.get("scoring_guide") or {}
     if record.get("task_family") == "python_subset":
@@ -259,16 +296,18 @@ def evaluate_single_record(
                         "content": "Tool budget exhausted. Output your final 'Answer: ...' line now.",
                     }
                 )
-            data = chat_fn(
-                api_key=api_key,
-                model=model,
-                messages=messages,
-                max_tokens=max_tokens,
-                reasoning_budget=reasoning_budget,
-                reasoning_effort=reasoning_effort,
-                disable_reasoning=disable_reasoning,
-                tools=EVAL_CANDIDATE_TOOL_SCHEMA if allow_tools else None,
-            )
+            chat_kwargs: Dict[str, Any] = {
+                "api_key": api_key,
+                "model": model,
+                "messages": messages,
+                "max_tokens": max_tokens,
+                "reasoning_budget": eff_budget,
+                "reasoning_effort": eff_effort,
+                "disable_reasoning": disable_reasoning,
+                "enable_reasoning": enable_reasoning,
+                "tools": EVAL_CANDIDATE_TOOL_SCHEMA if allow_tools else None,
+            }
+            data = chat_fn(**chat_kwargs)
             usage = data.get("usage") or {}
             pt = int(usage.get("prompt_tokens") or 0)
             ct = int(usage.get("completion_tokens") or 0)
@@ -290,6 +329,7 @@ def evaluate_single_record(
             if not choices:
                 error_str = "empty_choices"
                 break
+            last_finish_reason = choices[0].get("finish_reason")
             msg = choices[0].get("message") or {}
             content, reasoning = _extract_reasoning_and_content(msg)
             if reasoning:
@@ -334,7 +374,69 @@ def evaluate_single_record(
     full_reasoning = "\n".join(all_reasoning_chunks)
     family = str(record["task_family"])
     scorer = TASK_SCORERS[family]
-    score_res = scorer(record, final_content)
+    raw_score_res = scorer(record, final_content)
+    score_res = raw_score_res
+    hit_token_cap = (last_finish_reason == "length")
+    used_forced_fallback = False
+    raw_metrics_saved: Optional[Dict[str, Any]] = None
+    raw_response_text: Optional[str] = None
+
+    # Forced-answer fallback (512 tokens) ONLY when a reasoning run hits the token ceiling
+    # or exhausts tokens inside <think> without producing a parseable final answer.
+    if (
+        error_str is None
+        and not raw_score_res.get("parse_ok")
+        and not disable_reasoning
+        and forced_fallback_tokens > 0
+        and (hit_token_cap or (not final_content.strip() and bool(full_reasoning.strip())))
+        and budget_tracker.can_spend()
+    ):
+        fb_msgs = [
+            {
+                "role": "system",
+                "content": (
+                    "Output your final 'Answer: ...' line cleanly right now based on your partial reasoning. "
+                    "Do not restart the full derivation."
+                ),
+            },
+            {"role": "user", "content": user_prompt},
+            {"role": "assistant", "content": full_reasoning[-32000:] if full_reasoning else final_content},
+            {
+                "role": "user",
+                "content": (
+                    "You reached the output token limit before stating a final answer. "
+                    "Based ONLY on your partial reasoning above, give your single best final line right now "
+                    "in the exact required format 'Answer: ...'."
+                ),
+            },
+        ]
+        try:
+            fb_data = chat_fn(
+                api_key=api_key,
+                model=model,
+                messages=fb_msgs,
+                max_tokens=int(forced_fallback_tokens),
+                disable_reasoning=True,
+            )
+            fb_usage = fb_data.get("usage") or {}
+            fb_pt = int(fb_usage.get("prompt_tokens") or 0)
+            fb_ct = int(fb_usage.get("completion_tokens") or 0)
+            fb_cost = fb_usage.get("cost")
+            fb_cost_val = float(fb_cost) if fb_cost is not None else _estimate_fallback_cost(fb_pt, fb_ct)
+            total_prompt_toks += fb_pt
+            total_completion_toks += fb_ct
+            total_cost += fb_cost_val
+            budget_tracker.add_cost(fb_cost_val)
+            fb_choices = fb_data.get("choices") or []
+            if fb_choices:
+                fb_content, _ = _extract_reasoning_and_content(fb_choices[0].get("message") or {})
+                raw_metrics_saved = dict(raw_score_res)
+                raw_response_text = final_content
+                final_content = fb_content
+                score_res = scorer(record, final_content)
+                used_forced_fallback = True
+        except Exception:
+            pass
 
     trace_audit: Dict[str, Any] = {}
     if family == "transform_portfolio":
@@ -353,8 +455,13 @@ def evaluate_single_record(
         "task_family": family,
         "model": model,
         "regime": regime,
-        "reasoning_budget": reasoning_budget,
-        "reasoning_effort": reasoning_effort,
+        "max_tokens": max_tokens,
+        "reasoning_budget": eff_budget,
+        "reasoning_effort": eff_effort,
+        "finish_reason": last_finish_reason,
+        "hit_token_cap": hit_token_cap,
+        "raw_parse_ok": bool(raw_score_res.get("parse_ok")),
+        "used_forced_fallback": used_forced_fallback,
         "tool_offload": is_tool_offload,
         "num_tool_calls": len(tool_calls_log),
         "tool_calls": tool_calls_log,
@@ -364,6 +471,7 @@ def evaluate_single_record(
             if k not in ("board", "transforms", "steps", "clues", "solution_by_house")
         },
         "metrics": score_res,
+        "raw_metrics": raw_metrics_saved,
         "trace_audit": trace_audit,
         "usage": {
             "prompt_tokens": total_prompt_toks,
@@ -372,6 +480,7 @@ def evaluate_single_record(
             "cost_usd": total_cost,
         },
         "response_text": final_content,
+        "raw_response_text": raw_response_text,
         "reasoning_text": full_reasoning,
         "error": error_str,
     }
@@ -664,16 +773,17 @@ def run_sweep(
     suite_path: str,
     output_path: str,
     model: str,
-    regime: str = "cot",
+    regime: str = "reasoning",
     reasoning_budget: Optional[int] = None,
     reasoning_effort: Optional[str] = None,
-    max_tokens: int = 2048,
+    max_tokens: int = STANDARD_REASONING_MAX_TOKENS,
     max_budget_usd: float = 10.0,
     max_workers: int = 6,
     slices: Optional[List[str]] = None,
     limit: Optional[int] = None,
     api_key: Optional[str] = None,
     chat_fn: Callable[..., Dict[str, Any]] = call_openrouter_chat,
+    forced_fallback_tokens: int = DEFAULT_FORCED_FALLBACK_TOKENS,
 ) -> Dict[str, Any]:
     """Run a budget-capped, resume-safe concurrent sweep over a JSONL suite."""
     key = api_key if api_key is not None else get_openrouter_api_key()
@@ -714,16 +824,17 @@ def run_sweep(
             futs = [
                 pool.submit(
                     evaluate_single_record,
-                    rec,
-                    model,
-                    key,
-                    tracker,
-                    regime,
-                    reasoning_budget,
-                    reasoning_effort,
-                    max_tokens,
-                    10,
-                    chat_fn,
+                    record=rec,
+                    model=model,
+                    api_key=key,
+                    budget_tracker=tracker,
+                    regime=regime,
+                    reasoning_budget=reasoning_budget,
+                    reasoning_effort=reasoning_effort,
+                    max_tokens=max_tokens,
+                    max_tool_turns=10,
+                    chat_fn=chat_fn,
+                    forced_fallback_tokens=forced_fallback_tokens,
                 )
                 for rec in pending
             ]
@@ -761,7 +872,7 @@ def main():
     parser.add_argument("--regime", choices=["direct", "cot", "reasoning"], default="cot")
     parser.add_argument("--reasoning_budget", type=int, default=None)
     parser.add_argument("--reasoning_effort", type=str, default=None)
-    parser.add_argument("--max_tokens", type=int, default=2048)
+    parser.add_argument("--max_tokens", type=int, default=STANDARD_REASONING_MAX_TOKENS)
     parser.add_argument("--max_budget_usd", type=float, default=8.0)
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--slices", type=str, default=None, help="Comma-separated slice filter")

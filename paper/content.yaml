@@ -40,6 +40,32 @@ metadata:
     text: >-
       Andrew Keenan Richardson (Working Draft — JSTR Project, December 2026)
 
+sections:
+  abstract:
+    approved: false
+    text: Abstract
+  sec_intro:
+    approved: false
+    text: 1. Introduction — How LLM Compute Scales with Search Space and Evaluation Depth
+  sec_task:
+    approved: false
+    text: 2. Task Design, Token-Cost Calibration & Explicit-Budget Prompting
+  sec_results:
+    approved: false
+    text: 3. Empirical Results — Scaling Exponents and Tool Trade-Offs
+  sec_discussion:
+    approved: false
+    text: 4. Discussion & Next Steps
+  appendix_a:
+    approved: false
+    text: Appendix A. Greedy-Heuristic Diagnostics
+  appendix_b:
+    approved: false
+    text: Appendix B. Cross-Domain Mapping & Plain-English Glossary
+  appendix_c:
+    approved: false
+    text: Appendix C. Procedural Generator & Filtering Specification
+
 blocks:
   # ---------------------------------------------------------------------------
   # Abstract

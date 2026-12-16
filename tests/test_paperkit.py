@@ -16,6 +16,8 @@ def test_all_initial_blocks_marked_unapproved() -> None:
     content = load_yaml(Path("paper/content.yaml"))
     for k, m in content["metadata"].items():
         assert m["approved"] is False, f"metadata.{k} should start unapproved"
+    for sid, sdef in content["sections"].items():
+        assert sdef["approved"] is False, f"sections.{sid} should start unapproved"
     for bid, blk in content["blocks"].items():
         assert blk["approved"] is False, f"block '{bid}' should start unapproved"
         assert "notes" not in blk, f"AI must never write Andrew's 'notes' field in '{bid}'"

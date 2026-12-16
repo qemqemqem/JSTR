@@ -1,0 +1,122 @@
+# Paper layout & ordering specification.
+#
+# Reorder, group, promote, or omit sections and blocks by editing the ordered
+# ID lists below — without touching prose in `paper/content.yaml`.
+#
+# Usage:
+#   python3 -m paperkit status
+#   python3 -m paperkit check
+#   python3 -m paperkit build --review               # highlights unapproved blocks in red
+#   python3 -m paperkit build --layout main_only     # omits appendices
+#   python3 -m paperkit build --approved-only        # renders only Andrew-approved blocks
+
+default_layout: default
+
+layouts:
+  default:
+    description: Full working draft (Abstract, Main Sections 1-4, Appendices A-C)
+    sections:
+      - id: abstract
+        heading: Abstract
+        is_abstract: true
+        blocks:
+          - abs_problem
+          - abs_method_and_findings
+
+      - id: sec_intro
+        heading: 1. Introduction — How LLM Compute Scales with Search Space and Evaluation Depth
+        blocks:
+          - intro_opening
+          - intro_compute_eq_notool
+          - intro_compute_prose
+          - intro_compute_eq_tool
+          - intro_ladder_note
+
+      - id: sec_task
+        heading: 2. Task Design, Token-Cost Calibration & Explicit-Budget Prompting
+        blocks:
+          - task_overview
+          - task_eval_code
+          - task_knobs_table
+          - task_prompt_protocol
+          - task_token_cost_calibration
+          - task_metrics_list
+
+      - id: sec_results
+        heading: 3. Empirical Results — Scaling Exponents and Tool Trade-Offs
+        blocks:
+          - res_v2_archive_note
+          - res_elasticities_prose
+          - fig_v2_elasticities
+          - res_v2_elasticities_table
+          - fig_v2_surface
+          - res_tool_v2_prose
+          - fig_v2_tool_crossover
+          - res_v3_tool_placeholder
+
+      - id: sec_discussion
+        heading: 4. Discussion & Next Steps
+        blocks:
+          - disc_next_steps
+
+      - id: appendix_a
+        heading: Appendix A. Greedy-Heuristic Diagnostics
+        appendix: true
+        blocks:
+          - app_greedy_prose
+          - fig_v2_greedy
+
+      - id: appendix_b
+        heading: Appendix B. Cross-Domain Mapping & Plain-English Glossary
+        appendix: true
+        blocks:
+          - app_cross_domain_table
+          - app_glossary_table
+
+      - id: appendix_c
+        heading: Appendix C. Procedural Generator & Filtering Specification
+        appendix: true
+        blocks:
+          - app_generator_spec
+
+  main_only:
+    description: Main paper body only (no appendices)
+    sections:
+      - id: abstract
+        heading: Abstract
+        is_abstract: true
+        blocks:
+          - abs_problem
+          - abs_method_and_findings
+      - id: sec_intro
+        heading: 1. Introduction — How LLM Compute Scales with Search Space and Evaluation Depth
+        blocks:
+          - intro_opening
+          - intro_compute_eq_notool
+          - intro_compute_prose
+          - intro_compute_eq_tool
+          - intro_ladder_note
+      - id: sec_task
+        heading: 2. Task Design, Token-Cost Calibration & Explicit-Budget Prompting
+        blocks:
+          - task_overview
+          - task_eval_code
+          - task_knobs_table
+          - task_prompt_protocol
+          - task_token_cost_calibration
+          - task_metrics_list
+      - id: sec_results
+        heading: 3. Empirical Results — Scaling Exponents and Tool Trade-Offs
+        blocks:
+          - res_v2_archive_note
+          - res_elasticities_prose
+          - fig_v2_elasticities
+          - res_v2_elasticities_table
+          - fig_v2_surface
+          - res_tool_v2_prose
+          - fig_v2_tool_crossover
+          - res_v3_tool_placeholder
+      - id: sec_discussion
+        heading: 4. Discussion & Next Steps
+        blocks:
+          - disc_next_steps

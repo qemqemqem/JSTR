@@ -1,0 +1,72 @@
+# JSTR Experiment Log (`LOG.md`)
+
+Chronological ledger of every experimental sweep run in the JSTR project—preserving exact sample sizes, API spend, key findings, confounds caught, and why we transitioned between formulations. All raw lossless JSONL traces remain archived locally under `results/` (gitignored).
+
+---
+
+## Summary Table of All Historical Runs
+
+| Date | Run Dir (`results/`) | Task Formulation | Models | Evals | Spend | Status / Role |
+|---|---|---|---:|---:|---:|---|
+| 2024 | *(legacy repo data)* | Dinner Party (`C(n, k)`) + Set card game | GPT-4-turbo, Claude, etc. | *(archived)* | — | Legacy prototype; exposed advisor-prefix confound & paired-generator bug (fixed in PRs #1–#2) |
+| 2026-12-09 | `pilot_v1/` | Multi-domain prototype (Match-k, S5, Zebra, TransformPortfolio) | `gemini-2.5-flash-lite`, `qwen3-32b` | 460 | \$0.35 | Archived prototype; surfaced linear-shortcut bug in modular controls |
+| 2026-12-09 | `pilot_v2/` | Multi-domain prototype (fixed nonlinear `osc` controls) | `claude-haiku-5.5`, `claude-sonnet-5.5`, `gemini-2.5-flash-lite`, `qwen3.7-flash` | 1,498 | \$2.94 | Archived prototype; surfaced scratchpad-vs-answer gap & alphabetical tool brute-forcing |
+| 2026-12-10 | `pysub_pilot/` | Python `C(n, k)` random AST + `state` dict (`max_tokens = 4,096`, `cap12` vs unbounded) | `claude-haiku-5.5`, `claude-sonnet-5.5`, `gemini-2.5-flash-lite`, `qwen3.7-flash` | 240 | \$2.13 | Archived sanity pilot; revealed 4k ceiling was far too low for CoT models |
+| 2026-12-10 | `model_select_check/` | Python `C(n, k)` (`max_tokens = 20,000`, 8 tasks × 2 arms) | `qwen4-35b-a3b`, `deepseek-v4.1-flash`, `gpt-oss-120b`, `qwen3.7-flash` | 32 | \$0.13 | Selected open-weights models returning full raw `<think>` traces |
+| 2026-12-10 | `qwen4_deep/` | Python `C(n, k)` (`max_tokens = 20,000`, 3×3 grid + anytime truncation + tool arms) | `qwen/qwen4-35b-a3b` | 616 | \$1.02 | Archived 20k pilot; first discovery of `b_ops >> b_C` & tool accuracy drop |
+| 2026-12-11 | `qwen4_highpower/` | Python `C(n, k)` (`max_tokens = 20,000`, `N=597` pairs `No-Tool` vs `cap12` + `N=299` unbounded) | `qwen/qwen4-35b-a3b` | 1,587 | \$7.41 | Archived 20k pilot; revealed All-Tasks vs Both-Parsed sign reversal from 20k timeouts |
+| 2026-12-11 | `replication/` | Python `C(n, k)` (`max_tokens = 20,000`, `reasoning.max_tokens = 16,000`) | `deepseek-v4.1-flash`, `qwen3.8-flash`, `gpt-oss-120b`, `gpt-oss-20b` | 2,465 | \$4.00 | Archived 20k pilot; later audit exposed `gpt-oss-120b` low-effort API parameter artifact |
+| 2026-12-11 | `qwen4_tool_2x2/` | Python `C(n, k)` (`max_tokens = 20,000`, Cap Disclosure × Exploration Instruction, `N=150` pairs) | `qwen/qwen4-35b-a3b` | 448 | \$2.21 | Archived 20k pilot; showed tripling calls (2.8→9.4) still lost to No-Tool under `cap12` |
+| 2026-12-15 | `v2_stage0_calibration/` | **Clean v2** calibration (`max_tokens = 65,536`, `effort="high"` for `gpt-oss`, `512`-tok fallback) | `qwen4`, `deepseek-v4.1`, `gpt-oss-120b`, `gpt-oss-20b` | 18 | \$0.22 | Verified `gpt-oss-120b` jumped from 90–971 to 9.7k–22.2k toks (5/5 exact); fixed 20k timeouts |
+| 2026-12-15 | `v2_pilot_traps_and_retarget/` | **Clean v2** Stage 0.5 pilot (`C=8,008`, `s=6`, Trap 1 Isolated Peak, Trap 2 Flat-Plateau Unlock) | `qwen4`, `deepseek-v4.1`, `gpt-oss-120b`, `gpt-oss-20b` | 380 | \$4.70 | Retargeted difficulty; showed Trap 2 was a negative control (`92%–96%` both arms) |
+| 2026-12-15–16 | `v2_64k/` | **Clean v2 Full Sweep** (`C(n, k)` up to `8,008`, `s ∈ {1,2,4,6}`, `No-Tool` vs `Unlimited-Tool`, Trap 1, Stage 4 Greedy) | `qwen4-35b-a3b`, `deepseek-v4.1-flash`, `qwen3.8-flash`, `gpt-oss-120b (high)`, `gpt-oss-20b (high)` | **2,047** | **\$31.04** | **Complete Clean v2 `C(n, k)` dataset** (superseded going forward by v3 Binary `2^n` pivot) |
+| **Total** | **11 archived directories** | | | **9,791** | **\$56.15** | All raw JSONL preserved under `results/` |
+
+---
+
+## Detailed Chronological Notes & Key Takeaways
+
+### Phase 0 — Legacy 2024 JSTR & Multi-Domain Prototype (`pilot_v1`, `pilot_v2`; 1,958 evals, \$3.29)
+- **What we tested:** Dinner Party guest selection, Set / Match-k cards, `S_5` single-symbol permutation tracking, Zebra puzzles, and a planted-template `TransformPortfolio` Python domain.
+- **Key findings:**
+  - Direct (no-CoT) models collapsed on Match-3 (`k=2→3`); `qwen3.7-flash` solved 90% of triples with CoT and dropped to 0% on quadruples while holding 90%–100% on 24-step `S_5`.
+  - Scratchpad-vs-final-answer gap: `qwen3.7-flash` wrote down `S*` in CoT on 60% of frustrated Python tasks yet submitted it only 25% of the time.
+  - `gemini-2.5-flash-lite` made 12/12 syntactically valid tool calls but brute-forced alphabetically (`['f1','f2','f3']`, `['f1','f2','f4']`, ...).
+- **Why we moved on:** Planted synergy templates (`prime`/`catalyst`/`hazard`) felt contrived, and multi-domain breadth diluted focus. Pivoted to a single uncontrived random AST Python function-subset domain with shared `state` dict.
+
+### Phase 1 — Python `C(n, k)` 20k-Ceiling Pilots (`pysub_pilot`, `qwen4_deep`, `qwen4_highpower`, `replication`, `qwen4_tool_2x2`; 5,388 evals, \$16.90)
+- **What we tested:** Uncontrived random AST Python functions (`x = 1`, `state` dict with numeric/bool keys, 4 minimal filters) at `max_tokens = 20,000` (`reasoning.max_tokens = 16,000` in `replication`).
+- **Key findings:**
+  - First observed `b_ops >> b_C` (6.4×–8.5× elasticity ratio across Qwen4, Qwen3.8, DeepSeek).
+  - Observed a sign reversal on `qwen4-35b-a3b` (`N = 597` pairs): `cap12` *helped* All Tasks (`63.7% → 68.3%`) by preventing 20k timeouts, while *hurting* Both-Parsed runs (`88.8% → 80.2%`, `p = 0.00027`).
+  - Cap Disclosure × Exploration Instruction (`N = 150` pairs) tripled calls (`2.83 → 9.36`) yet all 4 `cap12` cells still lost to No-Tool on finished runs (`p = 0.007–0.035`).
+- **Critical confounds caught (why all 20k runs were retired):**
+  1. `max_tokens = 20,000` caused 33%–92% empty-reply timeouts on hard No-Tool cells, creating selection bias in Both-Parsed comparisons.
+  2. Passing `reasoning.max_tokens = 16,000` to `openai/gpt-oss-120b` silently left it in low/default effort (`90–971` tokens), fabricating an artificial "Effort Collapse" that vanished completely under `reasoning.effort = "high"`.
+
+### Phase 2 — Clean v2 `C(n, k)` Full Sweep (`v2_stage0_calibration`, `v2_pilot_traps_and_retarget`, `v2_64k`; 2,445 evals, \$35.96)
+- **Protocol:** Standardized `max_tokens = 65,536`, model-aware OpenRouter reasoning config (`effort="high"` for `gpt-oss`, uncapped `enabled=True` for Qwen/DeepSeek), `512`-token no-reasoning forced-answer fallback on rare length cutoffs, clean `No-Tool` vs. `Unlimited-Tool` (no arbitrary 12-call cap), universal greedy-match diagnostics on every eval, and All-Tasks reporting with zero post-hoc exclusions.
+- **Key Verified Findings (`results/v2_64k/v2_analysis_summary.json`):**
+  1. **Cross-Model Power-Law Scaling (`Stage 1`, 15 cells, `C ∈ {56, 210, 2,002, 8,008}`, `steps ∈ {1, 2, 4, 6}`):**
+     - `qwen4-35b-a3b` (`n=111`, `R²=0.769`): `b_C = +0.090` (`2× C → 1.06×`), `b_ops = +1.147` (`2× depth → 2.21×`).
+     - `deepseek-v4.1-flash` (`n=104`, `R²=0.789`): `b_C = +0.148` (`1.11×`), `b_ops = +0.832` (`1.78×`).
+     - `qwen3.8-flash` (`n=102`, `R²=0.685`): `b_C = +0.115` (`1.08×`), `b_ops = +0.863` (`1.82×`).
+     - `gpt-oss-120b (high)` (`n=116`, `R²=0.707`): `b_C = −0.031` (`0.98×`), `b_ops = +0.731` (`1.66×`).
+     - `gpt-oss-20b (high)` (`n=102`, `R²=0.052`, `25.6%` exact): `b_C = −0.066`, `b_ops = +0.133`.
+     - All 4 strong models solved **32/32 (100.0%)** at `C = 8,008, steps = 1` with 0% caps.
+  2. **Standard Random `No-Tool` vs. `Unlimited-Tool` (`Stage 2`, `N = 237` pairs, `C ∈ {2,002, 8,008}`, `s = 2`):**
+     - Pooled No-Tool beat Unlimited-Tool **`80.6% vs. 71.3%`** (`47 vs. 25`, exact McNemar **`p = 0.0128`**), with `No-Tool >= Unlimited-Tool` on all 4 models (`qwen4`: `84.7% → 61.0%`, `p = 0.0066`; at `C = 8,008`: `89.7% → 55.2%`, `p = 0.0063`).
+  3. **Trap 1 Isolated Peak (`Stage 3`, `N = 236` pairs, `C = 2,002`, `s ∈ {2, 4}`) & Trap 2 Negative Control:**
+     - Pooled dead tie (`66.5% vs. 66.1%`, `p = 1.000`) masking a sharp capability crossover: `qwen4` harmed (`81.7% → 61.7%`, `p = 0.0169`) vs. `gpt-oss-120b` rescued (`38.3% → 60.0%`, `p = 0.0146`; `s = 4`: `16.7% → 43.3%`, `p = 0.0386`). `qwen3.8` cut 64k caps `29 → 2` and halved tokens (`65.5k → 24.1k`).
+     - Verbatim trace audit decomposed Unlimited-Tool spend into: (a) **Turn-1 zero-call paralysis** (`18.5%` on `qwen4`, `24.0%` on `deepseek`, hitting 64k without calling the tool once), (b) **redundant mental simulation between calls**, and (c) **active early stopping** on 99.6th–99.95th percentile local optima.
+     - Trap 2 (flat `x = 1` plateau unlock, Stage 0.5 pilot): `92%–96%` both arms across all 3 tested models (negative control).
+  4. **Universal & Unfiltered Greedy Diagnostics (`Stage 4`, `N = 80`/model + `Stage 1`):**
+     - All 4 strong models scored `85%–100%` across `num_greedy_overrides ∈ {0, 1, 2, 3+}` with `0.0%` exact greedy matches on all 73 combined errors; weak `gpt-oss-20b` fell monotonically in percentile (`0.81 → 0.64`) and leaned closer to greedy on `38.5%` of its 161 errors.
+
+---
+
+### Phase 3 — Planned v3 Pivot: Full Binary `2^n` Formulation + Explicit Token-Budget & Cost-Matched Prompting *(Design In Progress — Dec 16, 2026)*
+- **Why we are pivoting from `C(n, k)` to full binary `2^n`:**
+  1. Selecting any subset `S ⊆ {f1..fn}` (`2^n` configurations) removes the arbitrary `subset_size = k` knob, yielding a cleaner, unambiguously NP-hard optimization problem with just two pure complexity knobs (`2^n` and `eval_steps_per_input`).
+  2. Eliminates Turn-1 tool inertia via matched worked-example / example-tool-call prompting, directly measures both exact tool-call token cost (including manipulable tool verbosity) and empirical LLM tokens per single manual evaluation, and makes the `2^n > max_evals_in_budget` impossibility explicit on budgeted comparisons using stronger flagship reasoning models.
+  3. Paper prose moves to an approval-gated `paper/content.yaml` + `paper/outline.yaml` + `paperkit` workflow (modeled on `~/Dev/resume/content.yaml`), with every block initially `approved: false` until Andrew signs off piece by piece.

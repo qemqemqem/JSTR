@@ -20,7 +20,9 @@ Chronological ledger of every experimental sweep run in the JSTR project—prese
 | 2026-12-15 | `v2_stage0_calibration/` | **Clean v2** calibration (`max_tokens = 65,536`, `effort="high"` for `gpt-oss`, `512`-tok fallback) | `qwen4`, `deepseek-v4.1`, `gpt-oss-120b`, `gpt-oss-20b` | 18 | \$0.22 | Verified `gpt-oss-120b` jumped from 90–971 to 9.7k–22.2k toks (5/5 exact); fixed 20k timeouts |
 | 2026-12-15 | `v2_pilot_traps_and_retarget/` | **Clean v2** Stage 0.5 pilot (`C=8,008`, `s=6`, Trap 1 Isolated Peak, Trap 2 Flat-Plateau Unlock) | `qwen4`, `deepseek-v4.1`, `gpt-oss-120b`, `gpt-oss-20b` | 380 | \$4.70 | Retargeted difficulty; showed Trap 2 was a negative control (`92%–96%` both arms) |
 | 2026-12-15–16 | `v2_64k/` | **Clean v2 Full Sweep** (`C(n, k)` up to `8,008`, `s ∈ {1,2,4,6}`, `No-Tool` vs `Unlimited-Tool`, Trap 1, Stage 4 Greedy) | `qwen4-35b-a3b`, `deepseek-v4.1-flash`, `qwen3.8-flash`, `gpt-oss-120b (high)`, `gpt-oss-20b (high)` | **2,047** | **\$31.04** | **Complete Clean v2 `C(n, k)` dataset** (superseded going forward by v3 Binary `2^n` pivot) |
-| **Total** | **11 archived directories** | | | **9,791** | **\$56.15** | All raw JSONL preserved under `results/` |
+| 2026-12-16 | `v3_binary_check/` | **v3 Binary `2^n` Check** (Manual-Eval cal + Unconstrained `2^8..2^14 × s=1..4` + Budgeted `B=8k` tool verbosity) | `deepseek/deepseek-v4-pro` | 46 | \$1.24 | Confirmed `100%` single-eval (`690→1,555` toks), `b_C=-0.012 / b_ops=+0.828`, `terse 50% > notool 33% > verbose 17%`, but 7/12 unconstrained hit 64k/13k caps |
+| 2026-12-16 | `v3_binary_check_v41_flash/` | **v3 Binary `2^n` Check** (same 46-eval check) | `deepseek/deepseek-v4.1-flash` | 46 | \$0.22 | Much cleaner & 5.6× cheaper: `100%` single-eval (`267→1,276` toks), `0` caps on grid, `b_C=+0.023 / b_ops=+1.019 (R²=0.768)`; caught OpenRouter `fp4` vs `fp8` provider routing confound (fixed by pinning `DeepInfra fp8`) |
+| **Total** | **13 archived directories** | | | **9,883** | **\$57.61** | All raw JSONL preserved under `results/` |
 
 ---
 

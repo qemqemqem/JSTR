@@ -45,13 +45,13 @@ Following 2025–2026 reasoning-model evaluation best practices (DeepSeek-R1, Qw
 
 ---
 
-## 3. Staged Data-Collection Matrix & Budget
+## 3. Staged Data-Collection Matrix & Completed Results
 
-| Stage | Design | Models | Evals | Est. Spend | Status |
+| Stage | Design | Models | Completed Evals | Actual Spend | Status |
 |---|---|---|---:|---:|---|
-| **Stage 0: Sanity & Calibration** | `gpt-oss-120b/20b` with `effort="high"` (`s ∈ {1,2,4}`); hardest `(14,5,s=4)` truncation check at `65,536` on 3 strong models | All 5 models | 24 | **~\$0.35** | **Running / Complete** |
-| **Stage 1: Clean 3-Knob Scaling Grid (No-Tool)** | `4` search spaces (`C = 56, 210, 495, 2,002`) × `4` depths (`steps = 1, 2, 3, 4`) × `15` tasks/cell | `qwen4-35b-a3b`, `qwen3.8-flash`, `deepseek-v4.1-flash`, `gpt-oss-120b` (`high`), `gpt-oss-20b` (`high`) | 1,200 | **~\$6.50** | Ready (awaiting go-ahead after Stage 0 review) |
-| **Stage 2: Standard `No-Tool` vs. `Unlimited-Tool`** | Paired at `C = 495` & `C = 2,002` (`steps = 2`): `150` pairs on `qwen4` + `60` pairs each on `qwen3.8`, `deepseek-v4.1`, `gpt-oss-120b` | 4 models | 660 | **~\$5.50** | Ready |
-| **Stage 3: Two Tool Traps (`No-Tool` vs. `Unlimited-Tool`)** | **Trap 1 (Filtered Isolated Peak)** + **Trap 2 (Constructive Flat-Plateau Unlock)**: `100` pairs each on `qwen4` + `50` pairs each on `qwen3.8`, `deepseek-v4.1`, `gpt-oss-120b` | 4 models | 1,000 | **~\$8.00** | Ready |
-| **Stage 4: Unfiltered Greedy Diagnostic** | `80` unfiltered random `(10, 4, s=2)` tasks/model (scoring `num_greedy_overrides` + universal greedy-match metrics) | All 5 models | 400 | **~\$2.00** | Ready |
-| **Total Clean v2** | **Standard `max_tokens = 65,536`, `512`-tok fallback, zero 20k contamination** | **5 open-weights models** | **~3,284** | **~\$22–\$28** *(cap \$35)* | **Staged** |
+| **Stage 0 & 0.5: Calibration & Trap Pilot** | `gpt-oss-120b/20b` `effort="high"` fix; `(14,5,s=4)` 64k check; retargeted `s=6`/`C=8,008` pilot + Trap 1 vs. Trap 2 pilot (`results/v2_pilot_traps_and_retarget/`) | All 5 models | 403 | **~\$4.50** | **Complete** |
+| **Stage 1: Retargeted 15-Cell Scaling Grid (No-Tool)** | `C ∈ {56, 210, 2,002, 8,008}` × `steps ∈ {1, 2, 4, 6}` (omitting `(8008, s=6)`), `max_tokens = 65,536` | All 5 models (`121–180`/model) | 670 | *(incl. below)* | **Complete** |
+| **Stage 2: Standard `No-Tool` vs. `Unlimited-Tool`** | Paired standard random tasks at `C = 2,002` & `C = 8,008` (`steps = 2`), zero traps (`57–61` pairs/model) | 4 strong models | 474 | *(incl. below)* | **Complete** |
+| **Stage 3: Trap 1 (`Natural Isolated Peak`)** | Paired `No-Tool` vs. `Unlimited-Tool` at `C = 2,002`, `steps ∈ {2, 4}` (`56–60` pairs/model) | 4 strong models | 472 | *(incl. below)* | **Complete** |
+| **Stage 4: Unfiltered Greedy Diagnostic** | `80` unfiltered random `(10, 4, s=2)` tasks/model (`num_greedy_overrides` + universal greedy-match) | All 5 models | 400 | *(incl. below)* | **Complete** |
+| **Total Clean v2 Full Sweep (`results/v2_64k/`)** | **Standard `max_tokens = 65,536`, `512`-tok fallback, zero 20k contamination** *(+31 unpaired edge tasks at cap stop)* | **5 open-weights models** | **2,047** | **\$31.04** | **Complete & Analyzed** |

@@ -10,6 +10,32 @@
 
 ## Part 1 — Level 2 Patterns & Methodological Audit
 
+### Clean v2 Full-Sweep Findings (2,047 Evals, 5 Open-Weights Models, `max_tokens = 65,536`, \$31.04)
+1. **Pattern 1 — Evaluation Depth Dominates Search-Space Size Across Every Strong Reasoning Family (`Stage 1`, 15-cell grid, `143×` breadth × `6×` depth):**
+   - Fitting $\log(\text{tokens}) = b_0 + b_C \log C(n, k) + b_{\text{ops}} \log(\text{mean\_executed\_ops})$ on uncapped completions gives high explanatory power (`R² = 0.685–0.789`) across all four strong models:
+     - `qwen/qwen4-35b-a3b` (`n=111`, `87.0%` exact): `2× C → 1.06×` tokens vs. **`2× depth → 2.21×` tokens** (equiv. `~6,950×` search-space growth, `R² = 0.769`).
+     - `deepseek/deepseek-v4.1-flash` (`n=104`, `90.2%` exact): `2× C → 1.11×` vs. **`2× depth → 1.78×`** (equiv. `~49×` search space, `R² = 0.789`).
+     - `qwen/qwen3.8-flash` (`n=102`, `90.9%` exact): `2× C → 1.08×` vs. **`2× depth → 1.82×`** (equiv. `~183×` search space, `R² = 0.685`).
+     - `openai/gpt-oss-120b (high)` (`n=116`, `77.2%` exact): `2× C → 0.98×` (flat!) vs. **`2× depth → 1.66×`** (`R² = 0.707`).
+     - Weak control `openai/gpt-oss-20b (high)` (`n=102`, `25.6%` exact, `43.3%` cap rate): flat on both (`0.95×` vs. `1.10×`, `R² = 0.052`).
+   - **Striking corner observation:** At `C = 8,008, steps = 1`, all four strong models combined solved **32/32 (100.0%)** tasks with `0%` token caps!
+2. **Pattern 2 — Clean `No-Tool` Beats `Unlimited-Tool` on Standard Random Tasks (`Stage 2`, `N = 237` pairs, ZERO contrived traps!):**
+   - **Pooled across all 4 strong models (`C ∈ {2,002, 8,008}`, `s = 2`, All Tasks, zero exclusions):** No-Tool **`80.6%` (`191/237`) > Unlimited-Tool `71.3%` (`169/237`)** (`−9.3 pp`, discordant `47 vs. 25`, exact McNemar **`p = 0.0128`**).
+   - Every single model had `No-Tool >= Unlimited-Tool`, led by `qwen/qwen4-35b-a3b` (**`84.7% → 61.0%`**, `−23.7 pp`, `19 vs. 5`, **`p = 0.0066`**; at `C = 8,008`: **`89.7% → 55.2%`**, `11 vs. 1`, **`p = 0.0063`**).
+3. **Pattern 3 — Sharp Capability Crossover on Trap 1 (`Natural Isolated Peak`, `Stage 3`, `N = 236` pairs) & Trap 2 Negative Control:**
+   - On `qwen4-35b-a3b`, Unlimited-Tool still **harms** accuracy (**`81.7% → 61.7%`**, `−20.0 pp`, `17 vs. 5`, **`p = 0.0169`**; at `s = 2`: **`96.8% → 71.0%`**, `9 vs. 1`, `p = 0.0215`).
+   - On `openai/gpt-oss-120b (high)`, Unlimited-Tool **rescues** accuracy (**`38.3% → 60.0%`**, `+21.7 pp`, `6 vs. 19`, **`p = 0.0146`**; at `s = 4`: **`16.7% → 43.3%`**, `2 vs. 10`, `p = 0.0386`).
+   - `qwen3.8-flash` gains modestly (`71.4% → 76.8%`) while dramatically cutting 64k caps (`29 → 2`) and slashing median tokens (`65.5k → 24.1k`); `deepseek-v4.1-flash` drops slightly (`75.0% → 66.7%`).
+   - **Negative Control (Trap 2 — Constructive Flat-Plateau Unlock, Stage 0.5 pilot, `N = 24` pairs/model):** All three tested strong models scored `92%–96%` in *both* No-Tool and Unlimited-Tool — flat `x = 1` returns give zero attractive local peak, so models just read the code statically.
+4. **Trace-Level Decomposition of Unlimited-Tool Token Spend & Failure Modes (Stages 2 + 3 Combined):**
+   - Why do models spend 20k–65k tokens with Unlimited-Tool while making only `0–21` calls (`α = 0.24%–1.86%`)? Verbatim trace inspection reveals three concrete mechanisms:
+     1. **Turn-1 Tool Paralysis (Zero-Call Stalls):** `22/119 (18.5%)` of `qwen4` runs (`22/22` hitting 65,536!) and `29/121 (24.0%)` of `deepseek` runs (`25/29` capped) burn the entire 64k budget on Turn 1 without ever invoking `eval_candidate`—vs. only `1.8%` on `qwen3.8` and `5.0%` on `gpt-oss-120b`.
+     2. **Redundant Mental Simulation Between Tool Calls:** Models spend 1k–2k tokens hand-tracing functions in English between oracle queries instead of delegating arithmetic to the tool.
+     3. **Active-Tool Early Stopping (`calls ≥ 1`):** Even excluding zero-call stalls, `qwen4` (`n=97`) cuts median thinking tokens by 40% (`27.2k → 16.3k`) while still trailing No-Tool (`19 vs. 10` discordant), stopping on `99.6th–99.95th` percentile local peaks.
+5. **Pattern 4 — Universal & Unfiltered Greedy-Heuristic Diagnostics (`Stage 4`, `N = 80`/model + `Stage 1`):**
+   - All four strong models maintain **`85%–100%` exact accuracy** across `num_greedy_overrides ∈ {0, 1, 2, 3+}` with **`0.0%` exact sequential-greedy matches across all 73 combined Stage 1+4 errors** (`closer_to_greedy`: `6.5%` `gpt-oss-120b`, `17.6%` `deepseek`, `22.2%` `qwen4`, `28.6%` `qwen3.8`).
+   - Weak `gpt-oss-20b (high)` scores `30%/40%/16%/25%` (`pct: 0.81 → 0.72 → 0.69 → 0.64`) and leans closer to greedy on **`38.5%` of its 161 Stage 1+4 errors** (`1.9%` exact greedy match).
+
 ### Clean v2 Stage 0 Calibration Findings (Standard `max_tokens = 65,536`, `512`-Tok Fallback, Model-Aware `reasoning` Config)
 1. **Two Major Pilot Confounds Caught & Fixed (All Prior 20k Runs Archived & Excluded from v2 Paper):**
    - **Confound A — `20,000`-token ceiling caused artificial crashes & sign reversals:** On `(14, 5, s=4)` where `qwen4-35b-a3b` previously scored `8%` (`11/12` timed out at 20k), raising the ceiling to the standard `65,536` let `qwen4-35b-a3b` finish naturally in `33k–43k` tokens and solve `(14, 5, s=4)` to exact optimality! Similarly, on `deepseek-v4.1-flash`, our `512`-token forced-answer fallback recovered the exact optimum (`1.000`) when the model was still self-verifying at 65,536 tokens.

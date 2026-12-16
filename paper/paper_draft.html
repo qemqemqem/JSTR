@@ -82,7 +82,7 @@
     <!-- Title Header -->
     <header class="text-center pb-6 border-b border-[var(--border)] space-y-3">
       <div class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
-        Working Draft · 5-Model, High-Power &amp; Cap Disclosure × Exploration Study (5,114 Evals, $14.61 Total Spend)
+        Working Draft · Clean v2 Methodology Locked (Standard 65,536 Ceiling, Stage 0 Complete, Stages 1–4 Ready)
       </div>
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
         Empirical Patterns in LLM Joint Selection: Breadth, Subset Size, Evaluation Steps, and Tool Use
@@ -94,7 +94,7 @@
       <nav class="flex flex-wrap justify-center gap-x-3.5 gap-y-1 text-xs text-blue-400 pt-1">
         <a href="#sec-intro" class="hover:underline">1. Introduction &amp; Compute Model</a>
         <a href="#sec-task" class="hover:underline">2. Task Design</a>
-        <a href="#sec-results" class="hover:underline">3. Empirical Results (Figs 1–5)</a>
+        <a href="#sec-results" class="hover:underline">3. Experimental Protocol &amp; Stage 0 Calibration</a>
         <a href="#sec-open" class="hover:underline">4. Next Steps</a>
         <a href="#appendix-a" class="hover:underline">App. A (Greedy Diagnostic)</a>
         <a href="#appendix-b" class="hover:underline">App. B (Cross-Domain Map)</a>
@@ -110,11 +110,7 @@
         Large language models (LLMs) trained for Chain-of-Thought reasoning often excel at competition math and coding yet fail abruptly on moderately sized combinatorial selection problems—tasks requiring a model to choose a subset of interacting items jointly rather than picking items one at a time. On existing benchmarks, scaling puzzle size simultaneously changes prompt length, search-space size, evaluation depth, and domain knowledge, making it hard to see which factors actually drive accuracy collapse and token growth.
       </p>
       <p class="text-sm mb-0">
-        We introduce a deterministic, procedurally generated Python function-selection benchmark isolating three task knobs—candidate pool breadth (<code>num_items</code>), joint selection size (<code>subset_size</code>), and per-candidate sequential evaluation cost (<code>eval_steps_per_input</code>)—alongside an exact black-box evaluator tool intervention (<code>has_eval_tool</code>). Across <strong>4,667 controlled evaluations spanning five open-weights reasoning models</strong> (<code>qwen/qwen4-35b-a3b</code>, <code>qwen/qwen3.8-flash</code>, <code>deepseek/deepseek-v4.1-flash</code>, <code>openai/gpt-oss-120b</code>, and <code>openai/gpt-oss-20b</code>; 20,000-token limit), four robust empirical patterns emerge:
-        (1) <strong>evaluation depth dominates candidate-space size across every strong reasoning family</strong>—realized tokens scale 6.4×–8.5× more strongly with runtime operations per subset than with search-space size <code>C(n, k)</code> (<code>b_ops = 0.54–0.96</code> vs. <code>b_C = 0.07–0.13</code>; extended <code>qwen4</code> across <code>steps ∈ {1,2,3,4,6}</code> gives <code>7.9×</code>), whereas under-thinking models exhibit <strong>effort collapse</strong> with <em>negative</em> <code>b_ops</code> (<code>gpt-oss-120b</code> drops from 799 to 117 median tokens at <code>steps = 4</code>, explicitly guessing);
-        (2) <strong>a high-power paired tool study (<code>N = 597</code> fresh hard pairs on <code>qwen4-35b-a3b</code>) uncovers a sharp sign reversal</strong>—giving a 12-call capped tool rescues hard runs from 20,000-token timeouts (163 → 47 unparsed), raising overall exact accuracy (63.7% → 68.3%, <code>p = 0.047</code>; at <code>C = 2,002</code>: 58.7% → 65.2%, <code>p = 0.026</code>), yet <em>among tasks where both runs finish</em> (<code>n = 409</code>), the capped tool causes a highly significant drop in exact optimality (<strong>88.8% → 80.2%</strong>, <code>p = 0.00027</code>; at <code>C = 2,002</code>: <strong>88.8% → 78.1%</strong>, <code>p = 0.00027</code>) because the model stops early after a median of only 3.0 calls on a 99.8th-percentile local peak, while removing the cap (<code>unbounded</code>, mean 11.0 calls) eliminates this loss (88.0% vs. 87.0%, <code>p = 0.845</code>);
-        (3) <strong>budget awareness separates models sharply</strong>—warning <code>qwen/qwen3.8-flash</code> of a 4,000-token cap nearly doubles exact accuracy over silent own-trace truncation (47% vs. 25%), whereas <code>qwen4-35b-a3b</code> and <code>deepseek-v4.1-flash</code> rarely self-finish; and
-        (4) on 40 unfiltered random problems, all three strong reasoning models hold 73%–100% accuracy regardless of greedy overrides, whereas only the weakest model (<code>gpt-oss-20b</code>) declines monotonically with greedy difficulty.
+        We introduce a deterministic, procedurally generated Python function-selection benchmark isolating three task knobs—candidate pool breadth (<code>num_items</code>), joint selection size (<code>subset_size</code>), and per-candidate sequential evaluation cost (<code>eval_steps_per_input</code>)—alongside a clean causal comparison between pure static reasoning (<strong>No-Tool</strong>) and an exact unlimited black-box evaluator (<strong>Unlimited-Tool</strong>), evaluated across standard random instances and two targeted black-box tool traps (filtered isolated global peaks and constructive flat-plateau state unlocks). Using standard 65,536-token reasoning ceilings, model-aware reasoning parameters, a 512-token forced-answer fallback on rare length cutoffs, and universal greedy-match diagnostics across five open-weights reasoning models, we measure (1) the unit-exact token elasticities of evaluation depth versus search-space size, (2) when unlimited black-box tool access helps versus hurts relative to white-box code reasoning, and (3) whether errors reflect greedy heuristics. <em>[Full Clean v2 empirical numbers pending Stages 1–4 data collection.]</em>
       </p>
     </section>
 
@@ -205,6 +201,7 @@
             <li><strong><code>exact_optimal</code>:</strong> 1 if the model picks the unique global optimal subset <code>S*</code>, else 0.</li>
             <li><strong><code>percentile_rank</code> (in [0, 1]):</strong> Fraction of all <code>C(n, k)</code> subsets the model's choice beats or ties—scale-free and robust to negative numbers or multiplicative outliers (0.50 = random, 1.00 = optimal).</li>
             <li><strong><code>tokens_used</code> &amp; <code>calls_used</code>:</strong> Actual thinking tokens and tool calls spent, compared directly against theoretical <code>expected_compute</code>.</li>
+            <li><strong>Universal Greedy-Match Diagnostics (logged on every task):</strong> <code>matches_seq_greedy</code>, <code>matches_unary_greedy</code>, <code>overlap_with_opt</code>, <code>overlap_with_seq_greedy</code>, and <code>closer_to_greedy_than_opt</code>—separating genuine greedy fallback from non-greedy errors across both filtered and unfiltered tasks.</li>
           </ul>
         </div>
       </div>
@@ -216,200 +213,93 @@
       </div>
     </section>
 
-    <!-- Section 3: Empirical Results (5-Model + High-Power Study, 4,667 Evals) -->
+    <!-- Section 3: Clean v2 Methodology, Tool Traps & Stage 0 Calibration -->
     <section id="sec-results" class="space-y-6">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Empirical Results: 5-Model Replication &amp; High-Power Tool Study (N = 4,667 Evals)</h2>
-      <p class="text-sm">
-        We evaluated <strong>five open-weights reasoning models</strong> returning full raw thinking traces—<code>qwen/qwen4-35b-a3b</code>, <code>qwen/qwen3.8-flash</code>, <code>deepseek/deepseek-v4.1-flash</code>, <code>openai/gpt-oss-120b</code>, and <code>openai/gpt-oss-20b</code>—across the exact same 5-block 616-evaluation suite (<code>5 × 616 = 3,080</code> shared evaluations, <code>max_tokens = 20,000</code>, <code>reasoning_budget = 16,000</code>). To test our tool-use and scaling patterns with high statistical power, we ran an additional <strong>1,587 fresh evaluations</strong> on <code>qwen/qwen4-35b-a3b</code> comprising <strong>597 paired No-Tool vs. <code>cap12</code> tasks</strong> (200 at <code>C=495</code> + 397 at <code>C=2,002</code>), <strong>299 paired No-Tool vs. <code>unbounded</code> tasks</strong>, and <strong>90 intermediate <code>steps ∈ {3, 6}</code> tasks</strong> (<strong>4,667 completed evaluations total</strong>, $12.42 total spend). Below we report strictly the empirical patterns observed in the data.
-      </p>
-
-      <!-- 3.1 Scaling Exponents & Extended Depth Curves -->
-      <div class="space-y-3">
-        <h3 class="text-base font-bold">3.1 <code>eval_steps_per_input</code> Dominates <code>C(n, k)</code> Across Every Strong Reasoning Family (While Weak Models Collapse)</h3>
-        <p class="text-sm">
-          Fitting <code>log(tokens_used) = b_0 + b_C · log(C(n, k)) + b_ops · log(mean_executed_ops)</code> across all non-truncated Core Grid runs (with 5,000-resample bootstrap 95% CIs) splits the five models cleanly into <strong>two regimes</strong> (<strong>Figure 1</strong>):
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">3. Clean v2 Experimental Protocol &amp; Stage 0 Calibration</h2>
+      <div class="note-box rounded p-4 text-xs sm:text-sm space-y-1.5">
+        <div class="font-bold">Methodological Reset (Prior 20,000-Token Pilot Runs Archived)</div>
+        <p class="mb-0">
+          Earlier pilot runs using a 20,000-token ceiling and a 16,000-token reasoning cap were retired after methodological auditing revealed two severe confounds: (1) a 33%–92% empty-string timeout rate on hard No-Tool cells, and (2) passing <code>reasoning.max_tokens</code> instead of <code>reasoning.effort = "high"</code> to OpenAI's <code>gpt-oss-120b/20b</code> models, which left them in low/default effort and produced an artificial drop in thinking length. All tables and figures for this paper will come exclusively from our clean v2 dataset under standardized 2025–2026 evaluation settings.
         </p>
-        <ul class="list-disc pl-6 text-sm space-y-1">
-          <li><strong>Strong reasoning models show a consistent 6.4×–8.5× exponent ratio favoring <code>eval_steps_per_input</code>:</strong> Across three distinct model generations/families, <code>b_ops</code> is 6.4× to 8.5× larger than <code>b_C</code> (all <code>p &lt; 0.0002</code>). Adding 90 intermediate <code>steps ∈ {3, 6}</code> tasks on <code>qwen4-35b-a3b</code> (<code>n = 172</code> parsed, <code>R² = 0.672</code>) confirms smooth monotonic accuracy curves and virtually identical exponents (<code>b_ops = 0.901</code> vs. <code>b_C = 0.115</code>, ratio <strong>7.9×</strong>).</li>
-          <li><strong>Nearly invariant across greedy-unfriendliness:</strong> Splitting extended <code>qwen4-35b-a3b</code> runs at the median <code>seq_greedy_pct = 0.80</code> gives <code>b_C = 0.122, b_ops = 0.906</code> (<strong>7.4×</strong>) on harder greedy-unfriendly tasks vs. <code>b_C = 0.108, b_ops = 0.893</code> (<strong>8.2×</strong>) on milder tasks.</li>
-          <li><strong>Effort collapse in under-thinking models (<code>gpt-oss-120b</code> &amp; <code>gpt-oss-20b</code>):</strong> Rather than scaling tokens up when functions lengthen, <code>openai/gpt-oss-120b</code> drops from <strong>799 median tokens</strong> at <code>steps = 1</code> to <strong>117 median tokens</strong> at <code>steps = 4</code> (yielding a strongly <em>negative</em> <code>b_ops = −0.883</code>; see <strong>Figure 4A</strong>). Raw traces show explicit surrender (e.g., <em>"Try brute mental? ... Hard. Guess high: f5 then f6 then f8."</em> in 90 tokens). Its smaller sibling <code>gpt-oss-20b</code> collapses even earlier (<code>856 → 138</code> tokens at <code>steps = 2</code>).</li>
-        </ul>
-
-        <div class="overflow-x-auto text-xs">
-          <table>
-            <thead>
-              <tr class="text-left text-[var(--muted-foreground)]">
-                <th>Model (Suite)</th>
-                <th class="text-right">Parsed <code>n</code></th>
-                <th class="text-right"><code>b_C</code> [95% CI]</th>
-                <th class="text-right"><code>b_ops</code> [95% CI]</th>
-                <th class="text-right">Ratio <code>b_ops / b_C</code></th>
-                <th class="text-right"><em>R</em>²</th>
-                <th class="text-right">Exact (s=1 / s=2 / s=4)</th>
-              </tr>
-            </thead>
-            <tbody class="font-mono">
-              <tr><td>qwen4-35b-a3b (s∈1,2,3,4,6)</td><td class="text-right">172</td><td class="text-right">+0.115 [0.075, 0.154]</td><td class="text-right">+0.901 [0.788, 1.007]</td><td class="text-right font-semibold">7.9×</td><td class="text-right">0.672</td><td class="text-right">92% / 83% / 44%</td></tr>
-              <tr><td>qwen4-35b-a3b (core)</td><td class="text-right">118</td><td class="text-right">+0.113 [0.064, 0.166]</td><td class="text-right">+0.962 [0.819, 1.107]</td><td class="text-right font-semibold">8.5×</td><td class="text-right">0.652</td><td class="text-right">92% / 83% / 44%</td></tr>
-              <tr><td>deepseek-v4.1-flash (core)</td><td class="text-right">102</td><td class="text-right">+0.134 [0.081, 0.187]</td><td class="text-right">+0.854 [0.725, 0.980]</td><td class="text-right font-semibold">6.4×</td><td class="text-right">0.652</td><td class="text-right">100% / 75% / 33%</td></tr>
-              <tr><td>qwen3.8-flash (core)*</td><td class="text-right">144</td><td class="text-right">+0.068 [0.021, 0.118]</td><td class="text-right">+0.538 [0.425, 0.650]</td><td class="text-right font-semibold">7.9×</td><td class="text-right">0.503</td><td class="text-right">98% / 85% / 63%</td></tr>
-              <tr><td>gpt-oss-120b (core)</td><td class="text-right">143</td><td class="text-right text-red-400">−0.126 [−0.241, −0.010]</td><td class="text-right text-red-400">−0.883 [−1.135, −0.624]</td><td class="text-right text-red-400">collapse</td><td class="text-right">0.301</td><td class="text-right">42% / 25% / 8%</td></tr>
-              <tr><td>gpt-oss-20b (core)</td><td class="text-right">144</td><td class="text-right">+0.008 [−0.205, +0.216]</td><td class="text-right text-red-400">−0.348 [−0.714, +0.038]</td><td class="text-right text-red-400">collapse</td><td class="text-right">0.020</td><td class="text-right">23% / 13% / 8%</td></tr>
-            </tbody>
-          </table>
-          <p class="text-[11px] text-[var(--muted-foreground)] mt-1 mb-0">
-            *<code>qwen/qwen3.8-flash</code> strictly enforces the <code>reasoning_budget = 16,000</code> parameter (100% parse rate across all 144 runs; median reasoning tokens capped cleanly at 16,000 on <code>steps ∈ {2, 4}</code>), compressing absolute exponents while preserving the exact ~7.9× <code>b_ops / b_C</code> ratio.
-          </p>
-        </div>
-
-        <figure class="fig-card">
-          <div class="fig-canvas-wrap">
-            <img src="figures/mm_fig1_exponents_multimodel.png" alt="Figure 1: Scaling Exponents Across 5 Models and Extended Qwen4 Depth Curves" />
-          </div>
-          <figcaption class="fig-caption">
-            <strong>Figure 1 — Scaling Exponents Across 5 Open-Weights Models &amp; Extended Depth Curves.</strong> <em>Left (A):</em> Bootstrapped <code>b_ops</code> vs. <code>b_C</code> (95% CI) across all five models; strong reasoning models cluster at <code>b_ops / b_C = 6.4×–8.5×</code>, whereas <code>gpt-oss-120b/20b</code> show negative <code>b_ops</code> due to effort collapse. <em>Right (B):</em> Smooth exact-optimal accuracy curves for <code>qwen/qwen4-35b-a3b</code> across <code>steps ∈ {1, 2, 3, 4, 6}</code> (18 cells, <code>N = 234</code>).
-          </figcaption>
-        </figure>
       </div>
 
-      <!-- 3.2 High-Power Paired Tool Ablation & 5-Model Tool Comparison -->
-      <div class="space-y-3">
-        <h3 class="text-base font-bold">3.2 High-Power Tool Ablation (N = 597 Pairs): The Sign-Reversal Paradox &amp; Budget-Induced Call Aversion</h3>
-        <p class="text-sm">
-          In our initial 36-pair pilot on <code>qwen/qwen4-35b-a3b</code>, <code>cap12</code> showed a borderline drop on Both-Parsed tasks (<code>87.9% → 69.7%</code>, <code>p = 0.070</code>). Scaling to <strong>597 fresh paired tasks</strong> in the hard regime (<code>200</code> at <code>C=495</code> + <code>397</code> at <code>C=2,002</code>, <code>steps = 2</code>, plus <strong>299 paired <code>unbounded</code> runs</strong>) resolves this cleanly—and reveals an unexpected <strong>sign reversal</strong> between All-Tasks accuracy and Conditional-on-Finishing (Both-Parsed) accuracy (<strong>Figure 2</strong>):
-        </p>
+      <!-- 3.1 Standardized Evaluation Protocol -->
+      <div class="space-y-2.5">
+        <h3 class="text-base font-bold">3.1 Standardized Reasoning-Model Evaluation Protocol</h3>
         <ul class="list-disc pl-6 text-sm space-y-1">
-          <li><strong>Overall (All 597 tasks, including 20k timeouts), the tool <em>helps</em> by preventing timeouts:</strong> At <code>C = 2,002</code> (<code>n = 397</code>), No-Tool hit the 20,000-token ceiling without parsing on <strong>131 tasks (33.0%)</strong> vs. only <strong>34 (8.6%)</strong> for <code>cap12</code>. Rescuing those timeouts raises overall exact accuracy from <strong>58.7% → 65.2%</strong> (<code>cap12</code>, exact McNemar <code>p = 0.0255</code>) and <strong>59.3% → 67.3%</strong> (<code>unbounded</code>, <code>n = 199</code>, <code>p = 0.064</code>). Pooled across all 597 pairs: <strong>63.7% → 68.3%</strong> (<code>p = 0.0474</code>).</li>
-          <li><strong>Conditional on both runs finishing (Both-Parsed, <code>n = 409</code>), <code>cap12</code> causes a highly significant <em>drop</em> in exact optimality:</strong> Among the 409 pairs where both runs submitted a parseable answer, No-Tool hits <strong>88.8%</strong> vs. <code>cap12</code>'s <strong>80.2%</strong> (discordant pairs <strong>62 No-Tool wins vs. 27 <code>cap12</code> wins</strong>, exact two-sided McNemar <strong><code>p = 0.00027</code></strong>). At <code>C = 2,002</code> (<code>n = 251</code> Both-Parsed), the gap widens to <strong>−10.7 pp</strong> (<strong>88.8% vs. 78.1%</strong>, discordant <strong>40 vs. 13</strong>, <strong><code>p = 0.00027</code></strong>).</li>
-          <li><strong>Mechanism — Budget-Induced Call Aversion &amp; Early Stopping (NOT running out of calls):</strong> Across all 62 discordant tasks where No-Tool beat <code>cap12</code>, <code>cap12</code> stopped after a median of just <strong>3.0 tool calls</strong> (mean <code>3.45</code>; <strong>51/62</strong> used ≤ 5 calls; only <strong>1/62</strong> reached 12 calls; <strong>0/62</strong> ever queried the true optimum), spent 31% fewer tokens (median <code>9,050</code> vs. <code>13,196</code>), and settled on a <strong>0.9980</strong> median-percentile local peak. Strikingly, simply removing the stated 12-call cap (<code>unbounded</code>, <code>n = 192</code> Both-Parsed) raises mean calls to <strong>11.0</strong> (still <em>below</em> 12!) and <strong>completely eliminates the Both-Parsed optimality loss</strong> (<strong>88.0% vs. 87.0%</strong>, discordant <code>14 vs. 12</code>, <code>p = 0.845</code>).</li>
-          <li><strong>Across all 5 models (shared <code>N = 36</code> suite, Figure 2C):</strong> Tool effects differ systematically by model regime: <code>qwen/qwen3.8-flash</code> gains cleanly with 0 timeouts (<code>83.3% → 91.7%</code> <code>cap12</code> → <code>97.2%</code> <code>unbounded</code>, halving median tokens <code>16,280 → 9,333</code>); <code>openai/gpt-oss-120b</code> stays low on exact optimality (<code>19% → 22% / 17%</code>) but jumps sharply in <code>percentile_rank</code> (<code>0.800 → 0.945</code> <code>cap12</code>, Wilcoxon <code>p = 0.00042</code>; <code>→ 0.978</code> <code>unbounded</code>, <code>p = 0.00016</code>); and <code>deepseek/deepseek-v4.1-flash</code> ties at 94%–100% on Both-Parsed tasks while incurring more 20k timeouts under tool use (<code>10 → 15</code> unparsed).</li>
+          <li><strong>Standard 64k output ceiling (<code>max_tokens = 65,536</code>):</strong> Exact power-of-two ceiling supported natively across all five target models (<code>qwen/qwen4-35b-a3b</code>, <code>qwen/qwen3.8-flash</code>, <code>deepseek/deepseek-v4.1-flash</code>, <code>openai/gpt-oss-120b</code>, and <code>openai/gpt-oss-20b</code>), with no sub-ceiling reasoning clamp.</li>
+          <li><strong>Model-aware reasoning parameters:</strong> OpenAI effort-based models (<code>gpt-oss-120b/20b</code>) receive <code>reasoning.effort = "high"</code>; Qwen and DeepSeek models receive <code>reasoning.enabled = true</code> with no artificial cap below 65,536.</li>
+          <li><strong>512-token forced-answer fallback with transparent logging:</strong> If a run still reaches <code>finish_reason == "length"</code> inside its thinking trace without emitting a parseable final line, a single 512-token no-reasoning follow-up extracts its best answer from the partial trace. Both raw natural completion (<code>hit_token_cap</code>, <code>raw_parse_ok</code>) and fallback-recovered accuracy are logged separately.</li>
+          <li><strong>Unit-exact elasticity reporting:</strong> From $\log(\text{tokens}) = b_0 + b_C \log C(n, k) + b_{\text{ops}} \log(\text{mean\_executed\_ops})$, we report concrete token multipliers per <strong>2×</strong> increase in evaluation depth ($2^{b_{\text{ops}}}$) versus per <strong>2×</strong> increase in search-space size ($2^{b_C}$), alongside the equivalent search-space multiple ($2^{b_{\text{ops}} / b_C}$) matching a 2× depth increase.</li>
+          <li><strong>Clean tool comparison (No-Tool vs. Unlimited-Tool):</strong> Primary tool evaluations drop arbitrary call caps and compare pure static reasoning directly against unlimited access to the exact black-box <code>eval_candidate(S)</code> oracle.</li>
         </ul>
+      </div>
 
-        <div class="overflow-x-auto text-xs">
-          <table>
-            <thead>
-              <tr class="text-left text-[var(--muted-foreground)]">
-                <th><code>qwen4-35b-a3b</code> High-Power Comparison</th>
-                <th class="text-right">All <code>n</code></th>
-                <th class="text-right">All: NT vs. Tool</th>
-                <th class="text-right">All McNemar <code>p</code></th>
-                <th class="text-right">BP <code>n</code></th>
-                <th class="text-right">BP: NT vs. Tool (disc.)</th>
-                <th class="text-right">BP McNemar <code>p</code></th>
-                <th class="text-right">Mean Calls</th>
-              </tr>
-            </thead>
-            <tbody class="font-mono">
-              <tr><td>Pooled (C=495 + 2,002): NT vs. cap12</td><td class="text-right">597</td><td class="text-right">63.7% vs. 68.3%</td><td class="text-right text-emerald-400">0.0474</td><td class="text-right">409</td><td class="text-right font-semibold text-red-400">88.8% vs. 80.2% (62v27)</td><td class="text-right font-semibold text-red-400">0.00027</td><td class="text-right">3.21</td></tr>
-              <tr><td>C = 2,002 only: NT vs. cap12</td><td class="text-right">397</td><td class="text-right">58.7% vs. 65.2%</td><td class="text-right text-emerald-400">0.0255</td><td class="text-right">251</td><td class="text-right font-semibold text-red-400">88.8% vs. 78.1% (40v13)</td><td class="text-right font-semibold text-red-400">0.00027</td><td class="text-right">2.97</td></tr>
-              <tr><td>C = 495 only: NT vs. cap12</td><td class="text-right">200</td><td class="text-right">73.5% vs. 74.5%</td><td class="text-right">0.8974</td><td class="text-right">158</td><td class="text-right">88.6% vs. 83.5% (22v14)</td><td class="text-right">0.2430</td><td class="text-right">3.67</td></tr>
-              <tr><td>Pooled (C=495 + 2,002): NT vs. unbounded</td><td class="text-right">299</td><td class="text-right">64.9% vs. 69.6%</td><td class="text-right">0.1750</td><td class="text-right">192</td><td class="text-right">88.0% vs. 87.0% (14v12)</td><td class="text-right">0.8450</td><td class="text-right">11.03</td></tr>
-              <tr><td>C = 2,002 only: NT vs. unbounded</td><td class="text-right">199</td><td class="text-right">59.3% vs. 67.3%</td><td class="text-right">0.0640</td><td class="text-right">116</td><td class="text-right">87.9% vs. 85.3% (9v6)</td><td class="text-right">0.6072</td><td class="text-right">10.34</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <figure class="fig-card">
-          <div class="fig-canvas-wrap">
-            <img src="figures/mm_fig2_tool_paradox_highpower.png" alt="Figure 2: High-Power Sign Reversal, Budget-Induced Call Aversion, and 5-Model Tool Ablation" />
+      <!-- 3.2 Two Tool Traps -->
+      <div class="space-y-2.5">
+        <h3 class="text-base font-bold">3.2 Two Black-Box Tool Traps (Filtering vs. Constructive)</h3>
+        <p class="text-sm">
+          To test when reading code statically (white-box) outperforms querying an exact unlimited black-box score oracle, we pair standard random instances with two targeted trap slices:
+        </p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
+            <div class="font-bold">Trap 1 (Filtering): Natural Isolated Global Peak</div>
+            <p class="text-xs text-[var(--muted-foreground)] mb-0">
+              Uses the exact same uniform random function grammar with zero planted templates, filtered for naturally occurring instances that contain a strict 1-swap local peak in the top ≥ 95th percentile sharing at most 1 function with the unique global optimum <code>S*</code> (Hamming distance ≥ <code>k − 1</code>). Local hill-climbing around the decoy cannot reach <code>S*</code>.
+            </p>
           </div>
-          <figcaption class="fig-caption">
-            <strong>Figure 2 — High-Power Tool Ablation &amp; 5-Model Comparison.</strong> <em>Left (A):</em> Sign reversal on <code>N = 597</code> fresh <code>qwen4-35b-a3b</code> pairs—tool access helps overall by reducing 20k timeouts, yet <code>cap12</code> significantly lowers Both-Parsed exact accuracy (<code>p = 0.00027</code>) while <code>unbounded</code> recovers it. <em>Center (B):</em> Call-count distribution on parsed runs shows <code>cap12</code> stopping at mean 3.4 calls vs. <code>unbounded</code>'s 12.9 (11.0 overall). <em>Right (C):</em> Shared <code>N = 36</code> tool comparison across all five models.
-          </figcaption>
-        </figure>
-
-        <!-- 3.2.1 Cap Disclosure x Exploration Instruction Causal Ablation -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
-          <div class="font-bold text-sm">Causal Follow-Up — Cap Disclosure × Exploration Instruction Comparison Rules Out Mere Prompt Wording (N = 150 Paired C = 2,002 Tasks, 447 New Evals)</div>
-          <p class="text-xs sm:text-sm mb-0">
-            Was the <code>cap12</code> penalty simply an artifact of warning the model about a 12-call limit? On the first 150 paired <code>C = 2,002</code> tasks, we crossed <strong>Cap Disclosure</strong> (Stated 12-call cap vs. Hidden 12-call cap) × <strong>Exploration Instruction</strong> (Normal wording vs. explicit "do not stop—use calls to verify competing alternatives") under the exact same hard 12-call runtime ceiling (<strong>Figure 5</strong>). Changing the wording cleanly <strong>more than tripled mean tool calls</strong> (<code>2.83 → 7.50 → 8.21 → 9.36</code>; median <code>3.0 → 12.0</code>), yet <strong>every single one of the four <code>cap = 12</code> conditions still suffered a significant −10 to −14 pp finished-run accuracy drop vs. No-Tool</strong> (<code>p = 0.0072</code> to <code>0.0352</code>), and all four kept median thinking tokens ~3,000 tokens below No-Tool (<code>9.3k–10.3k</code> vs. <code>12.9k</code>). Removing the hard 12-call wall (<code>Unlimited</code>) let 38% of tasks make ≥12 calls and restored both thinking depth (<code>12.1k</code>) and finished-run accuracy (<code>84.1%</code> vs. <code>87.5%</code>, <code>p = 0.58</code>; directly beating <code>Hidden 12 + Normal</code> <code>20 vs. 8</code>, <code>p = 0.0357</code>).
-          </p>
-          <div class="overflow-x-auto text-xs">
-            <table>
-              <thead>
-                <tr class="text-left text-[var(--muted-foreground)]">
-                  <th>Condition (Same N = 150, C = 2,002)</th>
-                  <th class="text-right">Mean Calls (Med / Hit 12)</th>
-                  <th class="text-right">Med Tokens (Finished)</th>
-                  <th class="text-right">All Exact (Unp)</th>
-                  <th class="text-right">Finished Runs vs. NT (disc.)</th>
-                  <th class="text-right">McNemar <code>p</code></th>
-                </tr>
-              </thead>
-              <tbody class="font-mono">
-                <tr><td>No-Tool (baseline)</td><td class="text-right">0.00 (0.0 / 0)</td><td class="text-right font-semibold">12,933</td><td class="text-right">59.1% (48)</td><td class="text-right">87.1% (n=101)</td><td class="text-right">—</td></tr>
-                <tr><td>Stated 12 + Normal (orig cap12)</td><td class="text-right">2.83 (3.0 / 1)</td><td class="text-right">9,794</td><td class="text-right">64.9% (18)</td><td class="text-right text-red-400">89.4% vs. 75.5% (17v4)</td><td class="text-right font-semibold text-red-400">0.0072</td></tr>
-                <tr><td>Hidden 12 + Normal</td><td class="text-right">7.50 (8.0 / 42)</td><td class="text-right">9,775</td><td class="text-right">68.0% (19)</td><td class="text-right text-red-400">89.0% vs. 79.1% (12v3)</td><td class="text-right font-semibold text-red-400">0.0352</td></tr>
-                <tr><td>Stated 12 + Explore</td><td class="text-right">8.21 (8.0 / 33)</td><td class="text-right">10,312</td><td class="text-right">62.4% (17)</td><td class="text-right text-red-400">87.4% vs. 75.8% (16v5)</td><td class="text-right font-semibold text-red-400">0.0266</td></tr>
-                <tr><td>Hidden 12 + Explore</td><td class="text-right">9.36 (12.0 / 77)</td><td class="text-right">9,319</td><td class="text-right">60.4% (22)</td><td class="text-right text-red-400">89.1% vs. 77.2% (13v2)</td><td class="text-right font-semibold text-red-400">0.0074</td></tr>
-                <tr><td>Unlimited + Normal</td><td class="text-right">10.36 (10.0 / 57≥12)</td><td class="text-right font-semibold">12,131</td><td class="text-right">67.8% (26)</td><td class="text-right text-emerald-400">87.5% vs. 84.1% (8v5)</td><td class="text-right">0.5811</td></tr>
-              </tbody>
-            </table>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
+            <div class="font-bold">Trap 2 (Constructive): Flat Plateau + Hidden State Unlock</div>
+            <p class="text-xs text-[var(--muted-foreground)] mb-0">
+              Constructs deterministic 2-step Python functions where ≥ 90% (typically 96%–99.9%) of all <code>C(n, k)</code> subsets return exact flat <code>x = 1</code> (zero black-box gradient), containing one hidden <code>k</code>-function state-unlock chain, one smaller reachable decoy payoff, and one larger unreachable mirage payoff (blocking naive constant-hunting shortcuts).
+            </p>
           </div>
-          <figure class="fig-card mt-2">
-            <div class="fig-canvas-wrap">
-              <img src="figures/mm_fig5_cap_disclosure_x_exploration.png" alt="Figure 5: Cap Disclosure x Exploration Instruction on C=2,002" />
-            </div>
-            <figcaption class="fig-caption">
-              <strong>Figure 5 — Cap Disclosure × Exploration Instruction Comparison (<code>qwen/qwen4-35b-a3b</code>, N = 150 Paired <code>C = 2,002</code> Tasks).</strong> <em>Left (A):</em> Every <code>cap = 12</code> wording—even hiding the cap and instructing exploration—loses significantly to No-Tool on finished runs (<code>p = 0.0072–0.0352</code>). <em>Right (B):</em> Changing the wording triples mean calls (<code>2.8 → 9.4</code>) without restoring internal thinking tokens (<code>~9.3k–10.3k</code> vs. <code>12.9k</code> No-Tool); only <code>Unlimited</code> restores both thinking depth (<code>12.1k</code>) and accuracy.
-            </figcaption>
-          </figure>
         </div>
       </div>
 
-      <!-- 3.3 Silent Prefix Cutoff vs Informed Budget Across 5 Models -->
-      <div class="space-y-3">
-        <h3 class="text-base font-bold">3.3 Own-Trace Silent Prefix Cutoff vs. Informed Token Budget Across 5 Models (N = 1,800 Evals)</h3>
-        <p class="text-sm">
-          On the 36 paired <code>steps = 2</code> tasks across all five models (<strong>Figure 3</strong>), own-trace silent truncation and upfront budget warnings diverge strongly by model:
-        </p>
+      <!-- 3.3 Stage 0 Calibration Summary -->
+      <div class="space-y-2.5">
+        <h3 class="text-base font-bold">3.3 Stage 0 Calibration Results (Verifying the v2 Fixes)</h3>
         <ul class="list-disc pl-6 text-sm space-y-1">
-          <li><strong><code>qwen/qwen3.8-flash</code> actively uses budget warnings to prioritize:</strong> It self-finished on <strong>64% / 72% / 75% / 42%</strong> of tasks at <code>T = 500 / 1k / 2k / 4k</code> and outperformed silent truncation at <em>every</em> budget—nearly doubling exact accuracy at <code>T = 4,000</code> (<strong>47%</strong> informed / <code>0.97</code> pct vs. <strong>25%</strong> silent / <code>0.93</code> pct).</li>
-          <li><strong><code>qwen/qwen4-35b-a3b</code> and <code>deepseek/deepseek-v4.1-flash</code> show smooth silent climb but weak self-stopping:</strong> Both climb monotonically from 0%–3% exact at <code>T = 0</code> to <strong>75% exact / 0.97–0.99 pct</strong> by <code>T = 8,000</code>, yet self-finish only <strong>0%–14%</strong> of the time when warned at <code>T ≤ 4,000</code> (though <code>deepseek-v4.1-flash</code> still gains +0.04 to +0.14 in informed <code>percentile_rank</code>).</li>
-          <li><strong><code>gpt-oss-120b</code> and <code>gpt-oss-20b</code> saturate early:</strong> Because <code>gpt-oss-120b</code> finishes naturally in ~800 tokens (<code>self_finished = 92%–100%</code> at <code>T ≥ 2,000</code>), its silent curve plateaus flat at <strong>19% exact / 0.80 pct</strong> from <code>T = 1,000</code> onward.</li>
+          <li><strong><code>openai/gpt-oss-120b</code> under <code>reasoning.effort = "high"</code>:</strong> Thinking tokens rose from <code>90–971</code> (under our old misconfigured <code>max_tokens = 16,000</code> call) to <strong><code>9,676–22,246</code> tokens</strong>, solving <strong>5/5 (100%)</strong> calibration tasks across <code>steps ∈ {1, 2, 4}</code>—including the exact <code>(8, 3, s=4)</code> task where it previously surrendered in 90 tokens. This confirms the prior apparent "effort collapse" on <code>gpt-oss-120b</code> was an API parameter artifact.</li>
+          <li><strong>Hardest cell <code>(14, 5, s=4)</code> at <code>max_tokens = 65,536</code>:</strong> On <code>qwen/qwen4-35b-a3b</code> (previously 8% exact due to 11/12 timeouts at 20k), 3/4 runs finished naturally in <code>33.6k–55.0k</code> tokens with <strong>exact optimality (75% exact)</strong>, while the 4th triggered the 512-token fallback cleanly (<code>0.787</code> percentile). On <code>deepseek/deepseek-v4.1-flash</code>, 4/4 completed hard runs achieved <strong>100% exact optimality</strong> (1 natural at 26.3k; 3 recovered cleanly via the 512-token fallback).</li>
         </ul>
-        <figure class="fig-card">
-          <div class="fig-canvas-wrap">
-            <img src="figures/mm_fig3_budget_curves_multimodel.png" alt="Figure 3: Silent Own-Trace Prefix Cutoff vs. Informed Budget Across 5 Models" />
-          </div>
-          <figcaption class="fig-caption">
-            <strong>Figure 3 — Silent Own-Trace Prefix Cutoff vs. Informed Token Budget Across All 5 Models (36 Paired Tasks Each).</strong> Solid lines show exact-optimal accuracy; dashed lines show <code>percentile_rank × 100</code>. Upfront budget awareness is strongly model-dependent: <code>qwen/qwen3.8-flash</code> converts warnings into large accuracy gains at <code>T = 4,000</code> (47% vs. 25%), while <code>qwen4</code> and <code>deepseek-v4.1</code> largely ignore the limit.
-          </figcaption>
-        </figure>
-      </div>
-
-      <!-- 3.4 Effort Collapse & Greedy Diagnostic Overview -->
-      <div class="space-y-3">
-        <h3 class="text-base font-bold">3.4 Effort Collapse vs. Sustained Depth Scaling (Figure 4A)</h3>
-        <p class="text-sm">
-          Plotting median completion tokens against <code>steps_per_func ∈ {1, 2, 4}</code> on a log scale (<strong>Figure 4A</strong>) makes the split between model families unmistakable: <code>qwen4-35b-a3b</code>, <code>deepseek-v4.1-flash</code>, and <code>qwen3.8-flash</code> scale effort sharply upward toward the 16k–20k ceiling as functions lengthen, whereas <code>gpt-oss-120b</code> (<code>799 → 797 → 117</code> tokens) and <code>gpt-oss-20b</code> (<code>856 → 138 → 345</code> tokens) abandon step-by-step tracing and fall back on short heuristic guesses.
+        <p class="text-xs text-[var(--muted-foreground)] italic">
+          [Full Stage 1–4 empirical tables and figures will populate this section upon completion of the Clean v2 data-collection sweep.]
         </p>
-        <figure class="fig-card">
-          <div class="fig-canvas-wrap">
-            <img src="figures/mm_fig4_effort_collapse_and_greedy.png" alt="Figure 4: Effort Collapse vs. Depth and Appendix A 5-Model Greedy Diagnostic" />
-          </div>
-          <figcaption class="fig-caption">
-            <strong>Figure 4 — Effort Collapse &amp; Greedy Diagnostic Across All 5 Models.</strong> <em>Left (A):</em> Median completion tokens vs. <code>steps_per_func ∈ {1, 2, 4}</code> (log scale), contrasting upward depth scaling in <code>Qwen4</code>, <code>Qwen3.8</code>, and <code>DeepSeek-v4.1</code> against effort collapse in <code>GPT-OSS-120B/20B</code>. <em>Right (B, Appendix A):</em> Exact-optimal accuracy vs. <code>num_greedy_overrides</code> on 40 unfiltered random <code>(10, 4, s=2)</code> tasks; only weak <code>GPT-OSS-20B</code> declines monotonically with greedy difficulty.
-          </figcaption>
-        </figure>
       </div>
     </section>
 
-    <!-- Section 4: Next Steps -->
+    <!-- Section 4: Clean v2 Data-Collection Plan -->
     <section id="sec-open" class="space-y-3">
-      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Next Empirical Steps</h2>
-      <ul class="list-disc pl-6 space-y-1.5 text-sm">
-        <li><strong>Causal test of prompt framing vs. hard call cap:</strong> Test whether removing the "limited budget" wording (while keeping a silent 12-call cap) or adding an explicit minimum-exploration prompt eliminates the <code>cap12</code> call-aversion penalty on <code>qwen/qwen4-35b-a3b</code>.</li>
-        <li><strong>Trace-level search-strategy audit:</strong> Automatically classify candidate-pruning strategies in raw traces across <code>steps = 1</code> vs. <code>steps = 4</code> and verify why <code>qwen/qwen3.8-flash</code> avoids early stopping under <code>cap12</code> while <code>qwen/qwen4-35b-a3b</code> stops at 3 calls.</li>
-        <li><strong>Isomorphic second domain:</strong> Verify whether the <code>6.4×–8.5×</code> <code>b_ops / b_C</code> ratio, effort collapse, and tool sign-reversal paradox transfer to a non-code isomorphic task skin.</li>
-      </ul>
+      <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">4. Clean v2 Data-Collection Matrix (Stages 1–4)</h2>
+      <div class="overflow-x-auto text-xs">
+        <table>
+          <thead>
+            <tr class="text-left text-[var(--muted-foreground)]">
+              <th>Stage</th>
+              <th>Experimental Design</th>
+              <th>Models</th>
+              <th class="text-right">Planned Evals</th>
+            </tr>
+          </thead>
+          <tbody class="align-top">
+            <tr><td class="font-semibold">Stage 1</td><td>Clean 3-Knob Scaling Grid (No-Tool): <code>C ∈ {56, 210, 495, 2,002}</code> × <code>steps ∈ {1, 2, 3, 4}</code> × 15 tasks/cell</td><td>All 5 open-weights models</td><td class="text-right font-mono">1,200</td></tr>
+            <tr><td class="font-semibold">Stage 2</td><td>Standard Random <strong>No-Tool vs. Unlimited-Tool</strong> at <code>C = 495</code> &amp; <code>C = 2,002</code> (<code>steps = 2</code>)</td><td>4 strong models</td><td class="text-right font-mono">660</td></tr>
+            <tr><td class="font-semibold">Stage 3</td><td><strong>Trap 1 (Filtered Isolated Peak)</strong> + <strong>Trap 2 (Constructive Flat-Plateau Unlock)</strong>: No-Tool vs. Unlimited-Tool</td><td>4 strong models</td><td class="text-right font-mono">1,000</td></tr>
+            <tr><td class="font-semibold">Stage 4</td><td>Unfiltered Greedy Diagnostic (<code>n=10, k=4, s=2</code>, 80 tasks/model) + universal greedy-match analysis</td><td>All 5 open-weights models</td><td class="text-right font-mono">400</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- References -->
     <section id="sec-refs" class="space-y-2">
       <h2 class="text-xl font-bold border-b border-[var(--border)] pb-1">References (Selected — Full Bibliography in <code>paper/references.md</code>)</h2>
       <ol class="list-decimal pl-6 space-y-1 text-xs text-[var(--muted-foreground)]">
+        <li>Aggarwal, P., &amp; Welleck, S. (2025). <em>L1: Controlling How Long A Reasoning Model Thinks With Reinforcement Learning</em>. COLM 2025.</li>
         <li>Lin et al. (2025). <em>ZebraLogic: On the Scaling Limits of LLMs for Logical Reasoning</em>. ICML 2025. arXiv:2502.01100.</li>
+        <li>Muennighoff et al. (2025). <em>s1: Simple Test-Time Scaling</em>. EMNLP 2025.</li>
         <li>Richardson, Kearns, Moss, Wang-Maścianica, &amp; Koralus (2026). <em>Theory-Grounded Evaluation of Human-Like Fallacy Patterns in LLM Reasoning</em>. ICLR 2026. arXiv:2506.11128.</li>
         <li>Risko, E. F., &amp; Gilbert, S. J. (2016). <em>Cognitive Offloading</em>. Trends in Cognitive Sciences, 20(9):676–688.</li>
         <li>Shojaee et al. (2025). <em>The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity</em>. arXiv:2506.06941.</li>
@@ -420,21 +310,22 @@
     <!-- Appendix A: Choice Coupling / Greedy-Heuristic Diagnostic -->
     <section id="appendix-a" class="pt-6 border-t-2 border-[var(--border)] space-y-4">
       <div>
-        <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Appendix A · Follow-Up Diagnostic Analysis</div>
-        <h2 class="text-xl font-bold pb-1">Are LLMs Secretly Using a Greedy Heuristic? (Natural <code>choice_coupling</code> Analysis)</h2>
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Appendix A · Greedy-Heuristic Diagnostics</div>
+        <h2 class="text-xl font-bold pb-1">Are LLMs Secretly Using a Greedy Heuristic? (Universal + Unfiltered Analysis)</h2>
         <p class="text-sm text-[var(--muted-foreground)]">
-          Even when we generate purely random Python function-selection problems—without ever contriving "greedy" vs. "non-greedy" templates—every generated instance naturally has a well-defined greedy baseline (running sequential greedy from <code>(1, 1)</code>). Recording how well greedy performs on each random instance lets us test a sharp follow-up question in analysis: <em>are LLMs genuinely searching joint subsets, or silently falling back on a greedy heuristic?</em>
+          Every generated Python function-selection instance has an exact sequential-greedy baseline (running sequential greedy from <code>x = 1</code>). We log greedy-alignment metrics on <strong>every evaluation across all experimental blocks</strong> (both filtered and unfiltered) to separate genuine greedy fallback from non-greedy errors.
         </p>
       </div>
 
       <div class="example-card space-y-2 text-xs sm:text-sm">
-        <div class="font-bold">Post-Hoc Diagnostic Variables (Zero Extra Prompts Required)</div>
+        <div class="font-bold">Logged Greedy-Diagnostic Variables (Computed Automatically on Every Task)</div>
         <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm mb-0">
-          <li><strong><code>num_greedy_overrides</code> (integer in <code>0..k</code>):</strong> How many items in the sequential-greedy subset must be swapped out to reach the true optimal subset <code>S*</code>. (<code>0</code> = greedy happened to hit the exact optimum; <code>k</code> = greedy got every single item wrong.)</li>
-          <li><strong><code>greedy_regret</code> (continuous, ≥ 0):</strong> <code>(optimal_score − greedy_score) / (optimal_score − mean_score)</code>. Measures how far greedy falls short of optimal relative to a random choice.</li>
+          <li><strong><code>num_greedy_overrides</code> (integer in <code>0..k</code>):</strong> Number of items in the sequential-greedy subset that must be swapped out to reach <code>S*</code>.</li>
+          <li><strong><code>matches_seq_greedy</code> &amp; <code>matches_unary_greedy</code> (0/1):</strong> Whether the model's submitted subset exactly matches the sequential-greedy or unary-greedy pick.</li>
+          <li><strong><code>overlap_with_seq_greedy</code> vs. <code>overlap_with_opt</code> &amp; <code>closer_to_greedy_than_opt</code>:</strong> On wrong answers, measures whether the model's choice leans closer to the greedy subset than to the true optimum.</li>
         </ul>
-        <p class="text-xs text-[var(--muted-foreground)] pt-1 mb-0">
-          <strong>5-Model Empirical Result (N = 40 unfiltered random <code>n=10, k=4, s=2</code> tasks per model; see Figure 4B above):</strong> All three strong reasoning models show no degradation as greedy difficulty grows—<code>qwen4-35b-a3b</code> (<code>73% → 89% → 93% → 100%</code>), <code>qwen3.8-flash</code> (<code>100% → 89% → 80% → 100%</code>), and <code>deepseek-v4.1-flash</code> (<code>82% → 89% → 80% → 80%</code>). Only the weakest model, <code>openai/gpt-oss-20b</code>, drops monotonically across greedy overrides (<strong><code>27% → 11% → 13% → 0%</code></strong> exact; <code>0.76 → 0.71 → 0.70 → 0.60</code> percentile), consistent with falling back on a greedy heuristic.
+        <p class="text-xs text-[var(--muted-foreground)] pt-1 mb-0 italic">
+          [Clean v2 empirical results across all 5 models at <code>max_tokens = 65,536</code> pending Stage 1 &amp; Stage 4 data collection.]
         </p>
       </div>
     </section>

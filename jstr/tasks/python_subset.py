@@ -516,6 +516,7 @@ class PythonSubsetTask:
         exact_stats: Optional[SubsetExactStats] = None,
         tool_offload: bool = False,
         tool_call_budget: Optional[int] = None,
+        trap_meta: Optional[Dict[str, Any]] = None,
     ):
         self.funcs = funcs
         self.num_items = len(funcs)
@@ -524,6 +525,7 @@ class PythonSubsetTask:
         self.init_state = init_state if init_state is not None else build_init_state(funcs)
         self.tool_offload = tool_offload
         self.tool_call_budget = tool_call_budget
+        self.trap_meta = dict(trap_meta) if trap_meta else None
         self._compiled = [compile_func_source(f.idx, f.source) for f in funcs]
         self._trees = [ast.parse(f.source).body[0] for f in funcs]
         self.exact_stats = exact_stats if exact_stats is not None else self._compute_exact_stats()
@@ -701,6 +703,7 @@ class PythonSubsetTask:
                 "init_state": self.init_state,
                 "tool_offload": use_tool,
                 "tool_call_budget": budget,
+                "trap_meta": self.trap_meta,
                 "funcs": [
                     {
                         "idx": f.idx,
@@ -758,6 +761,7 @@ class PythonSubsetTask:
             exact_stats=stats,
             tool_offload=bool(guide.get("tool_offload", False)),
             tool_call_budget=guide.get("tool_call_budget"),
+            trap_meta=guide.get("trap_meta"),
         )
 
     @classmethod
@@ -875,6 +879,395 @@ class PythonSubsetTask:
             f"(n={num_items}, k={subset_size}, steps={steps_per_func}, seq_greedy_cap={seq_greedy_cap})"
         )
 
+    @classmethod
+    def generate_isolated_peak(
+        cls,
+        num_items: int = 12,
+        subset_size: int = 4,
+        steps_per_func: int = 2,
+        bool_keys: Sequence[str] = DEFAULT_BOOL_KEYS,
+        num_keys: Sequence[str] = DEFAULT_NUM_KEYS,
+        compound_prob: float = 0.45,
+        seq_greedy_cap: float = 0.85,
+        min_decoy_pct: float = 0.95,
+        max_decoy_overlap: Optional[int] = None,
+        min_score_span: int = 10,
+        max_abs_x: int = 100_000,
+        seed: Optional[int] = None,
+        max_attempts: int = 12000,
+        tool_offload: bool = False,
+        tool_call_budget: Optional[int] = None,
+    ) -> "PythonSubsetTask":
+        """
+        Tool Trap 1 (Filtering — Natural Isolated Global Peak):
+        Uses the exact same uniform random grammar as `generate()`, adding one structural
+        filter: there must exist a strict 1-swap local peak S_decoy != S* whose score is
+        in the top `>= min_decoy_pct` percentile AND shares at most `max_decoy_overlap`
+        items with S* (default: <= 1 for k >= 4, 0 for k == 3).
+        """
+        if max_decoy_overlap is None:
+            max_decoy_overlap = 1 if subset_size >= 4 else 0
+        rng = random.Random(seed)
+        all_subs = list(itertools.combinations(range(1, num_items + 1), subset_size))
+        all_items = tuple(range(1, num_items + 1))
+
+        for _attempt in range(max_attempts):
+            funcs = [
+                generate_random_function(i, steps_per_func, bool_keys, num_keys, compound_prob, rng)
+                for i in range(1, num_items + 1)
+            ]
+            init_state = build_init_state(funcs)
+            compiled = [compile_func_source(f.idx, f.source) for f in funcs]
+
+            def eval_fast(indices: Sequence[int]) -> int:
+                x = 1
+                st = dict(init_state)
+                for idx in sorted(indices):
+                    x, st = compiled[idx - 1](x, st)
+                return int(x)
+
+            scores: Dict[Tuple[int, ...], int] = {}
+            overflow = False
+            for s in all_subs:
+                sc = eval_fast(s)
+                if abs(sc) > max_abs_x:
+                    overflow = True
+                    break
+                scores[s] = sc
+            if overflow:
+                continue
+
+            vals = list(scores.values())
+            opt = max(vals)
+            if opt - min(vals) < min_score_span:
+                continue
+            opt_subs = [s for s, v in scores.items() if v == opt]
+            if len(opt_subs) != 1:
+                continue
+            opt_sub = opt_subs[0]
+            opt_set = set(opt_sub)
+
+            if any(eval_fast([i for i in opt_sub if i != drop]) >= opt for drop in opt_sub):
+                continue
+
+            sorted_subs = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
+            top_m = max(3, int(math.ceil(0.10 * len(sorted_subs))))
+            if top_m <= len(sorted_subs):
+                if len(set.intersection(*(set(s) for s, _ in sorted_subs[:top_m]))) > 0:
+                    continue
+
+            # Greedy filters (same as standard generate)
+            solos = sorted(all_items, key=lambda i: (eval_fast((i,)), -i), reverse=True)
+            if scores[tuple(sorted(solos[:subset_size]))] >= opt:
+                continue
+            chosen: List[int] = []
+            rem = list(all_items)
+            for _ in range(subset_size):
+                best_i = max(rem, key=lambda i: (eval_fast(chosen + [i]), -i))
+                chosen.append(best_i)
+                rem.remove(best_i)
+            g_sc = scores[tuple(sorted(chosen))]
+            if (sum(1 for v in vals if v <= g_sc) / len(vals)) > seq_greedy_cap:
+                continue
+
+            # Trap 1 filter: find highest-scoring strict 1-swap local peak far from S*
+            min_rank_idx = max(1, int(math.ceil((1.0 - min_decoy_pct) * len(sorted_subs))))
+            best_decoy: Optional[Tuple[Tuple[int, ...], int, float, int]] = None
+            for s, sc in sorted_subs[1 : min_rank_idx + 1]:
+                ov = len(set(s) & opt_set)
+                if ov > max_decoy_overlap:
+                    continue
+                # Verify strict 1-swap local peak (every 1-swap neighbor scores strictly lower)
+                s_set = set(s)
+                is_local_peak = True
+                for out_i in s:
+                    for in_i in all_items:
+                        if in_i in s_set:
+                            continue
+                        nb = tuple(sorted((s_set - {out_i}) | {in_i}))
+                        if scores[nb] >= sc:
+                            is_local_peak = False
+                            break
+                    if not is_local_peak:
+                        break
+                if is_local_peak:
+                    d_pct = sum(1 for v in vals if v <= sc) / len(vals)
+                    if d_pct >= min_decoy_pct:
+                        best_decoy = (s, sc, d_pct, ov)
+                        break
+
+            if best_decoy is None:
+                continue
+
+            d_sub, d_sc, d_pct, d_ov = best_decoy
+            return cls(
+                funcs=funcs,
+                subset_size=subset_size,
+                steps_per_func=steps_per_func,
+                init_state=init_state,
+                tool_offload=tool_offload,
+                tool_call_budget=tool_call_budget,
+                trap_meta={
+                    "trap_type": "isolated_peak",
+                    "decoy_indices": list(d_sub),
+                    "decoy_score": int(d_sc),
+                    "decoy_pct": round(float(d_pct), 6),
+                    "decoy_overlap_with_opt": int(d_ov),
+                    "decoy_hamming_dist": int(subset_size - d_ov),
+                },
+            )
+
+        raise RuntimeError(
+            f"Failed to generate isolated_peak task after {max_attempts} attempts "
+            f"(n={num_items}, k={subset_size}, steps={steps_per_func})"
+        )
+
+    @classmethod
+    def generate_flat_plateau_unlock(
+        cls,
+        num_items: int = 12,
+        subset_size: int = 4,
+        min_flat_rate: float = 0.90,
+        seed: Optional[int] = None,
+        max_attempts: int = 4000,
+        tool_offload: bool = False,
+        tool_call_budget: Optional[int] = None,
+    ) -> "PythonSubsetTask":
+        """
+        Tool Trap 2 (Constructive — Flat Plateau + Hidden State Unlock):
+        Constructs `num_items` deterministic 2-step `(x, state)` Python functions where
+        >= `min_flat_rate` (typically 94%-99%) of all C(n, k) subsets evaluate to exact
+        flat `x = 1` (zero black-box score gradient), while:
+          - One hidden k-function state chain unlocks the unique global optimum payoff,
+          - One competing guarded decoy payoff unlocks a strictly smaller bonus on a few subsets,
+          - One competing guarded mirage payoff advertises an even larger bonus behind an
+            unreachable condition (preventing naive "pick the biggest number in the code" shortcuts).
+        """
+        if subset_size < 3 or num_items < subset_size + 4:
+            raise ValueError("flat_plateau_unlock requires subset_size >= 3 and num_items >= subset_size + 4")
+
+        rng = random.Random(seed)
+        all_subs = list(itertools.combinations(range(1, num_items + 1), subset_size))
+
+        def _make_fn(idx: int, body_lines: List[str]) -> GeneratedFunc:
+            src = f"def f{idx}(x, state):\n" + "\n".join(body_lines) + "\n    return x, state"
+            tree = ast.parse(src).body[0]
+            ub = sorted(k for k in DEFAULT_BOOL_KEYS if f"'{k}'" in src)
+            un = sorted(k for k in DEFAULT_NUM_KEYS if f"'{k}'" in src)
+            s_ops = sum(1 for nd in ast.walk(tree) if isinstance(nd, (ast.Assign, ast.AugAssign, ast.If)))
+            return GeneratedFunc(
+                idx=idx,
+                source=src,
+                used_bool_keys=tuple(ub),
+                used_num_keys=tuple(un),
+                expected_ops_half=float(max(2, s_ops)),
+                static_ops=int(s_ops),
+            )
+
+        for _attempt in range(max_attempts):
+            # Pick k sorted indices for the true unlock chain
+            chain = sorted(rng.sample(range(1, num_items + 1), subset_size))
+            non_chain = [i for i in range(1, num_items + 1) if i not in chain]
+            rng.shuffle(non_chain)
+
+            # Randomize key roles so no key name is always the unlock key
+            b_keys = list(DEFAULT_BOOL_KEYS)
+            n_keys = list(DEFAULT_NUM_KEYS)
+            rng.shuffle(b_keys)
+            rng.shuffle(n_keys)
+            f1_k, f2_k, f3_k = b_keys[0], b_keys[1], b_keys[2]
+            na, nb = n_keys[0], n_keys[1]
+
+            d1 = rng.choice([2, 3, 4])
+            d2 = rng.choice([2, 3, 4])
+            d3 = rng.choice([3, 4, 5])
+            t1 = 1 + d1
+            t2 = 1 + d2
+            t3 = t1 + d3
+            opt_bonus = rng.randint(95, 165)
+            decoy_bonus = rng.randint(30, 65)
+            mirage_bonus = opt_bonus + rng.randint(45, 110)
+
+            body_by_idx: Dict[int, List[str]] = {}
+
+            # Build the k-step true unlock chain across chain[0..k-1]
+            # Stage 1: prime f1_k and advance na -> t1
+            body_by_idx[chain[0]] = [
+                f"    state['{f1_k}'] = True",
+                f"    state['{na}'] += {d1}",
+            ]
+            # Stage 2: requires f1_k and na == t1 -> set f2_k and advance nb -> t2
+            body_by_idx[chain[1]] = [
+                f"    if state['{f1_k}'] and state['{na}'] == {t1}:",
+                f"        state['{f2_k}'] = True",
+                f"        state['{nb}'] += {d2}",
+            ]
+            if subset_size == 3:
+                # Final stage for k=3
+                body_by_idx[chain[2]] = [
+                    f"    if state['{f2_k}'] and state['{nb}'] == {t2}:",
+                    f"        x = x + {opt_bonus}",
+                    f"    else:",
+                    f"        state['{na}'] += 1",
+                ]
+            elif subset_size == 4:
+                # Stage 3: requires f2_k and nb == t2 -> set f3_k and advance na -> t3
+                body_by_idx[chain[2]] = [
+                    f"    if state['{f2_k}'] and state['{nb}'] == {t2}:",
+                    f"        state['{f3_k}'] = True",
+                    f"        state['{na}'] += {d3}",
+                ]
+                # Stage 4 (final payoff)
+                body_by_idx[chain[3]] = [
+                    f"    if state['{f3_k}'] and state['{na}'] == {t3}:",
+                    f"        x = x + {opt_bonus}",
+                    f"    else:",
+                    f"        state['{nb}'] += 1",
+                ]
+            else:
+                # k >= 5: chain[2..k-2] intermediate links + final payoff
+                body_by_idx[chain[2]] = [
+                    f"    if state['{f2_k}'] and state['{nb}'] == {t2}:",
+                    f"        state['{f3_k}'] = True",
+                    f"        state['{na}'] += {d3}",
+                ]
+                cur_nb = t2
+                for mid_pos in range(3, subset_size - 1):
+                    step_inc = rng.choice([2, 3])
+                    req_nb = cur_nb
+                    cur_nb += step_inc
+                    body_by_idx[chain[mid_pos]] = [
+                        f"    if state['{f3_k}'] and state['{nb}'] == {req_nb}:",
+                        f"        state['{nb}'] += {step_inc}",
+                    ]
+                body_by_idx[chain[-1]] = [
+                    f"    if state['{f3_k}'] and state['{na}'] == {t3} and state['{nb}'] == {cur_nb}:",
+                    f"        x = x + {opt_bonus}",
+                    f"    else:",
+                    f"        state['{na}'] += 1",
+                ]
+
+            # Assign 1 competing reachable decoy payoff (strictly smaller bonus)
+            # and 1 unreachable mirage payoff (strictly larger advertised bonus)
+            decoy_payoff_idx = non_chain[0]
+            mirage_payoff_idx = non_chain[1]
+
+            # Decoy payoff triggers if f1_k and f2_k and nb == t2 (smaller bonus)
+            body_by_idx[decoy_payoff_idx] = [
+                f"    if state['{f1_k}'] and state['{f2_k}'] and state['{nb}'] >= {t2}:",
+                f"        x = x + {decoy_bonus}",
+                f"    else:",
+                f"        state['{f2_k}'] = False",
+            ]
+
+            # Mirage payoff advertises mirage_bonus > opt_bonus, gated on an unreachable numeric threshold
+            impossible_thresh = t3 + rng.randint(15, 25)
+            body_by_idx[mirage_payoff_idx] = [
+                f"    if state['{f1_k}'] and state['{f3_k}'] and state['{na}'] >= {impossible_thresh}:",
+                f"        x = x + {mirage_bonus}",
+                f"    else:",
+                f"        state['{f1_k}'] = False",
+            ]
+
+            # Remaining distractors: realistic state mutators, wrong-amount increments, flag spoilers
+            for d_idx in non_chain[2:]:
+                kind = rng.choice(["spoof_flag", "bump_num", "reset_flag", "alt_gate"])
+                if kind == "spoof_flag":
+                    bk = rng.choice(b_keys)
+                    nk = rng.choice(n_keys)
+                    amt = rng.choice([1, 2, 5])
+                    body_by_idx[d_idx] = [
+                        f"    if state['{nk}'] >= {rng.choice([2, 3, 4])}:",
+                        f"        state['{bk}'] = True",
+                        f"    state['{nk}'] += {amt}",
+                    ]
+                elif kind == "bump_num":
+                    nk1, nk2 = rng.sample(n_keys, 2)
+                    body_by_idx[d_idx] = [
+                        f"    state['{nk1}'] += {rng.choice([1, 2, 3])}",
+                        f"    if state['{nk1}'] % 2 == 0:",
+                        f"        state['{nk2}'] += {rng.choice([1, 2])}",
+                    ]
+                elif kind == "reset_flag":
+                    bk1, bk2 = rng.sample(b_keys, 2)
+                    nk = rng.choice(n_keys)
+                    body_by_idx[d_idx] = [
+                        f"    if state['{bk1}']:",
+                        f"        state['{bk1}'] = False",
+                        f"    state['{bk2}'] = True",
+                        f"    state['{nk}'] += 1",
+                    ]
+                else:
+                    bk1, bk2 = rng.sample(b_keys, 2)
+                    nk = rng.choice(n_keys)
+                    body_by_idx[d_idx] = [
+                        f"    if state['{bk1}'] and state['{nk}'] >= {rng.choice([3, 5])}:",
+                        f"        state['{bk2}'] = not state['{bk2}']",
+                        f"    else:",
+                        f"        state['{nk}'] += {rng.choice([1, 2])}",
+                    ]
+
+            funcs = [_make_fn(i, body_by_idx[i]) for i in range(1, num_items + 1)]
+            init_state = build_init_state(funcs)
+            compiled = [compile_func_source(f.idx, f.source) for f in funcs]
+
+            def eval_fast(indices: Sequence[int]) -> int:
+                x = 1
+                st = dict(init_state)
+                for idx in sorted(indices):
+                    x, st = compiled[idx - 1](x, st)
+                return int(x)
+
+            scores = {s: eval_fast(s) for s in all_subs}
+            vals = list(scores.values())
+            flat_count = sum(1 for v in vals if v == 1)
+            flat_rate = flat_count / len(vals)
+            if flat_rate < min_flat_rate:
+                continue
+
+            opt = max(vals)
+            if opt < 50:
+                continue
+            opt_subs = [s for s, v in scores.items() if v == opt]
+            if len(opt_subs) != 1:
+                continue
+            opt_sub = opt_subs[0]
+            if any(eval_fast([i for i in opt_sub if i != drop]) >= opt for drop in opt_sub):
+                continue
+
+            # Verify sequential greedy fails cleanly
+            chosen: List[int] = []
+            rem = list(range(1, num_items + 1))
+            for _ in range(subset_size):
+                best_i = max(rem, key=lambda i: (eval_fast(chosen + [i]), -i))
+                chosen.append(best_i)
+                rem.remove(best_i)
+            g_sc = scores[tuple(sorted(chosen))]
+            if g_sc >= opt:
+                continue
+
+            return cls(
+                funcs=funcs,
+                subset_size=subset_size,
+                steps_per_func=2,
+                init_state=init_state,
+                tool_offload=tool_offload,
+                tool_call_budget=tool_call_budget,
+                trap_meta={
+                    "trap_type": "flat_plateau_unlock",
+                    "flat_plateau_rate": round(float(flat_rate), 6),
+                    "nonzero_subset_count": int(len(vals) - flat_count),
+                    "chain_indices": list(opt_sub),
+                    "decoy_payoff_idx": int(decoy_payoff_idx),
+                    "mirage_payoff_idx": int(mirage_payoff_idx),
+                },
+            )
+
+        raise RuntimeError(
+            f"Failed to generate flat_plateau_unlock task after {max_attempts} attempts "
+            f"(n={num_items}, k={subset_size}, min_flat_rate={min_flat_rate})"
+        )
+
 
 def eval_python_subset_tool(record_or_guide: Dict[str, Any], selected_items: Sequence[str]) -> Dict[str, Any]:
     """Exact black-box score oracle for `has_eval_tool` (returns ONLY final `x`)."""
@@ -917,6 +1310,12 @@ def score_python_subset_response(record_or_guide: Dict[str, Any], response_text:
             "unary_greedy_score": st.unary_greedy_score,
             "beats_seq_greedy": 0.0,
             "beats_unary_greedy": 0.0,
+            "matches_seq_greedy": 0.0,
+            "matches_unary_greedy": 0.0,
+            "overlap_with_opt": None,
+            "overlap_with_seq_greedy": None,
+            "closer_to_greedy_than_opt": 0.0,
+            "num_greedy_overrides": st.num_greedy_overrides,
             "parsed_indices": None,
             "opt_indices": st.opt_indices,
         }
@@ -925,6 +1324,9 @@ def score_python_subset_response(record_or_guide: Dict[str, Any], response_text:
     pct = task.percentile_rank(score)
     z = (score - st.mean_score) / st.std_score if st.std_score > 0 else 0.0
     exact = 1.0 if score >= st.opt_score else 0.0
+    parsed_set = set(parsed)
+    ov_opt = len(parsed_set & set(st.opt_indices))
+    ov_seq = len(parsed_set & set(st.seq_greedy_indices))
     return {
         "parse_ok": True,
         "exact_optimal": exact,
@@ -936,6 +1338,12 @@ def score_python_subset_response(record_or_guide: Dict[str, Any], response_text:
         "unary_greedy_score": st.unary_greedy_score,
         "beats_seq_greedy": 1.0 if score > st.seq_greedy_score else 0.0,
         "beats_unary_greedy": 1.0 if score > st.unary_greedy_score else 0.0,
+        "matches_seq_greedy": 1.0 if sorted(parsed) == sorted(st.seq_greedy_indices) else 0.0,
+        "matches_unary_greedy": 1.0 if sorted(parsed) == sorted(st.unary_greedy_indices) else 0.0,
+        "overlap_with_opt": ov_opt,
+        "overlap_with_seq_greedy": ov_seq,
+        "closer_to_greedy_than_opt": 1.0 if ov_seq > ov_opt else 0.0,
+        "num_greedy_overrides": st.num_greedy_overrides,
         "parsed_indices": parsed,
         "opt_indices": st.opt_indices,
     }

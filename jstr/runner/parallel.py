@@ -27,6 +27,8 @@ from requests.adapters import HTTPAdapter
 
 from jstr.runner.openrouter import (
     BudgetTracker,
+    DEFAULT_FORCED_FALLBACK_TOKENS,
+    STANDARD_REASONING_MAX_TOKENS,
     call_openrouter_chat,
     evaluate_informed_budget,
     evaluate_prefix_truncation,
@@ -124,10 +126,11 @@ class ParallelJob:
     model: str
     record: Dict[str, Any]
     regime: str = "reasoning"
-    reasoning_budget: Optional[int] = 16000
+    reasoning_budget: Optional[int] = None
     reasoning_effort: Optional[str] = None
-    max_tokens: int = 20000
+    max_tokens: int = STANDARD_REASONING_MAX_TOKENS
     max_tool_turns: int = 10
+    forced_fallback_tokens: int = DEFAULT_FORCED_FALLBACK_TOKENS
     target_tokens: Optional[int] = None
     base_result: Optional[Dict[str, Any]] = None
     meta: Dict[str, Any] = field(default_factory=dict)
@@ -223,6 +226,7 @@ class ParallelRunner:
                 reasoning_effort=job.reasoning_effort,
                 max_tokens=job.max_tokens,
                 max_tool_turns=job.max_tool_turns,
+                forced_fallback_tokens=job.forced_fallback_tokens,
                 chat_fn=self._pooled_chat,
             )
         if job.kind == "silent_prefix":
@@ -371,8 +375,9 @@ def run_study_dag(
     model: str,
     max_budget_usd: float = 10.0,
     max_workers: int = 24,
-    max_tokens: int = 20000,
-    reasoning_budget: Optional[int] = 16000,
+    max_tokens: int = STANDARD_REASONING_MAX_TOKENS,
+    reasoning_budget: Optional[int] = None,
+    reasoning_effort: Optional[str] = None,
     paired_id_prefixes: Sequence[str] = ("q4_n10_k4_s2_", "q4_n12_k4_s2_", "q4_n14_k5_s2_"),
     silent_prefix_ts: Sequence[int] = (0, 500, 1000, 2000, 4000, 8000),
     informed_budget_ts: Sequence[int] = (500, 1000, 2000, 4000),
@@ -415,6 +420,7 @@ def run_study_dag(
                 record=rec,
                 regime="reasoning",
                 reasoning_budget=reasoning_budget,
+                reasoning_effort=reasoning_effort,
                 max_tokens=max_tokens,
                 meta={"spawn_silent": sl == "core_grid" and str(rec["id"]).startswith(paired_prefixes)},
             )

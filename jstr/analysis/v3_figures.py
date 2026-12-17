@@ -38,149 +38,225 @@ def _load_jsonl(fn: str) -> List[Dict[str, Any]]:
 
 
 def make_fig1_task_and_protocol(out: Path) -> None:
-    """Clean 2-panel visual schematic of the Binary 2^n task and Protocol B budget split."""
+    """Section 2 visual: n=6 Python functions with ON/OFF toggles, greyed OFF cards, and zero-crossing top-to-bottom (x, state) flow."""
     plt.rcParams.update({"font.size": 9.0})
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 4.4), gridspec_kw={"width_ratios": [1.12, 1.0]})
+    fig, ax = plt.subplots(figsize=(11.8, 7.8))
+    ax.set_xlim(0, 12.2)
+    ax.set_ylim(-0.45, 9.75)
+    ax.axis("off")
 
-    # Panel A: Binary 2^n Task Pipeline
-    ax1.set_xlim(0, 10)
-    ax1.set_ylim(0, 5.2)
-    ax1.axis("off")
-    ax1.set_title("A. Binary 2ⁿ Python Subset Selection Task", fontsize=10.5, fontweight="bold", pad=8)
-
-    def box(ax, x, y, w, h, title, body, fc, ec, title_col="#0f172a"):
-        rect = patches.FancyBboxPatch(
-            (x, y), w, h, boxstyle="round,pad=0.12,rounding_size=0.16", facecolor=fc, edgecolor=ec, lw=1.6
-        )
-        ax.add_patch(rect)
-        ax.text(x + w / 2, y + h - 0.32, title, ha="center", va="top", fontsize=8.8, fontweight="bold", color=title_col)
-        ax.text(x + w / 2, y + h / 2 - 0.18, body, ha="center", va="center", fontsize=7.8, color="#334155", linespacing=1.35)
-
-    box(
-        ax1, 0.15, 2.75, 2.75, 2.0,
-        "1. Candidate Pool (n)",
-        "f1(x, state) ... fn(x, state)\nRandom AST branches,\nmodulo, flags (no loops)\nDepth = steps_per_func",
-        "#eff6ff", "#3b82f6", "#1d4ed8",
-    )
-    box(
-        ax1, 3.55, 2.75, 2.75, 2.0,
-        "2. Pick Any Subset S",
-        "Binary choice per function:\ninclude or omit (0..n)\n2ⁿ possible subsets\n(128 to 16,384)",
-        "#fef3c7", "#f59e0b", "#b45309",
-    )
-    box(
-        ax1, 6.95, 2.75, 2.85, 2.0,
-        "3. Apply in Order",
-        "Start: x = 1, state = {...}\nRun chosen f_i in ascending\nindex order once.\nscore(S) = x − len(S)",
-        "#ecfdf5", "#10b981", "#047857",
-    )
-    # Arrows between top boxes
-    for x0, x1 in [(2.95, 3.50), (6.35, 6.90)]:
-        ax1.annotate("", xy=(x1, 3.75), xytext=(x0, 3.75), arrowprops=dict(arrowstyle="->", lw=1.8, color="#475569"))
-
-    # Bottom callout: 2 knobs
-    box(
-        ax1, 0.15, 0.35, 4.55, 1.85,
-        "Knob 1: Search-Space Size (2ⁿ)",
-        "n ∈ {7, 8, 10, 12, 14}  →  128 to 16,384 subsets\nUnique interior optimum S* (1-bit flips strictly worse)\nGreedy baseline fails cleanly",
-        "#f8fafc", "#94a3b8", "#0f172a",
-    )
-    box(
-        ax1, 5.10, 0.35, 4.70, 1.85,
-        "Knob 2: Per-Candidate Depth (Eval)",
-        "steps_per_func ∈ {1, 2, 4, 6}\nMeasured by mean executed AST ops/subset\n(10.5 to 128.8 ops; untaken branches skipped)",
-        "#f8fafc", "#94a3b8", "#0f172a",
+    ax.text(
+        6.1, 9.52,
+        "Binary 2ⁿ Subset Selection (n = 6 example, 2⁶ = 64 subsets): Pick S = {f1, f3, f5}",
+        ha="center", va="center", fontsize=11.4, fontweight="bold", color="#0f172a",
     )
 
-    # Panel B: Protocol A vs Protocol B (shared B-token budget bar)
-    ax2.set_xlim(0, 10)
-    ax2.set_ylim(0, 5.2)
-    ax2.axis("off")
-    ax2.set_title("B. Protocol B: Fixed Budget B Shared by Thinking & Tool Outputs", fontsize=10.5, fontweight="bold", pad=8)
+    # Column headers
+    ax.text(0.85, 8.88, "Toggle", ha="center", va="center", fontsize=8.8, fontweight="bold", color="#475569")
+    ax.text(9.75, 8.88, "Live (x, state) Flow", ha="center", va="center", fontsize=8.8, fontweight="bold", color="#475569")
 
-    ax2.text(
-        0.15, 4.78,
-        "Prompt gives 1 neutral example + explicit math:  max evals M = B / cost_per_eval < 2ⁿ  (brute force impossible)",
-        fontsize=7.7, color="#334155", style="italic",
+    # Initial state pill directly above f1
+    card_x, card_w = 1.60, 5.55
+    card_cx = card_x + card_w / 2
+    flow_x = 9.75
+    init_pill = patches.FancyBboxPatch(
+        (card_cx - 2.35, 8.55), 4.70, 0.56, boxstyle="round,pad=0.06,rounding_size=0.18",
+        facecolor="#e0f2fe", edgecolor="#0284c7", lw=1.6,
+    )
+    ax.add_patch(init_pill)
+    ax.text(
+        card_cx, 8.83,
+        "Start:  x = 1,  state = {'a': 1, 'p': False}",
+        ha="center", va="center", fontsize=8.3, fontweight="bold", color="#0c4a6e", family="monospace",
     )
 
-    bar_rows = [
-        (3.65, "No-Tool", 8.0, 0.0, "#475569", "#cbd5e1", "100% thinking tokens (hand-trace & static analysis)"),
-        (2.55, "Tool Terse\n(~103t/call)", 7.75, 0.25, "#10b981", "#059669", "Cheap tool: ~72 calls leave ~98% of budget for thinking"),
-        (1.45, "Tool Medium\n(~450t/call)", 4.6, 3.4, "#f59e0b", "#b45309", "Mid-price trap: ~13 calls eat ~40–60% of budget in junk output"),
-        (0.35, "Tool Verbose\n(~913t/call)", 7.0, 1.0, "#ef4444", "#991b1b", "Visibly expensive: model declines tool on 78% of runs & thinks"),
+    # Real verified seed=104 n=6 functions
+    items = [
+        ("f1", True,  'def f1(x, state):\n    state["a"] = state["a"] + 4\n    return (x, state)'),
+        ("f2", False, 'def f2(x, state):\n    if state["p"]: x = x + 6\n    return (x, state)'),
+        ("f3", True,  'def f3(x, state):\n    if state["a"] >= 5: x = x + state["a"] * 2\n    else: state["p"] = True\n    return (x, state)'),
+        ("f4", False, 'def f4(x, state):\n    state["a"] = state["a"] + 2\n    return (x, state)'),
+        ("f5", True,  'def f5(x, state):\n    if x % 2 == 1: x = x + state["a"]\n    return (x, state)'),
+        ("f6", False, 'def f6(x, state):\n    if x % 3 == 2: x = x + 7\n    return (x, state)'),
     ]
-    for y, lbl, w_think, w_tool, c_think, c_tool, desc in bar_rows:
-        ax2.text(0.10, y + 0.33, lbl, ha="left", va="center", fontsize=8.1, fontweight="bold", color="#0f172a")
-        x0 = 2.0
-        if w_think > 0:
-            ax2.add_patch(patches.Rectangle((x0, y + 0.14), w_think, 0.44, facecolor=c_think, edgecolor="#1e293b", lw=0.8, alpha=0.88))
-        if w_tool > 0:
-            ax2.add_patch(patches.Rectangle((x0 + w_think, y + 0.14), w_tool, 0.44, facecolor=c_tool, edgecolor="#1e293b", lw=0.8, hatch="///", alpha=0.75))
-        ax2.text(x0, y - 0.10, desc, ha="left", va="center", fontsize=7.3, color="#475569")
 
-    # Legend patches for Panel B
-    ax2.add_patch(patches.Rectangle((2.0, 4.30), 0.38, 0.22, facecolor="#475569", edgecolor="#1e293b", lw=0.7))
-    ax2.text(2.48, 4.41, "Thinking + call tokens", va="center", fontsize=7.7, color="#0f172a")
-    ax2.add_patch(patches.Rectangle((5.4, 4.30), 0.38, 0.22, facecolor="#b45309", edgecolor="#1e293b", lw=0.7, hatch="///", alpha=0.75))
-    ax2.text(5.88, 4.41, "Tool-output tokens (pure overhead)", va="center", fontsize=7.7, color="#0f172a")
+    ys = [7.46, 6.20, 4.86, 3.52, 2.26, 1.00]
+    heights = [0.96, 0.88, 1.12, 0.88, 0.96, 0.88]
 
-    fig.tight_layout(w_pad=1.6)
+    def draw_toggle(ax, cx, cy, is_on):
+        tw, th = 0.88, 0.40
+        pill = patches.FancyBboxPatch(
+            (cx - tw / 2, cy - th / 2), tw, th,
+            boxstyle="round,pad=0.02,rounding_size=0.20",
+            facecolor="#10b981" if is_on else "#cbd5e1",
+            edgecolor="#047857" if is_on else "#94a3b8",
+            lw=1.3,
+        )
+        ax.add_patch(pill)
+        knob_x = (cx + tw / 2 - 0.20) if is_on else (cx - tw / 2 + 0.20)
+        ax.add_patch(patches.Circle((knob_x, cy), 0.155, facecolor="white", edgecolor="#475569", lw=0.8, zorder=5))
+        lbl = "ON" if is_on else "OFF"
+        lbl_x = (cx - 0.14) if is_on else (cx + 0.14)
+        ax.text(lbl_x, cy, lbl, ha="center", va="center", fontsize=7.0, fontweight="bold",
+                color="white" if is_on else "#475569", zorder=6)
+
+    for (fname, is_on, code), yc, h in zip(items, ys, heights):
+        draw_toggle(ax, 0.85, yc, is_on)
+        card = patches.FancyBboxPatch(
+            (card_x, yc - h / 2), card_w, h,
+            boxstyle="round,pad=0.05,rounding_size=0.14",
+            facecolor="#f0fdf4" if is_on else "#f1f5f9",
+            edgecolor="#10b981" if is_on else "#cbd5e1",
+            lw=1.7 if is_on else 1.0,
+            alpha=1.0 if is_on else 0.72,
+        )
+        ax.add_patch(card)
+        ax.text(
+            card_x + 0.18, yc, code,
+            ha="left", va="center", fontsize=7.5, family="monospace",
+            color="#0f172a" if is_on else "#94a3b8",
+            linespacing=1.30,
+        )
+        if not is_on:
+            ax.text(
+                card_x + card_w - 0.14, yc + h / 2 - 0.16, "SKIPPED",
+                ha="right", va="top", fontsize=6.8, fontweight="bold", color="#94a3b8",
+            )
+
+    # State-transition pills placed cleanly in the right lane AT THE SKIPPED ROWS (zero overlap!)
+    state_pills = [
+        (ys[1], "After f1:  x = 1, a = 5, p = False", "primes a >= 5"),
+        (ys[3], "After f3:  x = 11, a = 5, p = False", "a >= 5 fires (+10)"),
+        (ys[5], "After f5:  x = 16, a = 5, p = False", "x = 11 is odd (+5)"),
+    ]
+    pill_w, pill_h = 4.20, 0.76
+    for py, main_txt, sub_txt in state_pills:
+        st_box = patches.FancyBboxPatch(
+            (flow_x - pill_w / 2, py - pill_h / 2), pill_w, pill_h,
+            boxstyle="round,pad=0.05,rounding_size=0.15",
+            facecolor="#ffffff", edgecolor="#059669", lw=1.5,
+        )
+        ax.add_patch(st_box)
+        ax.text(flow_x, py + 0.13, main_txt, ha="center", va="center",
+                fontsize=7.6, fontweight="bold", color="#065f46", family="monospace")
+        ax.text(flow_x, py - 0.16, sub_txt, ha="center", va="center",
+                fontsize=7.4, style="italic", color="#475569")
+
+    card_right = card_x + card_w + 0.06
+    # 1. Start pill straight down into top of f1
+    ax.annotate(
+        "", xy=(card_cx, ys[0] + heights[0] / 2 + 0.06), xytext=(card_cx, 8.51),
+        arrowprops=dict(arrowstyle="-|>", lw=2.2, color="#0284c7"),
+    )
+    # 2. f1 right -> down into State1 (bypassing f2) -> left into f3 right
+    ax.annotate(
+        "", xy=(flow_x, ys[1] + pill_h / 2 + 0.05), xytext=(card_right, ys[0]),
+        arrowprops=dict(arrowstyle="-|>", lw=2.1, color="#059669", connectionstyle="angle,angleA=0,angleB=90,rad=10"),
+    )
+    ax.annotate(
+        "", xy=(card_right, ys[2] + 0.15), xytext=(flow_x, ys[1] - pill_h / 2 - 0.05),
+        arrowprops=dict(arrowstyle="-|>", lw=2.1, color="#059669", connectionstyle="angle,angleA=-90,angleB=0,rad=10"),
+    )
+    # 3. f3 right -> down into State2 (bypassing f4) -> left into f5 right
+    ax.annotate(
+        "", xy=(flow_x, ys[3] + pill_h / 2 + 0.05), xytext=(card_right, ys[2] - 0.15),
+        arrowprops=dict(arrowstyle="-|>", lw=2.1, color="#059669", connectionstyle="angle,angleA=0,angleB=90,rad=10"),
+    )
+    ax.annotate(
+        "", xy=(card_right, ys[4] + 0.15), xytext=(flow_x, ys[3] - pill_h / 2 - 0.05),
+        arrowprops=dict(arrowstyle="-|>", lw=2.1, color="#059669", connectionstyle="angle,angleA=-90,angleB=0,rad=10"),
+    )
+    # 4. f5 right -> down into State3 (bypassing f6) -> straight down into Final Score pill
+    ax.annotate(
+        "", xy=(flow_x, ys[5] + pill_h / 2 + 0.05), xytext=(card_right, ys[4] - 0.15),
+        arrowprops=dict(arrowstyle="-|>", lw=2.1, color="#059669", connectionstyle="angle,angleA=0,angleB=90,rad=10"),
+    )
+
+    final_pill = patches.FancyBboxPatch(
+        (flow_x - pill_w / 2, -0.32), pill_w, 0.68, boxstyle="round,pad=0.06,rounding_size=0.18",
+        facecolor="#dcfce7", edgecolor="#15803d", lw=1.8,
+    )
+    ax.add_patch(final_pill)
+    ax.text(
+        flow_x, 0.02,
+        "Final score = x − len(S) = 16 − 3 = 13",
+        ha="center", va="center", fontsize=8.4, fontweight="bold", color="#14532d", family="monospace",
+    )
+    ax.annotate(
+        "", xy=(flow_x, 0.42), xytext=(flow_x, ys[5] - pill_h / 2 - 0.05),
+        arrowprops=dict(arrowstyle="-|>", lw=2.2, color="#15803d"),
+    )
+
+    ax.text(
+        card_x, 0.02,
+        "Two orthogonal knobs:  pool size n (2ⁿ subsets)  &  function depth s (statements per function).",
+        ha="left", va="center", fontsize=8.0, color="#475569", style="italic",
+    )
+
+    fig.tight_layout()
     fig.savefig(out / "v3_fig1_task_and_protocol.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
 def make_fig2_raw_scaling_slopes(summary: Dict[str, Any], out: Path) -> None:
-    """2-panel raw log-log scatter showing steep Eval Depth slope vs nearly flat Search Space slope."""
+    """2-panel raw log-log scatter on the two orthogonal manipulated knobs: steps_per_func (s) vs search space (2^n)."""
     plt.rcParams.update({"font.size": 9.2, "axes.spines.top": False, "axes.spines.right": False})
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.4, 4.8))
 
     b2 = _load_jsonl("block2_unconstrained_grid.jsonl")
-    el = summary["block2_grid"]["elasticities_uncapped"]
+    unc = [r for r in b2 if not r["hit_token_cap"] and r["usage"]["completion_tokens"] > 0]
+
+    # Direct orthogonal OLS fit: log(tokens) = b0 + b_C * log(2^n) + b_s * log(steps_per_func)
+    lc = np.array([np.log(r["scoring_guide_summary"]["exact_stats"]["num_subsets"]) for r in unc])
+    ls = np.array([np.log(r["scoring_guide_summary"]["steps_per_func"]) for r in unc])
+    lt = np.array([np.log(r["usage"]["completion_tokens"]) for r in unc])
+    X = np.column_stack([np.ones(len(lt)), lc, ls])
+    beta, *_ = np.linalg.lstsq(X, lt, rcond=None)
+    b0, b_c, b_s = float(beta[0]), float(beta[1]), float(beta[2])
+    m_c, m_s = 2.0 ** b_c, 2.0 ** b_s
 
     n_colors = {7: "#0f766e", 8: "#2563eb", 10: "#7c3aed", 12: "#d97706", 14: "#dc2626"}
     s_colors = {1: "#0f766e", 2: "#2563eb", 4: "#d97706", 6: "#dc2626"}
+    rng = np.random.default_rng(42)
 
-    # Panel A: Thinking tokens vs executed AST ops (colored by n)
+    # Panel A: Thinking tokens vs Function Depth (steps_per_func = 1, 2, 4, 6), colored by n
     for n_val, col in n_colors.items():
-        rs = [r for r in b2 if r["scoring_guide_summary"]["num_items"] == n_val and not r["hit_token_cap"]]
-        xs = [r["scoring_guide_summary"]["exact_stats"]["mean_executed_ops"] for r in rs]
+        rs = [r for r in unc if r["scoring_guide_summary"]["num_items"] == n_val]
+        xs = np.array([r["scoring_guide_summary"]["steps_per_func"] for r in rs], dtype=float)
+        xs_jit = xs * (1.0 + rng.uniform(-0.07, 0.07, size=len(xs)))
         ys = [r["usage"]["completion_tokens"] for r in rs]
-        ax1.scatter(xs, ys, color=col, alpha=0.62, s=30, label=f"n={n_val} (2^{n_val}={1<<n_val:,})", edgecolors="none")
+        ax1.scatter(xs_jit, ys, color=col, alpha=0.65, s=30, label=f"n={n_val} (2^{n_val}={1<<n_val:,})", edgecolors="none")
 
-    # Fitted line holding C at geometric mean
-    gmean_c = np.exp(np.mean([np.log(r["scoring_guide_summary"]["exact_stats"]["num_subsets"]) for r in b2 if not r["hit_token_cap"]]))
-    ops_grid = np.geomspace(9, 145, 80)
-    y_fit_ops = np.exp(el["b_0"] + el["b_C"] * np.log(gmean_c) + el["b_ops"] * np.log(ops_grid))
-    ax1.plot(ops_grid, y_fit_ops, color="#111827", lw=2.5, ls="-", label=f"Fitted slope b_ops = {el['b_ops']:+.3f} (2× → {el['mult_2x_ops']:.2f}×)")
+    gmean_c = np.exp(np.mean(lc))
+    s_grid = np.geomspace(0.88, 6.8, 80)
+    y_fit_s = np.exp(b0 + b_c * np.log(gmean_c) + b_s * np.log(s_grid))
+    ax1.plot(s_grid, y_fit_s, color="#111827", lw=2.5, ls="-", label=f"Fitted slope b_s = {b_s:+.3f} (2× depth → {m_s:.2f}×)")
 
-    ax1.set_xscale("log")
+    ax1.set_xscale("log", base=2)
     ax1.set_yscale("log")
-    ax1.set_xticks([10, 20, 40, 80, 120])
-    ax1.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
+    ax1.set_xticks([1, 2, 4, 6])
+    ax1.set_xticklabels(["1", "2", "4", "6"], fontsize=9.0)
     ax1.set_yticks([2000, 5000, 10000, 20000, 40000, 65000])
     ax1.set_yticklabels(["2k", "5k", "10k", "20k", "40k", "65k"])
     ax1.set_ylim(1800, 80000)
-    ax1.set_xlabel("Mean executed AST ops per subset (eval_steps_per_input)", fontsize=9.3)
+    ax1.set_xlabel("Function depth (statements per function, s)", fontsize=9.3)
     ax1.set_ylabel("Thinking tokens spent (log scale)", fontsize=9.3)
-    ax1.set_title("A. Tokens Scale ~Linearly with Eval Depth (1.95× per 2× depth)", fontsize=10.0, fontweight="bold", pad=8)
+    ax1.set_title(f"A. Tokens Scale ~Linearly with Depth ({m_s:.2f}× per 2× depth)", fontsize=10.0, fontweight="bold", pad=8)
     ax1.grid(alpha=0.25, ls=":")
     ax1.legend(loc="lower right", fontsize=7.6, frameon=True, facecolor="white")
 
-    # Panel B: Thinking tokens vs search space 2^n (colored by s)
-    rng = np.random.default_rng(42)
+    # Panel B: Thinking tokens vs Search-Space Size 2^n, colored by s
     for s_val, col in s_colors.items():
-        rs = [r for r in b2 if r["scoring_guide_summary"]["steps_per_func"] == s_val and not r["hit_token_cap"]]
+        rs = [r for r in unc if r["scoring_guide_summary"]["steps_per_func"] == s_val]
         xs = np.array([r["scoring_guide_summary"]["exact_stats"]["num_subsets"] for r in rs], dtype=float)
-        # Small multiplicative horizontal jitter for visual readability
         xs_jit = xs * (1.0 + rng.uniform(-0.08, 0.08, size=len(xs)))
         ys = [r["usage"]["completion_tokens"] for r in rs]
-        ax2.scatter(xs_jit, ys, color=col, alpha=0.65, s=30, label=f"steps_per_func = {s_val}", edgecolors="none")
+        ax2.scatter(xs_jit, ys, color=col, alpha=0.65, s=30, label=f"depth s = {s_val}", edgecolors="none")
 
-    gmean_ops = np.exp(np.mean([np.log(r["scoring_guide_summary"]["exact_stats"]["mean_executed_ops"]) for r in b2 if not r["hit_token_cap"]]))
+    gmean_s = np.exp(np.mean(ls))
     c_grid = np.geomspace(110, 19000, 80)
-    y_fit_c = np.exp(el["b_0"] + el["b_C"] * np.log(c_grid) + el["b_ops"] * np.log(gmean_ops))
-    ax2.plot(c_grid, y_fit_c, color="#111827", lw=2.5, ls="-", label=f"Fitted slope b_C = {el['b_C']:+.3f} (2× → {el['mult_2x_C']:.2f}×)")
+    y_fit_c = np.exp(b0 + b_c * np.log(c_grid) + b_s * np.log(gmean_s))
+    ax2.plot(c_grid, y_fit_c, color="#111827", lw=2.5, ls="-", label=f"Fitted slope b_C = {b_c:+.3f} (2× space → {m_c:.2f}×)")
 
     ax2.set_xscale("log", base=2)
     ax2.set_yscale("log")
@@ -192,7 +268,7 @@ def make_fig2_raw_scaling_slopes(summary: Dict[str, Any], out: Path) -> None:
     ax2.set_ylim(1800, 80000)
     ax2.set_xlabel("Binary search-space size 2ⁿ (128× range)", fontsize=9.3)
     ax2.set_ylabel("Thinking tokens spent (log scale)", fontsize=9.3)
-    ax2.set_title("B. Tokens Stay Nearly Flat Across 128× Search Space (1.03× per 2× C)", fontsize=10.0, fontweight="bold", pad=8)
+    ax2.set_title(f"B. Tokens Grow Gently Across 128× Search Space ({m_c:.2f}× per 2× C)", fontsize=10.0, fontweight="bold", pad=8)
     ax2.grid(alpha=0.25, ls=":")
     ax2.legend(loc="lower right", fontsize=7.8, frameon=True, facecolor="white")
 
@@ -202,20 +278,19 @@ def make_fig2_raw_scaling_slopes(summary: Dict[str, Any], out: Path) -> None:
 
 
 def make_fig3_single_eval_and_efficiency(summary: Dict[str, Any], out: Path) -> None:
-    """2-panel figure: (A) single-eval manual cost (no tool clutter) + (B) equivalent evals & speedup over random search."""
+    """2-panel figure: (A) single-eval manual cost vs depth s + (B) equivalent evals & speedup over random search."""
     plt.rcParams.update({"font.size": 9.2, "axes.spines.top": False, "axes.spines.right": False})
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 4.8), gridspec_kw={"width_ratios": [0.95, 1.15]})
 
-    # Panel A: Block 1 Manual-Eval Cost (clean, no tool lines)
+    # Panel A: Block 1 Manual-Eval Cost vs Function Depth s (statements per function)
     b1 = summary["block1_manual_eval"]["by_s"]
     s_vals = [1, 2, 4, 6]
-    ops = [b1[str(s)]["mean_ops"] for s in s_vals]
     meds = [b1[str(s)]["med_toks"] for s in s_vals]
     q25 = [b1[str(s)]["iqr"][0] for s in s_vals]
     q75 = [b1[str(s)]["iqr"][1] for s in s_vals]
 
     ax1.errorbar(
-        ops,
+        s_vals,
         meds,
         yerr=[[m - l for m, l in zip(meds, q25)], [h - m for m, h in zip(meds, q75)]],
         fmt="o-",
@@ -226,12 +301,11 @@ def make_fig3_single_eval_and_efficiency(summary: Dict[str, Any], out: Path) -> 
         capsize=4,
         label="Single manual eval (median & IQR; 80/80 right)",
     )
-    # Linear guide 14.6 * ops
-    x_line = np.linspace(10, 98, 50)
-    ax1.plot(x_line, 14.6 * x_line, ls="--", lw=1.6, color="#64748b", label="Linear fit: ~14.6 tokens per executed AST op")
+    x_line = np.linspace(0.7, 6.3, 50)
+    ax1.plot(x_line, 224.0 * x_line, ls="--", lw=1.6, color="#64748b", label="Linear fit: ~224 tokens per statement per function")
 
-    offsets = {1: (6, -24), 2: (-28, 10), 4: (-30, 10), 6: (-32, 8)}
-    for x, y, s in zip(ops, meds, s_vals):
+    offsets = {1: (10, -24), 2: (-28, 12), 4: (-32, 12), 6: (-36, 8)}
+    for x, y, s in zip(s_vals, meds, s_vals):
         ax1.annotate(
             f"s={s}\n({int(round(y))} toks)",
             (x, y),
@@ -242,9 +316,11 @@ def make_fig3_single_eval_and_efficiency(summary: Dict[str, Any], out: Path) -> 
             fontweight="bold",
             ha="center",
         )
-    ax1.set_xlim(5, 102)
+    ax1.set_xlim(0.4, 6.6)
+    ax1.set_xticks(s_vals)
+    ax1.set_xticklabels(["1", "2", "4", "6"], fontsize=9.0)
     ax1.set_ylim(0, 1950)
-    ax1.set_xlabel("Mean executed AST ops per subset", fontsize=9.3)
+    ax1.set_xlabel("Function depth (statements per function, s)", fontsize=9.3)
     ax1.set_ylabel("Tokens for 1 manual subset evaluation", fontsize=9.3)
     ax1.set_title("A. Cost of 1 Manual Evaluation (No Search, 80/80 Correct)", fontsize=10.1, fontweight="bold", pad=8)
     ax1.grid(alpha=0.25, ls=":")

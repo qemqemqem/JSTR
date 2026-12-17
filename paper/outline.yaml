@@ -14,7 +14,7 @@ default_layout: default
 
 layouts:
   default:
-    description: Full working draft (Single-model v3 binary 2^n main body + Appendices A-D)
+    description: Full manuscript (Binary 2^n main body + Appendices A-D)
     sections:
       - id: abstract
         is_abstract: true
@@ -86,6 +86,7 @@ layouts:
       - id: appendix_d
         appendix: true
         blocks:
+          - app_repro_spec
           - app_generator_spec
 
   main_only:

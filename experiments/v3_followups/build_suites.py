@@ -87,6 +87,37 @@ def build_trap() -> None:
     _save("trap", records)
 
 
+JUNK_CTX_TOKENS = 7_700  # draft-1 Medium tool-callers carried ~7.7k tokens of padding
+
+
+def build_trap_amendment() -> None:
+    """Amendment 1 (exploratory, added after the pre-registration): No-Tool at the full budget with
+    ~7.7k tokens of the same uninformative padding placed in the prompt and NOT charged to the
+    budget. With `notool_B5000` (budget cut, no padding) it separates harm from a long padded
+    context from harm from a smaller thinking budget."""
+    from jstr.tasks.python_binary import format_tool_response, estimate_text_tokens
+
+    block = json.dumps({k: v for k, v in format_tool_response(["f1"], 0, "junk:360").items() if k not in ("score", "subset_received")})
+    copies = max(1, round(JUNK_CTX_TOKENS / estimate_text_tokens(block)))
+    padding = "\n".join(block for _ in range(copies))
+    records = []
+    for i, task in enumerate(trap_tasks()):
+        rec = task.to_record(
+            f"tp_n{TRAP_N}_s{TRAP_S}_{i:03d}__notool_junkctx",
+            slice_name="tool_price_replication",
+            prompt_mode="budgeted",
+            tool_offload=False,
+            total_token_budget=TRAP_B,
+            example_eval_tokens=TRAP_MANUAL_EVAL_TOKENS,
+            extra_meta={"arm": "notool_junkctx", "task_index": i, "context_padding_tokens": estimate_text_tokens(padding)},
+        )
+        marker = "\nFind the subset `S`"
+        assert rec["question"].count(marker) == 1
+        rec["question"] = rec["question"].replace(marker, "\n**Oracle audit log:**\n```json\n" + padding + "\n```\n" + marker)
+        records.append(rec)
+    _save("trap_amendment_junkctx", records)
+
+
 def build_xgrid() -> None:
     suite = json.loads(Path("results/v3_binary_v41_flash/suite_blocks2_5.json").read_text())
     picked, per_cell = [], {}
@@ -131,7 +162,7 @@ def build_xtrap(label: str, budget: int, manual_eval_tokens: int, count: int = 6
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("which", choices=["largen", "calib", "trap", "xgrid", "xtrap"])
+    ap.add_argument("which", choices=["largen", "calib", "trap", "trap_amendment", "xgrid", "xtrap"])
     ap.add_argument("--label")
     ap.add_argument("--budget", type=int)
     ap.add_argument("--manual-eval-tokens", type=int)
@@ -139,7 +170,7 @@ def main() -> None:
     if args.which == "xtrap":
         build_xtrap(args.label, args.budget, args.manual_eval_tokens)
     else:
-        {"largen": build_largen, "calib": build_calib, "trap": build_trap, "xgrid": build_xgrid}[args.which]()
+        {"largen": build_largen, "calib": build_calib, "trap": build_trap, "trap_amendment": build_trap_amendment, "xgrid": build_xgrid}[args.which]()
 
 
 if __name__ == "__main__":

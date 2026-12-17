@@ -115,3 +115,15 @@ openai/gpt-oss-120b (reasoning effort high; bf16: DeepInfra, Crusoe), qwen/qwen3
   - B_m = 12,000 × F_m / F_ds, where F is the power-law fit (log tokens on log n and log s, uncapped runs) of the model's `xgrid` runs evaluated at n = 12, s = 4, and F_ds is the same fit on deepseek's draft-1 runs of the same 100 instances.
 Reported with confidence intervals and labelled exploratory: the code-length law per model, and
 `tool_mid` vs `notool` per model.
+
+## Amendment 1 (2026-12-16, after the Experiment 1 run had started, before any results were read)
+
+Added one **exploratory** arm, `notool_junkctx`: the `notool` prompt at B = 12,000 with ~7,700
+tokens of the same uninformative padding (21 copies of a padded tool-response envelope without
+score or subset) placed before the final instruction, **not** charged to the budget.
+Reason: the related-work review found that input length alone can lower accuracy even when the
+padding is uninformative (Du et al., Findings of EMNLP 2025; Levy et al., ACL 2024), so
+`notool_B5000` alone cannot separate a smaller thinking budget from a long padded context.
+Comparison reported (not part of the confirmatory tests or the Holm family):
+`notool_junkctx` vs `notool`, exact McNemar, labelled exploratory. Suite:
+`results/v3_followups/suites/trap_amendment_junkctx.json` (same 120 tasks).

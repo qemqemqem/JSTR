@@ -1,27 +1,212 @@
-"""Generate publication-ready Clean v3 Binary 2^n figures for deepseek/deepseek-v4.1-flash (DeepInfra fp8)."""
+"""Generate redesigned, jargon-free v3 Binary 2^n paper figures for deepseek/deepseek-v4.1-flash (DeepInfra fp8).
+
+Figures produced in paper/figures/:
+  - v3_fig1_task_and_protocol.png         (Section 2: Task schematic & budgeted-tool token split)
+  - v3_fig2_raw_scaling_slopes.png        (Section 3: Raw log-log slopes: Eval Depth vs Search Space)
+  - v3_fig3_single_eval_and_efficiency.png(Section 3: Single-eval token cost, equivalent evals, & random-search speedup)
+  - v3_fig4_20cell_heatmaps.png           (Section 3: 20-cell raw tokens vs equivalent manual evals)
+  - v3_fig5_mid_price_tool_trap.png       (Section 4: s=4 U-shaped accuracy, demand curve, & budget anatomy)
+  - v3_fig6_budget_checks.png             (Section 4: s=2 tool-schema mode shift & n=7 vs n=12 feasibility)
+  - v3_figA1_greedy.png                   (Appendix A: Unfiltered binary greedy-override check)
+"""
 
 from __future__ import annotations
 
 import json
+import statistics
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.patches as patches
 import matplotlib.pyplot as plt
 import numpy as np
-
 
 BASE = Path("results/v3_binary_v41_flash")
 OUT = Path("paper/figures")
 
 
-def make_v3_fig1(summary: Dict[str, Any], out: Path) -> None:
-    plt.rcParams.update({"font.size": 9.2, "axes.spines.top": False, "axes.spines.right": False})
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 4.9), gridspec_kw={"width_ratios": [1.0, 1.15]})
+def _load_jsonl(fn: str) -> List[Dict[str, Any]]:
+    rows = [json.loads(l) for l in (BASE / fn).read_text().splitlines() if l.strip()]
+    by_id: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        if not r.get("error"):
+            by_id[r["id"]] = r
+    return list(by_id.values())
 
-    # Panel A: Block 1 Manual-Eval Cost Curve vs API Tool Call Costs
+
+def make_fig1_task_and_protocol(out: Path) -> None:
+    """Clean 2-panel visual schematic of the Binary 2^n task and Protocol B budget split."""
+    plt.rcParams.update({"font.size": 9.0})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 4.4), gridspec_kw={"width_ratios": [1.12, 1.0]})
+
+    # Panel A: Binary 2^n Task Pipeline
+    ax1.set_xlim(0, 10)
+    ax1.set_ylim(0, 5.2)
+    ax1.axis("off")
+    ax1.set_title("A. Binary 2ⁿ Python Subset Selection Task", fontsize=10.5, fontweight="bold", pad=8)
+
+    def box(ax, x, y, w, h, title, body, fc, ec, title_col="#0f172a"):
+        rect = patches.FancyBboxPatch(
+            (x, y), w, h, boxstyle="round,pad=0.12,rounding_size=0.16", facecolor=fc, edgecolor=ec, lw=1.6
+        )
+        ax.add_patch(rect)
+        ax.text(x + w / 2, y + h - 0.32, title, ha="center", va="top", fontsize=8.8, fontweight="bold", color=title_col)
+        ax.text(x + w / 2, y + h / 2 - 0.18, body, ha="center", va="center", fontsize=7.8, color="#334155", linespacing=1.35)
+
+    box(
+        ax1, 0.15, 2.75, 2.75, 2.0,
+        "1. Candidate Pool (n)",
+        "f1(x, state) ... fn(x, state)\nRandom AST branches,\nmodulo, flags (no loops)\nDepth = steps_per_func",
+        "#eff6ff", "#3b82f6", "#1d4ed8",
+    )
+    box(
+        ax1, 3.55, 2.75, 2.75, 2.0,
+        "2. Pick Any Subset S",
+        "Binary choice per function:\ninclude or omit (0..n)\n2ⁿ possible subsets\n(128 to 16,384)",
+        "#fef3c7", "#f59e0b", "#b45309",
+    )
+    box(
+        ax1, 6.95, 2.75, 2.85, 2.0,
+        "3. Apply in Order",
+        "Start: x = 1, state = {...}\nRun chosen f_i in ascending\nindex order once.\nscore(S) = x − len(S)",
+        "#ecfdf5", "#10b981", "#047857",
+    )
+    # Arrows between top boxes
+    for x0, x1 in [(2.95, 3.50), (6.35, 6.90)]:
+        ax1.annotate("", xy=(x1, 3.75), xytext=(x0, 3.75), arrowprops=dict(arrowstyle="->", lw=1.8, color="#475569"))
+
+    # Bottom callout: 2 knobs
+    box(
+        ax1, 0.15, 0.35, 4.55, 1.85,
+        "Knob 1: Search-Space Size (2ⁿ)",
+        "n ∈ {7, 8, 10, 12, 14}  →  128 to 16,384 subsets\nUnique interior optimum S* (1-bit flips strictly worse)\nGreedy baseline fails cleanly",
+        "#f8fafc", "#94a3b8", "#0f172a",
+    )
+    box(
+        ax1, 5.10, 0.35, 4.70, 1.85,
+        "Knob 2: Per-Candidate Depth (Eval)",
+        "steps_per_func ∈ {1, 2, 4, 6}\nMeasured by mean executed AST ops/subset\n(10.5 to 128.8 ops; untaken branches skipped)",
+        "#f8fafc", "#94a3b8", "#0f172a",
+    )
+
+    # Panel B: Protocol A vs Protocol B (shared B-token budget bar)
+    ax2.set_xlim(0, 10)
+    ax2.set_ylim(0, 5.2)
+    ax2.axis("off")
+    ax2.set_title("B. Protocol B: Fixed Budget B Shared by Thinking & Tool Outputs", fontsize=10.5, fontweight="bold", pad=8)
+
+    ax2.text(
+        0.15, 4.78,
+        "Prompt gives 1 neutral example + explicit math:  max evals M = B / cost_per_eval < 2ⁿ  (brute force impossible)",
+        fontsize=7.7, color="#334155", style="italic",
+    )
+
+    bar_rows = [
+        (3.65, "No-Tool", 8.0, 0.0, "#475569", "#cbd5e1", "100% thinking tokens (hand-trace & static analysis)"),
+        (2.55, "Tool Terse\n(~103t/call)", 7.75, 0.25, "#10b981", "#059669", "Cheap tool: ~72 calls leave ~98% of budget for thinking"),
+        (1.45, "Tool Medium\n(~450t/call)", 4.6, 3.4, "#f59e0b", "#b45309", "Mid-price trap: ~13 calls eat ~40–60% of budget in junk output"),
+        (0.35, "Tool Verbose\n(~913t/call)", 7.0, 1.0, "#ef4444", "#991b1b", "Visibly expensive: model declines tool on 78% of runs & thinks"),
+    ]
+    for y, lbl, w_think, w_tool, c_think, c_tool, desc in bar_rows:
+        ax2.text(0.10, y + 0.33, lbl, ha="left", va="center", fontsize=8.1, fontweight="bold", color="#0f172a")
+        x0 = 2.0
+        if w_think > 0:
+            ax2.add_patch(patches.Rectangle((x0, y + 0.14), w_think, 0.44, facecolor=c_think, edgecolor="#1e293b", lw=0.8, alpha=0.88))
+        if w_tool > 0:
+            ax2.add_patch(patches.Rectangle((x0 + w_think, y + 0.14), w_tool, 0.44, facecolor=c_tool, edgecolor="#1e293b", lw=0.8, hatch="///", alpha=0.75))
+        ax2.text(x0, y - 0.10, desc, ha="left", va="center", fontsize=7.3, color="#475569")
+
+    # Legend patches for Panel B
+    ax2.add_patch(patches.Rectangle((2.0, 4.30), 0.38, 0.22, facecolor="#475569", edgecolor="#1e293b", lw=0.7))
+    ax2.text(2.48, 4.41, "Thinking + call tokens", va="center", fontsize=7.7, color="#0f172a")
+    ax2.add_patch(patches.Rectangle((5.4, 4.30), 0.38, 0.22, facecolor="#b45309", edgecolor="#1e293b", lw=0.7, hatch="///", alpha=0.75))
+    ax2.text(5.88, 4.41, "Tool-output tokens (pure overhead)", va="center", fontsize=7.7, color="#0f172a")
+
+    fig.tight_layout(w_pad=1.6)
+    fig.savefig(out / "v3_fig1_task_and_protocol.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def make_fig2_raw_scaling_slopes(summary: Dict[str, Any], out: Path) -> None:
+    """2-panel raw log-log scatter showing steep Eval Depth slope vs nearly flat Search Space slope."""
+    plt.rcParams.update({"font.size": 9.2, "axes.spines.top": False, "axes.spines.right": False})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.4, 4.8))
+
+    b2 = _load_jsonl("block2_unconstrained_grid.jsonl")
+    el = summary["block2_grid"]["elasticities_uncapped"]
+
+    n_colors = {7: "#0f766e", 8: "#2563eb", 10: "#7c3aed", 12: "#d97706", 14: "#dc2626"}
+    s_colors = {1: "#0f766e", 2: "#2563eb", 4: "#d97706", 6: "#dc2626"}
+
+    # Panel A: Thinking tokens vs executed AST ops (colored by n)
+    for n_val, col in n_colors.items():
+        rs = [r for r in b2 if r["scoring_guide_summary"]["num_items"] == n_val and not r["hit_token_cap"]]
+        xs = [r["scoring_guide_summary"]["exact_stats"]["mean_executed_ops"] for r in rs]
+        ys = [r["usage"]["completion_tokens"] for r in rs]
+        ax1.scatter(xs, ys, color=col, alpha=0.62, s=30, label=f"n={n_val} (2^{n_val}={1<<n_val:,})", edgecolors="none")
+
+    # Fitted line holding C at geometric mean
+    gmean_c = np.exp(np.mean([np.log(r["scoring_guide_summary"]["exact_stats"]["num_subsets"]) for r in b2 if not r["hit_token_cap"]]))
+    ops_grid = np.geomspace(9, 145, 80)
+    y_fit_ops = np.exp(el["b_0"] + el["b_C"] * np.log(gmean_c) + el["b_ops"] * np.log(ops_grid))
+    ax1.plot(ops_grid, y_fit_ops, color="#111827", lw=2.5, ls="-", label=f"Fitted slope b_ops = {el['b_ops']:+.3f} (2× → {el['mult_2x_ops']:.2f}×)")
+
+    ax1.set_xscale("log")
+    ax1.set_yscale("log")
+    ax1.set_xticks([10, 20, 40, 80, 120])
+    ax1.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
+    ax1.set_yticks([2000, 5000, 10000, 20000, 40000, 65000])
+    ax1.set_yticklabels(["2k", "5k", "10k", "20k", "40k", "65k"])
+    ax1.set_ylim(1800, 80000)
+    ax1.set_xlabel("Mean executed AST ops per subset (eval_steps_per_input)", fontsize=9.3)
+    ax1.set_ylabel("Thinking tokens spent (log scale)", fontsize=9.3)
+    ax1.set_title("A. Tokens Scale ~Linearly with Eval Depth (1.95× per 2× depth)", fontsize=10.0, fontweight="bold", pad=8)
+    ax1.grid(alpha=0.25, ls=":")
+    ax1.legend(loc="lower right", fontsize=7.6, frameon=True, facecolor="white")
+
+    # Panel B: Thinking tokens vs search space 2^n (colored by s)
+    rng = np.random.default_rng(42)
+    for s_val, col in s_colors.items():
+        rs = [r for r in b2 if r["scoring_guide_summary"]["steps_per_func"] == s_val and not r["hit_token_cap"]]
+        xs = np.array([r["scoring_guide_summary"]["exact_stats"]["num_subsets"] for r in rs], dtype=float)
+        # Small multiplicative horizontal jitter for visual readability
+        xs_jit = xs * (1.0 + rng.uniform(-0.08, 0.08, size=len(xs)))
+        ys = [r["usage"]["completion_tokens"] for r in rs]
+        ax2.scatter(xs_jit, ys, color=col, alpha=0.65, s=30, label=f"steps_per_func = {s_val}", edgecolors="none")
+
+    gmean_ops = np.exp(np.mean([np.log(r["scoring_guide_summary"]["exact_stats"]["mean_executed_ops"]) for r in b2 if not r["hit_token_cap"]]))
+    c_grid = np.geomspace(110, 19000, 80)
+    y_fit_c = np.exp(el["b_0"] + el["b_C"] * np.log(c_grid) + el["b_ops"] * np.log(gmean_ops))
+    ax2.plot(c_grid, y_fit_c, color="#111827", lw=2.5, ls="-", label=f"Fitted slope b_C = {el['b_C']:+.3f} (2× → {el['mult_2x_C']:.2f}×)")
+
+    ax2.set_xscale("log", base=2)
+    ax2.set_yscale("log")
+    c_ticks = [128, 256, 1024, 4096, 16384]
+    ax2.set_xticks(c_ticks)
+    ax2.set_xticklabels([f"2^{int(np.log2(c))}\n({c:,})" for c in c_ticks], fontsize=8.3)
+    ax2.set_yticks([2000, 5000, 10000, 20000, 40000, 65000])
+    ax2.set_yticklabels(["2k", "5k", "10k", "20k", "40k", "65k"])
+    ax2.set_ylim(1800, 80000)
+    ax2.set_xlabel("Binary search-space size 2ⁿ (128× range)", fontsize=9.3)
+    ax2.set_ylabel("Thinking tokens spent (log scale)", fontsize=9.3)
+    ax2.set_title("B. Tokens Stay Nearly Flat Across 128× Search Space (1.03× per 2× C)", fontsize=10.0, fontweight="bold", pad=8)
+    ax2.grid(alpha=0.25, ls=":")
+    ax2.legend(loc="lower right", fontsize=7.8, frameon=True, facecolor="white")
+
+    fig.tight_layout(w_pad=2.2)
+    fig.savefig(out / "v3_fig2_raw_scaling_slopes.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def make_fig3_single_eval_and_efficiency(summary: Dict[str, Any], out: Path) -> None:
+    """2-panel figure: (A) single-eval manual cost (no tool clutter) + (B) equivalent evals & speedup over random search."""
+    plt.rcParams.update({"font.size": 9.2, "axes.spines.top": False, "axes.spines.right": False})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 4.8), gridspec_kw={"width_ratios": [0.95, 1.15]})
+
+    # Panel A: Block 1 Manual-Eval Cost (clean, no tool lines)
     b1 = summary["block1_manual_eval"]["by_s"]
     s_vals = [1, 2, 4, 6]
     ops = [b1[str(s)]["mean_ops"] for s in s_vals]
@@ -36,16 +221,19 @@ def make_v3_fig1(summary: Dict[str, Any], out: Path) -> None:
         fmt="o-",
         color="#1d4ed8",
         ecolor="#60a5fa",
-        lw=2.3,
-        ms=7,
+        lw=2.4,
+        ms=7.2,
         capsize=4,
-        label="Manual LLM eval (median & IQR, 80/80 = 100% exact)",
-        zorder=4,
+        label="Single manual eval (median & IQR; 80/80 right)",
     )
-    offsets = {1: (-4, 14), 2: (-26, 8), 4: (-26, 8), 6: (-28, 6)}
+    # Linear guide 14.6 * ops
+    x_line = np.linspace(10, 98, 50)
+    ax1.plot(x_line, 14.6 * x_line, ls="--", lw=1.6, color="#64748b", label="Linear fit: ~14.6 tokens per executed AST op")
+
+    offsets = {1: (6, -24), 2: (-28, 10), 4: (-30, 10), 6: (-32, 8)}
     for x, y, s in zip(ops, meds, s_vals):
         ax1.annotate(
-            f"s={s}\n({int(round(y))}t)",
+            f"s={s}\n({int(round(y))} toks)",
             (x, y),
             xytext=offsets[s],
             textcoords="offset points",
@@ -54,62 +242,61 @@ def make_v3_fig1(summary: Dict[str, Any], out: Path) -> None:
             fontweight="bold",
             ha="center",
         )
-
-    # Overlay measured API tool call costs from Block 3 s=4
-    b3s4 = summary["block3_budgeted_verbosity"]["s4"]["arms"]
-    t_terse = b3s4["tool_terse"]["api_prompt_delta_per_call_med"]
-    t_med = b3s4["tool_medium"]["api_prompt_delta_per_call_med"]
-    t_verb = b3s4["tool_verbose"]["api_prompt_delta_per_call_med"]
-    for val, lbl, col in [
-        (t_terse, f"Terse tool (~{int(round(t_terse))} tok/call)", "#059669"),
-        (t_med, f"Medium tool (~{int(round(t_med))} tok/call)", "#d97706"),
-        (t_verb, f"Verbose tool (~{int(round(t_verb))} tok/call)", "#dc2626"),
-    ]:
-        ax1.axhline(val, ls="--", lw=1.4, color=col, alpha=0.85)
-        ax1.text(97, val + 22, lbl, fontsize=7.6, color=col, ha="right", fontweight="bold")
-
-    ax1.set_xlim(5, 101)
+    ax1.set_xlim(5, 102)
     ax1.set_ylim(0, 1950)
-    ax1.set_xlabel("Mean executed AST ops per subset (eval_steps_per_input)", fontsize=9.3)
-    ax1.set_ylabel("Tokens per single candidate evaluation", fontsize=9.3)
-    ax1.set_title("A. Atomic Evaluation Cost: Manual LLM vs. Tool Verbosity", fontsize=10.2, fontweight="bold", pad=8)
+    ax1.set_xlabel("Mean executed AST ops per subset", fontsize=9.3)
+    ax1.set_ylabel("Tokens for 1 manual subset evaluation", fontsize=9.3)
+    ax1.set_title("A. Cost of 1 Manual Evaluation (No Search, 80/80 Correct)", fontsize=10.1, fontweight="bold", pad=8)
     ax1.grid(alpha=0.25, ls=":")
-    ax1.legend(loc="upper left", fontsize=7.9, frameon=True, facecolor="white")
+    ax1.legend(loc="upper left", fontsize=8.0, frameon=True, facecolor="white")
 
-    # Panel B: Equivalent Manual Evals = med_toks / tokens_per_manual_eval(s) across 128x search space
+    # Panel B: Equivalent manual evaluations vs 2^n + Speedup over random-order search
     cells = summary["block2_grid"]["cells"]
+    b2 = _load_jsonl("block2_unconstrained_grid.jsonl")
+    b1_med = {int(k): v["med_toks"] for k, v in b1.items()}
     n_vals = [7, 8, 10, 12, 14]
     c_vals = [1 << n for n in n_vals]
+
     styles = [
-        (1, "s = 1 (10–21 ops)", "#0f766e", "o"),
-        (2, "s = 2 (20–40 ops)", "#2563eb", "s"),
-        (4, "s = 4 (42–85 ops)", "#d97706", "^"),
-        (6, "s = 6 (65–129 ops)", "#dc2626", "D"),
+        (1, "s = 1", "#0f766e", "o"),
+        (2, "s = 2", "#2563eb", "s"),
+        (4, "s = 4", "#d97706", "^"),
+        (6, "s = 6", "#dc2626", "D"),
     ]
     for s, lbl, col, mk in styles:
         ys = [cells[f"n{n}_s{s}"]["equiv_manual_evals"] for n in n_vals]
-        ax2.plot(c_vals, ys, marker=mk, color=col, lw=2.0, ms=6.2, label=lbl, alpha=0.9)
+        ax2.plot(c_vals, ys, marker=mk, color=col, lw=2.0, ms=6.0, label=lbl, alpha=0.9)
 
-    # Reference line: 3.4 * n = 3.4 * log2(C)
     ref_x = np.array(c_vals, dtype=float)
-    ref_y = 3.4 * np.log2(ref_x)
-    ax2.plot(ref_x, ref_y, ls=":", lw=2.0, color="#111827", label="Linear-in-n guide: 3.4 · log₂(2ⁿ) = 3.4n")
+    ax2.plot(ref_x, 3.4 * np.log2(ref_x), ls=":", lw=2.0, color="#111827", label="Linear-in-n guide (3.4 · n)")
 
-    el = summary["block2_grid"]["elasticities_uncapped"]
-    box_txt = (
-        f"Uncapped Log-Log Fit (n={el['n']}/200, R²={el['r2']:.3f}):\n"
-        f"• 2× Search Space (2ⁿ) → {el['mult_2x_C']:.2f}× tokens (b_C = {el['b_C']:+.3f})\n"
-        f"• 2× Eval Depth (ops)  → {el['mult_2x_ops']:.2f}× tokens (b_ops = {el['b_ops']:+.3f})"
-    )
+    # Compute exact median speedup over random-order search at each n
+    speedups = {}
+    for n in n_vals:
+        N = 1 << n
+        sps = []
+        for r in b2:
+            if r["scoring_guide_summary"]["num_items"] != n:
+                continue
+            s = int(r["scoring_guide_summary"]["steps_per_func"])
+            pct = float(r["metrics"]["percentile_rank"])
+            rank = max(1, int(round(N * (1.0 - pct))) + 1)
+            rand_eq = (N + 1.0) / (rank + 1.0)
+            man_eq = r["usage"]["completion_tokens"] / b1_med[s]
+            sps.append(rand_eq / max(1e-6, man_eq))
+        speedups[n] = statistics.median(sps)
+
+    # Annotate speedup over random-order search cleanly along top
     ax2.text(
         0.03,
         0.96,
-        box_txt,
+        f"Speedup vs. random-order search (expected draws to hit same rank):\n"
+        f"  n=7: {speedups[7]:.1f}×  ·  n=10: {speedups[10]:.0f}×  ·  n=12: {speedups[12]:.0f}×  ·  n=14: {speedups[14]:.0f}× faster",
         transform=ax2.transAxes,
         va="top",
         ha="left",
-        fontsize=8.0,
-        bbox=dict(boxstyle="round,pad=0.4", facecolor="#f8fafc", edgecolor="#cbd5e1"),
+        fontsize=7.9,
+        bbox=dict(boxstyle="round,pad=0.38", facecolor="#f8fafc", edgecolor="#cbd5e1"),
     )
 
     ax2.set_xscale("log", base=2)
@@ -117,17 +304,18 @@ def make_v3_fig1(summary: Dict[str, Any], out: Path) -> None:
     ax2.set_xticklabels([f"2^{n}\n({1<<n:,})" for n in n_vals], fontsize=8.3)
     ax2.set_ylim(0, 82)
     ax2.set_xlabel("Binary search-space size 2ⁿ (128× range)", fontsize=9.3)
-    ax2.set_ylabel("Implied manual evals (med_tokens / tokens_per_manual_eval)", fontsize=9.1)
-    ax2.set_title("B. Search Effort Collapses Across Depth & Scales ~Linearly in n", fontsize=10.2, fontweight="bold", pad=8)
+    ax2.set_ylabel("Search tokens ÷ 1-eval cost (equivalent manual evals)", fontsize=9.0)
+    ax2.set_title("B. Depth Collapses; Search Scales ~Linearly in n (150× vs. Random)", fontsize=10.1, fontweight="bold", pad=8)
     ax2.grid(alpha=0.25, ls=":")
-    ax2.legend(loc="lower right", fontsize=7.6, frameon=True, facecolor="white", ncol=1)
+    ax2.legend(loc="lower right", fontsize=7.8, frameon=True, facecolor="white", ncol=2)
 
-    fig.tight_layout(w_pad=2.4)
-    fig.savefig(out / "v3_fig1_manual_eval_and_scaling.png", dpi=300, bbox_inches="tight")
+    fig.tight_layout(w_pad=2.3)
+    fig.savefig(out / "v3_fig3_single_eval_and_efficiency.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
-def make_v3_fig2(summary: Dict[str, Any], out: Path) -> None:
+def make_fig4_20cell_heatmaps(summary: Dict[str, Any], out: Path) -> None:
+    """20-cell heatmaps showing raw tokens (horizontal gradient) vs equivalent manual evals (vertical gradient)."""
     plt.rcParams.update({"font.size": 9.2})
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.8, 4.6))
 
@@ -145,123 +333,75 @@ def make_v3_fig2(summary: Dict[str, Any], out: Path) -> None:
             ex_mat[i, j] = c["exact"] * 100.0
             eq_mat[i, j] = c["equiv_manual_evals"]
 
-    # Panel A: Median thinking tokens (k) + exact accuracy
     im1 = ax1.imshow(tok_mat, cmap="YlOrRd", aspect="auto", vmin=0, vmax=62)
     for i in range(len(n_vals)):
         for j in range(len(s_vals)):
             col = "white" if tok_mat[i, j] > 36 else "#111827"
             ax1.text(
-                j,
-                i,
-                f"{tok_mat[i, j]:.1f}k\n({ex_mat[i, j]:.0f}% ex)",
-                ha="center",
-                va="center",
-                fontsize=8.3,
-                fontweight="bold",
-                color=col,
+                j, i, f"{tok_mat[i, j]:.1f}k\n({ex_mat[i, j]:.0f}% best)",
+                ha="center", va="center", fontsize=8.2, fontweight="bold", color=col,
             )
     ax1.set_xticks(range(len(s_vals)))
     ax1.set_xticklabels([f"s = {s}" for s in s_vals], fontsize=9.0)
     ax1.set_yticks(range(len(n_vals)))
     ax1.set_yticklabels([f"n={n} (2^{n}={1<<n:,})" for n in n_vals], fontsize=8.6)
     ax1.set_xlabel("Function depth (steps_per_func)", fontsize=9.3)
-    ax1.set_title("A. Median Thinking Tokens & Exact Accuracy (192/200 = 96%)", fontsize=10.0, fontweight="bold", pad=8)
+    ax1.set_title("A. Raw Median Tokens & Optimal-Subset Rate (192/200 = 96%)", fontsize=9.8, fontweight="bold", pad=8)
     cbar1 = fig.colorbar(im1, ax=ax1, fraction=0.046, pad=0.04)
-    cbar1.set_label("Median tokens (thousands)", fontsize=8.4)
+    cbar1.set_label("Median thinking tokens (thousands)", fontsize=8.4)
 
-    # Panel B: Equivalent Manual Evals (med_toks / tokens_per_manual_eval(s))
     im2 = ax2.imshow(eq_mat, cmap="Blues", aspect="auto", vmin=10, vmax=70)
     for i in range(len(n_vals)):
         for j in range(len(s_vals)):
             col = "white" if eq_mat[i, j] > 46 else "#111827"
             ax2.text(
-                j,
-                i,
-                f"{eq_mat[i, j]:.1f}×\n(α={eq_mat[i, j]/(1<<n_vals[i])*100:.2f}%)",
-                ha="center",
-                va="center",
-                fontsize=8.0,
-                fontweight="bold",
-                color=col,
+                j, i, f"{eq_mat[i, j]:.1f} evals\n({eq_mat[i, j]/(1<<n_vals[i])*100:.2f}% of 2ⁿ)",
+                ha="center", va="center", fontsize=7.6, fontweight="bold", color=col,
             )
     ax2.set_xticks(range(len(s_vals)))
     ax2.set_xticklabels([f"s = {s}" for s in s_vals], fontsize=9.0)
     ax2.set_yticks(range(len(n_vals)))
     ax2.set_yticklabels([f"n={n} (2^{n}={1<<n:,})" for n in n_vals], fontsize=8.6)
     ax2.set_xlabel("Function depth (steps_per_func)", fontsize=9.3)
-    ax2.set_title("B. Equivalent Manual Evals & Implied Pruning Fraction α", fontsize=10.0, fontweight="bold", pad=8)
+    ax2.set_title("B. Equivalent Manual Evals (Color Rotates 90°: Flat Across Depth!)", fontsize=9.8, fontweight="bold", pad=8)
     cbar2 = fig.colorbar(im2, ax=ax2, fraction=0.046, pad=0.04)
-    cbar2.set_label("Equivalent manual evals", fontsize=8.4)
+    cbar2.set_label("Equivalent manual evaluations", fontsize=8.4)
 
     fig.tight_layout(w_pad=2.4)
-    fig.savefig(out / "v3_fig2_20cell_grid.png", dpi=300, bbox_inches="tight")
+    fig.savefig(out / "v3_fig4_20cell_heatmaps.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
-def make_v3_fig3(summary: Dict[str, Any], out: Path) -> None:
+def make_fig5_mid_price_tool_trap(summary: Dict[str, Any], out: Path) -> None:
+    """Focused 3-panel figure on Block 3 s=4, B=12,000: (A) U-shaped valley, (B) demand curve vs manual cost, (C) budget anatomy."""
     plt.rcParams.update({"font.size": 8.9, "axes.spines.top": False, "axes.spines.right": False})
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(15.4, 4.8), gridspec_kw={"width_ratios": [1.05, 1.15, 0.95]})
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(15.6, 4.8), gridspec_kw={"width_ratios": [1.15, 1.0, 1.05]})
 
     arms = ["notool", "tool_terse", "tool_medium", "tool_verbose"]
     x_labels = ["No-Tool\n(0 calls)", "Tool\nTerse", "Tool\nMedium", "Tool\nVerbose"]
-    colors = ["#475569", "#10b981", "#f59e0b", "#ef4444"]
     x = np.arange(len(arms))
 
-    # Panel A: s=2, B=8,000 (n=80 paired tasks)
-    b3s2 = summary["block3_budgeted_verbosity"]["s2"]["arms"]
-    p_s2 = summary["block3_budgeted_verbosity"]["s2"]["paired"]
-    vals_s2 = [b3s2[a]["exact_rate"] * 100 for a in arms]
-    bars1 = ax1.bar(x, vals_s2, color=colors, width=0.62, edgecolor="#1e293b", lw=0.7)
-    for xi, a, v in zip(x, arms, vals_s2):
-        mc = b3s2[a]["mean_calls"]
-        z = b3s2[a]["zero_calls"]
-        sub = f"\n({mc:.1f}c)" if a != "notool" else ""
-        ax1.text(xi, v + 2.0, f"{v:.1f}%{sub}", ha="center", va="bottom", fontsize=8.0, fontweight="bold")
-    ax1.annotate(
-        f"Tool-template boost:\n+15 to +17.5 pp\n(p={p_s2['notool_vs_tool_verbose']['p_mcnemar']:.4f}, 91% zero-call)",
-        xy=(3, vals_s2[3] + 10),
-        xytext=(1.65, 84),
-        fontsize=7.6,
-        ha="center",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="#f8fafc", edgecolor="#cbd5e1"),
-    )
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(x_labels, fontsize=8.3)
-    ax1.set_ylim(0, 102)
-    ax1.set_ylabel("Exact-optimal accuracy (%)", fontsize=9.2)
-    ax1.set_title("A. Shallow Depth (s=2, B=8k, n=80 pairs)", fontsize=10.0, fontweight="bold", pad=8)
-    ax1.grid(axis="y", alpha=0.25, ls=":")
-
-    # Panel B: s=4, B=12,000 (n=40 paired tasks) — stacked active wins vs tool-declined wins!
     b3s4 = summary["block3_budgeted_verbosity"]["s4"]["arms"]
     p_s4 = summary["block3_budgeted_verbosity"]["s4"]["paired"]
+    man_s4 = summary["block1_manual_eval"]["by_s"]["4"]["med_toks"]
     n4 = 40
-    active_wins_pct = []
-    declined_wins_pct = []
+
+    # Panel A: U-shaped accuracy split by called tool vs declined tool
+    act_wins, dec_wins = [], []
     for a in arms:
         d = b3s4[a]
         if a == "notool":
-            active_wins_pct.append(0.0)
-            declined_wins_pct.append(d["exact_rate"] * 100)
+            act_wins.append(0.0)
+            dec_wins.append(d["exact_rate"] * 100)
         else:
-            act_w = (d["active_exact"] or 0.0) * d["active_n"] / n4 * 100
-            dec_w = (d["zero_exact"] or 0.0) * d["zero_calls"] / n4 * 100
-            active_wins_pct.append(act_w)
-            declined_wins_pct.append(dec_w)
+            act_wins.append((d["active_exact"] or 0.0) * d["active_n"] / n4 * 100)
+            dec_wins.append((d["zero_exact"] or 0.0) * d["zero_calls"] / n4 * 100)
 
-    ax2.bar(x, active_wins_pct, color="#2563eb", width=0.62, edgecolor="#1e293b", lw=0.7, label="Solved while calling tool (calls ≥ 1)")
-    ax2.bar(
-        x,
-        declined_wins_pct,
-        bottom=active_wins_pct,
-        color="#94a3b8",
-        width=0.62,
-        edgecolor="#1e293b",
-        lw=0.7,
-        label="Solved without calling tool (calls = 0)",
-    )
-    totals4 = [a + d for a, d in zip(active_wins_pct, declined_wins_pct)]
-    for xi, a, tot in zip(x, arms, totals4):
+    ax1.bar(x, act_wins, color="#2563eb", width=0.60, edgecolor="#1e293b", lw=0.7, label="Found best while calling tool (calls ≥ 1)")
+    ax1.bar(x, dec_wins, bottom=act_wins, color="#94a3b8", width=0.60, edgecolor="#1e293b", lw=0.7, label="Found best without calling tool (calls = 0)")
+
+    totals = [a + d for a, d in zip(act_wins, dec_wins)]
+    for xi, a, tot in zip(x, arms, totals):
         d = b3s4[a]
         note = ""
         if a == "tool_medium":
@@ -270,131 +410,176 @@ def make_v3_fig3(summary: Dict[str, Any], out: Path) -> None:
             note = "\n(0/9 active!)"
         elif a == "tool_terse":
             note = f"\n({d['mean_calls']:.0f}c avg)"
-        ax2.text(
-            xi,
-            tot + 1.3,
-            f"{tot:.1f}%{note}",
-            ha="center",
-            va="bottom",
-            fontsize=7.9,
-            fontweight="bold",
-            color="#b91c1c" if a == "tool_medium" else "#111827",
+        ax1.text(
+            xi, tot + 1.3, f"{tot:.1f}%{note}", ha="center", va="bottom",
+            fontsize=7.9, fontweight="bold", color="#b91c1c" if a == "tool_medium" else "#111827",
         )
-    # Significance bracket between No-Tool and Medium
-    ax2.plot([0, 0, 2, 2], [39.5, 42.0, 42.0, 23.0], color="#b91c1c", lw=1.2)
-    ax2.text(1.0, 42.8, f"Mid-Price Tool Trap: −20.0 pp (p={p_s4['notool_vs_tool_medium']['p_mcnemar']:.3f})", ha="center", va="bottom", fontsize=7.6, color="#b91c1c", fontweight="bold")
+    ax1.plot([0, 0, 2, 2], [38.5, 41.0, 41.0, 22.5], color="#b91c1c", lw=1.2)
+    ax1.text(1.0, 41.8, f"Mid-Price Tool Trap: −20.0 pp (p={p_s4['notool_vs_tool_medium']['p_mcnemar']:.3f})", ha="center", va="bottom", fontsize=7.6, color="#b91c1c", fontweight="bold")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(x_labels, fontsize=8.3)
+    ax1.set_ylim(0, 52)
+    ax1.set_ylabel("Found unique best subset (%)", fontsize=9.2)
+    ax1.set_title("A. U-Shaped Mid-Price Tool Trap (s=4, B=12k, n=40)", fontsize=9.9, fontweight="bold", pad=8)
+    ax1.grid(axis="y", alpha=0.25, ls=":")
+    ax1.legend(loc="upper right", fontsize=7.2, frameon=True, facecolor="white")
 
-    ax2.set_xticks(x)
-    ax2.set_xticklabels(x_labels, fontsize=8.3)
-    ax2.set_ylim(0, 52)
-    ax2.set_ylabel("Exact-optimal accuracy (%)", fontsize=9.2)
-    ax2.set_title("B. Deep Depth (s=4, B=12k, n=40): U-Shaped Tool Trap", fontsize=10.0, fontweight="bold", pad=8)
-    ax2.grid(axis="y", alpha=0.25, ls=":")
-    ax2.legend(loc="upper right", fontsize=7.3, frameon=True, facecolor="white")
+    # Panel B: Demand curve with vertical reference line at 1 manual eval cost (894 tokens)
+    costs = [b3s4[a]["api_prompt_delta_per_call_med"] for a in arms[1:]]
+    calls = [b3s4[a]["mean_calls"] for a in arms[1:]]
+    ax2.plot(costs, calls, "o-", color="#dc2626", lw=2.5, ms=7.5, zorder=4)
+    ax2.axvline(man_s4, ls="--", lw=1.7, color="#1d4ed8", alpha=0.9)
+    ax2.text(man_s4 - 22, 62, f"1 manual eval\n({int(round(man_s4))} toks)", ha="right", va="center", fontsize=8.0, color="#1e3a8a", fontweight="bold")
 
-    # Panel C: Rational Demand Decay — Mean calls vs API tokens/call
-    cost_s4 = [
-        b3s4["tool_terse"]["api_prompt_delta_per_call_med"],
-        b3s4["tool_medium"]["api_prompt_delta_per_call_med"],
-        b3s4["tool_verbose"]["api_prompt_delta_per_call_med"],
-    ]
-    calls_s4 = [b3s4[a]["mean_calls"] for a in arms[1:]]
-    cost_s2 = [
-        b3s2["tool_terse"]["api_prompt_delta_per_call_med"],
-        b3s2["tool_medium"]["api_prompt_delta_per_call_med"],
-        b3s2["tool_verbose"]["api_prompt_delta_per_call_med"],
-    ]
-    calls_s2 = [b3s2[a]["mean_calls"] for a in arms[1:]]
+    tag_offsets = [(8, -4), (8, 8), (8, 8)]
+    for (cx, cy, tag, off) in zip(costs, calls, ["Terse\n(72.4c)", "Medium\n(12.8c)", "Verbose\n(1.9c)"], tag_offsets):
+        ax2.annotate(tag, (cx, cy), xytext=off, textcoords="offset points", fontsize=8.0, color="#991b1b", fontweight="bold")
 
-    ax3.plot(cost_s4, calls_s4, "o-", color="#dc2626", lw=2.3, ms=7, label="s = 4 (B = 12k)")
-    ax3.plot(cost_s2, calls_s2, "s--", color="#2563eb", lw=2.0, ms=6.5, label="s = 2 (B = 8k)")
-    for cx, cy, tag in zip(cost_s4, calls_s4, ["Terse", "Medium", "Verbose"]):
-        ax3.annotate(f"{tag}\n({cy:.1f}c)", (cx, cy), xytext=(6, 5), textcoords="offset points", fontsize=7.8, color="#991b1b", fontweight="bold")
+    ax2.set_xlim(0, 1160)
+    ax2.set_ylim(-5, 86)
+    ax2.set_xlabel("Measured API tokens per tool call", fontsize=9.1)
+    ax2.set_ylabel("Mean tool calls made per task", fontsize=9.1)
+    ax2.set_title("B. Tool Demand Plunges Near Manual-Eval Cost", fontsize=9.9, fontweight="bold", pad=8)
+    ax2.grid(alpha=0.25, ls=":")
 
-    ax3.set_xlim(0, 1520)
-    ax3.set_ylim(-4, 86)
-    ax3.set_xlabel("Measured API tokens per tool call", fontsize=9.1)
-    ax3.set_ylabel("Mean tool calls made per task", fontsize=9.1)
-    ax3.set_title("C. Price Elasticity of Tool Demand", fontsize=10.0, fontweight="bold", pad=8)
-    ax3.grid(alpha=0.25, ls=":")
-    ax3.legend(loc="upper right", fontsize=8.0, frameon=True, facecolor="white")
+    # Panel C: Stacked Token-Budget Anatomy (Thinking+Call vs Tool-Output)
+    b3_rows = _load_jsonl("block3_budgeted_verbosity.jsonl")
+    think_k, tout_k = [], []
+    for a in arms:
+        rs = [r for r in b3_rows if r["scoring_guide_summary"]["steps_per_func"] == 4 and r["id"].endswith("__" + a)]
+        think_k.append(float(np.mean([r["usage"]["completion_tokens"] for r in rs])) / 1000.0)
+        tout_k.append(float(np.mean([r["usage"]["tool_resp_tokens_est"] for r in rs])) / 1000.0)
+
+    ax3.bar(x, think_k, color="#3b82f6", width=0.58, edgecolor="#1e293b", lw=0.7, label="Thinking + call tokens")
+    ax3.bar(x, tout_k, bottom=think_k, color="#f59e0b", width=0.58, edgecolor="#1e293b", lw=0.7, hatch="///", label="Tool-output tokens (junk)")
+    ax3.axhline(12.0, ls=":", lw=1.4, color="#334155")
+    ax3.text(-0.35, 12.35, "12k budget", ha="left", fontsize=7.6, color="#334155", fontweight="bold")
+
+    for xi, tk, ok in zip(x, think_k, tout_k):
+        ax3.text(xi, tk / 2, f"{tk:.1f}k", ha="center", va="center", fontsize=8.0, fontweight="bold", color="white")
+        if ok >= 1.2:
+            ax3.text(xi, tk + ok / 2, f"{ok:.1f}k", ha="center", va="center", fontsize=8.0, fontweight="bold", color="#111827")
+        elif ok > 0.05:
+            ax3.text(xi, tk + ok + 0.35, f"+{ok:.1f}k", ha="center", va="bottom", fontsize=7.6, fontweight="bold", color="#92400e")
+
+    ax3.set_xticks(x)
+    ax3.set_xticklabels(x_labels, fontsize=8.3)
+    ax3.set_ylim(0, 14.8)
+    ax3.set_ylabel("Mean tokens per problem (thousands)", fontsize=9.1)
+    ax3.set_title("C. Budget Anatomy: Why Medium Starves Thinking", fontsize=9.9, fontweight="bold", pad=8)
+    ax3.grid(axis="y", alpha=0.25, ls=":")
+    ax3.legend(loc="upper right", fontsize=7.5, frameon=True, facecolor="white")
 
     fig.tight_layout(w_pad=2.1)
-    fig.savefig(out / "v3_fig3_tool_verbosity_valley.png", dpi=300, bbox_inches="tight")
+    fig.savefig(out / "v3_fig5_mid_price_tool_trap.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
-def make_v3_fig4(summary: Dict[str, Any], out: Path) -> None:
-    plt.rcParams.update({"font.size": 9.2, "axes.spines.top": False, "axes.spines.right": False})
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.4))
+def make_fig6_budget_checks(summary: Dict[str, Any], out: Path) -> None:
+    """2-panel figure for Section 4.3: (A) s=2 tool-schema mode shift + (B) Block 4 feasible vs infeasible."""
+    plt.rcParams.update({"font.size": 9.0, "axes.spines.top": False, "axes.spines.right": False})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.0, 4.4))
 
-    # Panel A: Block 4 Feasible (n=7) vs Infeasible (n=12)
+    # Panel A: s=2, B=8k tool-schema reasoning-mode shift
+    arms = ["notool", "tool_terse", "tool_medium", "tool_verbose"]
+    lbls = ["No-Tool\n(telegraphic)", "Tool Terse\n(6.7c avg)", "Tool Medium\n(0.7c avg)", "Tool Verbose\n(0.3c avg)"]
+    cols = ["#475569", "#10b981", "#f59e0b", "#ef4444"]
+    b3s2 = summary["block3_budgeted_verbosity"]["s2"]["arms"]
+    p_s2 = summary["block3_budgeted_verbosity"]["s2"]["paired"]
+    vals = [b3s2[a]["exact_rate"] * 100 for a in arms]
+    x = np.arange(len(arms))
+    ax1.bar(x, vals, color=cols, width=0.58, edgecolor="#1e293b", lw=0.7)
+    for xi, v in zip(x, vals):
+        ax1.text(xi, v + 2.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=8.4, fontweight="bold")
+    ax1.text(
+        0.52, 0.87,
+        f"Schema mode shift: +15 to +17.5 pp (p={p_s2['notool_vs_tool_verbose']['p_mcnemar']:.4f})\neven when 91% of Verbose runs make 0 calls",
+        transform=ax1.transAxes, ha="center", va="center", fontsize=7.8,
+        bbox=dict(boxstyle="round,pad=0.35", facecolor="#f8fafc", edgecolor="#cbd5e1"),
+    )
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(lbls, fontsize=8.2)
+    ax1.set_ylim(0, 102)
+    ax1.set_ylabel("Found unique best subset (%)", fontsize=9.2)
+    ax1.set_title("A. Shallow Depth (s=2, B=8k, n=80): Tool-Schema Mode Shift", fontsize=9.9, fontweight="bold", pad=8)
+    ax1.grid(axis="y", alpha=0.25, ls=":")
+
+    # Panel B: Block 4 Feasible (n=7) vs Infeasible (n=12)
     b4 = summary["block4_feasible_vs_infeasible"]
-    x = np.arange(2)
+    xb = np.arange(2)
     w = 0.34
     nt = [b4["n7"]["notool"]["exact_rate"] * 100, b4["n12"]["notool"]["exact_rate"] * 100]
     tl = [b4["n7"]["tool_terse"]["exact_rate"] * 100, b4["n12"]["tool_terse"]["exact_rate"] * 100]
-    ax1.bar(x - w / 2, nt, width=w, color="#475569", edgecolor="#1e293b", lw=0.7, label="No-Tool (B = 8,000)")
-    ax1.bar(x + w / 2, tl, width=w, color="#10b981", edgecolor="#1e293b", lw=0.7, label="Tool Terse (B = 8,000)")
-    for xi, v in zip(x - w / 2, nt):
-        ax1.text(xi, v + 2.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=8.4, fontweight="bold")
-    tl_notes = [
-        f"{tl[0]:.1f}%\n(α=9.5%, 12.1c)",
-        f"{tl[1]:.1f}%\n(α=0.22%, 9.1c)",
-    ]
-    for xi, v, txt in zip(x + w / 2, tl, tl_notes):
-        ax1.text(xi, v + 2.0, txt, ha="center", va="bottom", fontsize=8.0, fontweight="bold", color="#065f46")
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(["Feasible: n = 7\n(2⁷ = 128 ≤ ~177 calls)", "Infeasible: n = 12\n(2¹² = 4,096 ≫ ~177 calls)"], fontsize=8.8)
-    ax1.set_ylim(0, 118)
-    ax1.set_ylabel("Exact-optimal accuracy (%)", fontsize=9.3)
-    ax1.set_title("A. Explicit Feasibility Control (n=30 pairs/regime)", fontsize=10.1, fontweight="bold", pad=8)
-    ax1.grid(axis="y", alpha=0.25, ls=":")
-    ax1.legend(loc="upper right", fontsize=8.0, frameon=True, facecolor="white")
-
-    # Panel B: Block 5 Unfiltered Binary Greedy Diagnostic (n=80)
-    b5 = summary["block5_greedy"]["by_override"]
-    keys = sorted(b5.keys(), key=int)
-    lbls = [f"ov = {k}{'+' if k=='3' else ''}\n(n={b5[k]['n']})" for k in keys]
-    exs = [b5[k]["exact"] * 100 for k in keys]
-    xb = np.arange(len(keys))
-    ax2.bar(xb, exs, width=0.52, color="#2563eb", edgecolor="#1e293b", lw=0.7)
-    for xi, v in zip(xb, exs):
-        ax2.text(xi, v + 2.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=8.8, fontweight="bold", color="#1e3a8a")
-    ax2.text(
-        0.5,
-        0.18,
-        "79/80 exact (98.8%)\n0.0% greedy match on errors",
-        transform=ax2.transAxes,
-        ha="center",
-        va="center",
-        fontsize=8.6,
-        bbox=dict(boxstyle="round,pad=0.4", facecolor="#eff6ff", edgecolor="#93c5fd"),
-    )
+    ax2.bar(xb - w / 2, nt, width=w, color="#475569", edgecolor="#1e293b", lw=0.7, label="No-Tool (B = 8,000)")
+    ax2.bar(xb + w / 2, tl, width=w, color="#10b981", edgecolor="#1e293b", lw=0.7, label="Tool Terse (B = 8,000)")
+    for xi, v in zip(xb - w / 2, nt):
+        ax2.text(xi, v + 2.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=8.4, fontweight="bold")
+    for xi, v, txt in zip(
+        xb + w / 2, tl, [f"{tl[0]:.1f}%\n(12.1c, 9.5% of 2⁷)", f"{tl[1]:.1f}%\n(9.1c, 0.22% of 2¹²)"]
+    ):
+        ax2.text(xi, v + 2.0, txt, ha="center", va="bottom", fontsize=7.9, fontweight="bold", color="#065f46")
     ax2.set_xticks(xb)
-    ax2.set_xticklabels(lbls, fontsize=8.8)
-    ax2.set_ylim(0, 114)
-    ax2.set_ylabel("Exact-optimal accuracy (%)", fontsize=9.3)
-    ax2.set_title("B. Unfiltered Binary Greedy Diagnostic (n=10, s=2, N=80)", fontsize=10.1, fontweight="bold", pad=8)
+    ax2.set_xticklabels(["Feasible: n = 7\n(2⁷ = 128 ≤ ~177 calls)", "Infeasible: n = 12\n(2¹² = 4,096 ≫ ~177 calls)"], fontsize=8.6)
+    ax2.set_ylim(0, 120)
+    ax2.set_ylabel("Found unique best subset (%)", fontsize=9.2)
+    ax2.set_title("B. Explicit Feasibility Check (n=30 pairs/regime, s=2, B=8k)", fontsize=9.9, fontweight="bold", pad=8)
     ax2.grid(axis="y", alpha=0.25, ls=":")
+    ax2.legend(loc="upper right", fontsize=8.0, frameon=True, facecolor="white")
 
     fig.tight_layout(w_pad=2.2)
-    fig.savefig(out / "v3_fig4_feasible_and_greedy.png", dpi=300, bbox_inches="tight")
+    fig.savefig(out / "v3_fig6_budget_checks.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def make_figA1_greedy(summary: Dict[str, Any], out: Path) -> None:
+    """Clean standalone Appendix A figure for the unfiltered binary greedy diagnostic."""
+    plt.rcParams.update({"font.size": 9.2, "axes.spines.top": False, "axes.spines.right": False})
+    fig, ax = plt.subplots(figsize=(6.8, 4.0))
+
+    b5 = summary["block5_greedy"]["by_override"]
+    keys = sorted(b5.keys(), key=int)
+    lbls = [f"{k}{'+' if k=='3' else ''} overrides\n(n={b5[k]['n']})" for k in keys]
+    exs = [b5[k]["exact"] * 100 for k in keys]
+    xb = np.arange(len(keys))
+    ax.bar(xb, exs, width=0.50, color="#2563eb", edgecolor="#1e293b", lw=0.7)
+    for xi, v in zip(xb, exs):
+        ax.text(xi, v + 2.0, f"{v:.1f}%", ha="center", va="bottom", fontsize=9.0, fontweight="bold", color="#1e3a8a")
+    ax.text(
+        0.5, 0.22,
+        "79/80 found the unique best subset (98.8%)\n0.0% matched the greedy pick on errors",
+        transform=ax.transAxes, ha="center", va="center", fontsize=8.6,
+        bbox=dict(boxstyle="round,pad=0.4", facecolor="#eff6ff", edgecolor="#93c5fd"),
+    )
+    ax.set_xticks(xb)
+    ax.set_xticklabels(lbls, fontsize=8.9)
+    ax.set_ylim(0, 114)
+    ax.set_ylabel("Found unique best subset (%)", fontsize=9.3)
+    ax.set_title("Unfiltered Binary Greedy-Override Check (n=10, s=2, N=80)", fontsize=10.1, fontweight="bold", pad=8)
+    ax.grid(axis="y", alpha=0.25, ls=":")
+
+    fig.tight_layout()
+    fig.savefig(out / "v3_figA1_greedy.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     summary = json.loads((BASE / "v3_analysis_summary.json").read_text())
-    make_v3_fig1(summary, OUT)
-    make_v3_fig2(summary, OUT)
-    make_v3_fig3(summary, OUT)
-    make_v3_fig4(summary, OUT)
+    make_fig1_task_and_protocol(OUT)
+    make_fig2_raw_scaling_slopes(summary, OUT)
+    make_fig3_single_eval_and_efficiency(summary, OUT)
+    make_fig4_20cell_heatmaps(summary, OUT)
+    make_fig5_mid_price_tool_trap(summary, OUT)
+    make_fig6_budget_checks(summary, OUT)
+    make_figA1_greedy(summary, OUT)
     for fn in [
-        "v3_fig1_manual_eval_and_scaling.png",
-        "v3_fig2_20cell_grid.png",
-        "v3_fig3_tool_verbosity_valley.png",
-        "v3_fig4_feasible_and_greedy.png",
+        "v3_fig1_task_and_protocol.png",
+        "v3_fig2_raw_scaling_slopes.png",
+        "v3_fig3_single_eval_and_efficiency.png",
+        "v3_fig4_20cell_heatmaps.png",
+        "v3_fig5_mid_price_tool_trap.png",
+        "v3_fig6_budget_checks.png",
+        "v3_figA1_greedy.png",
     ]:
         print("Wrote", OUT / fn)
 

@@ -1,39 +1,36 @@
 # Paper content: the single source of truth for the JSTR paper.
 #
 # Modeled on ~/Dev/resume/content.yaml:
-#   - Every piece of prose, metadata, equation, table, and figure carries
-#     `approved: true|false` (Andrew's sign-off).
-#   - `true`  = wording/result Andrew has reviewed and approved.
-#   - `false` = draft not yet approved. `python3 -m paperkit status` lists all
-#               unapproved blocks and rewrites `paper/PROSE_STATUS.md`.
-#               `python3 -m paperkit build --review` highlights every unapproved
-#               block in red with a left-margin chevron and block ID tag.
+#   - Every piece of text (metadata, section headers, prose, equations, tables,
+#     code blocks, and figure captions) carries `approved: true|false`.
+#   - Unapproved pieces render in red in every HTML build (no visible "UNAPPROVED"
+#     label); `--review` adds a subtle red left-margin chevron.
 #   - `notes`    = Andrew's own human-written notes (AI NEVER writes in `notes`).
 #   - `ai_notes` = AI provenance, caveats, or TODOs (never rendered into paper;
-#                  displayed beside each unapproved item in `PROSE_STATUS.md`).
+#                  shown in `paper/PROSE_STATUS.md` via `python3 -m paperkit status`).
 #
-# To reorder, group, promote, or omit blocks/sections, edit `paper/outline.yaml`
-# instead of cutting and pasting text here.
+# To reorder, group, promote, or omit sections and blocks, edit `paper/outline.yaml`.
 
 decisions:
   - Keep the paper strictly at Analysis Ladder Levels 1-2 (observations and empirical patterns) until data justifies mechanistic claims; park speculative mechanisms in paper/INSIGHTS.md (2026-12-10).
-  - Never invent new jargon (e.g., CoT-RASP, RASP-L, generic 2x2) without Andrew's sign-off; prefer clear computer-science variable names (2026-12-10).
-  - Lead the paper by observing how actual LLM compute (tokens) scales with search-space size C and per-candidate evaluation depth Eval (2026-12-16).
-  - Pivot the primary task formulation from fixed-size C(n, k) subsets to full binary 2^n subsets (choose any subset of f1..fn), making the problem unambiguously NP-hard with two pure complexity knobs (2026-12-16).
-  - Measure exact token cost per tool call (and optionally vary tool verbosity) alongside empirical tokens per single manual LLM evaluation, and test budgeted prompts where the impossibility of exhaustive search (2^n > max_evals) is made explicit (2026-12-16).
-  - Gate every piece of paper text with `approved: true|false` in paper/content.yaml and arrange sections via paper/outline.yaml (2026-12-16).
+  - Never invent new jargon without Andrew's sign-off; prefer clear computer-science variable names and plain English (no bare "exact" shorthand, no "atomic ruler") (2026-12-16).
+  - Lead the paper by observing how actual LLM compute (tokens) scales with search-space size 2^n and per-candidate evaluation depth (2026-12-16).
+  - Use full binary 2^n subsets (choose any subset of f1..fn, score = x - len(S)) so the optimization problem is unambiguously NP-hard with two pure complexity knobs (2026-12-16).
+  - Describe Protocol A alongside Result 1 and Protocol B alongside Result 2; omit any grab-bag "Controls" section; plan deepseek/deepseek-v4-pro replication inside this paper rather than future work (2026-12-16).
+  - Report random-order search speedup alongside equivalent manual evaluations to quantify how tiny a fraction of 2^n the model actually searches (2026-12-16).
+  - Keep cross-model comparisons in Appendix B for now; render all unapproved text (including section headers) in red without writing "unapproved" in the rendered page (2026-12-16).
 
 metadata:
   badge:
     approved: false
-    ai_notes: Reflects completed 960-eval v3 Binary 2^n dataset on deepseek/deepseek-v4.1-flash (DeepInfra fp8).
+    ai_notes: Update once planned deepseek-v4-pro and finer tool-cost runs are added.
     text: >-
-      Working Draft · v3 Binary 2^n Empirical Results (960 Evaluations, deepseek/deepseek-v4.1-flash, DeepInfra fp8)
+      Working Draft · Binary 2^n Results (960 Evaluations, deepseek/deepseek-v4.1-flash, DeepInfra fp8)
   title:
     approved: false
-    ai_notes: Placeholder title emphasizing compute scaling with search space and evaluation depth plus tool use.
+    ai_notes: Working title focused on compute scaling on NP-hard selection and tool-cost trade-offs.
     text: >-
-      How LLM Compute Scales on NP-Hard Joint Selection: Search Space, Evaluation Depth, and Tool Use
+      How LLM Compute Scales on NP-Hard Joint Selection: Search Space, Evaluation Depth, and Tool Cost
   authors:
     approved: false
     ai_notes: Confirm co-authors and affiliation later.
@@ -46,19 +43,22 @@ sections:
     text: Abstract
   sec_intro:
     approved: false
-    text: 1. Introduction — How LLM Compute Scales with Search Space and Evaluation Depth
+    text: 1. Introduction — How LLM Compute Scales on NP-Hard Selection
   sec_task:
     approved: false
-    text: 2. Task Design, Token-Cost Calibration & Explicit-Budget Prompting
-  sec_results:
+    text: 2. The Binary 2^n Python Subset Selection Benchmark
+  sec_res_scaling:
     approved: false
-    text: 3. Empirical Results — Scaling Exponents and Tool Trade-Offs
+    text: 3. Result 1 — Single-Evaluation Cost and Unconstrained Compute Scaling
+  sec_res_tools:
+    approved: false
+    text: 4. Result 2 — Explicit-Budget Tool Economics and the Mid-Price Tool Trap
   sec_discussion:
     approved: false
-    text: 4. Discussion & Next Steps
+    text: 5. Discussion and Planned Additions for This Paper
   appendix_a:
     approved: false
-    text: Appendix A. Greedy-Heuristic Diagnostics
+    text: Appendix A. Greedy-Heuristic Check
   appendix_b:
     approved: false
     text: Appendix B. Cross-Model Comparisons (Archived v2 C(n, k) & Multi-Model Checks)
@@ -71,98 +71,99 @@ sections:
 
 blocks:
   # ---------------------------------------------------------------------------
-  # Abstract
+  # Abstract (no equations)
   # ---------------------------------------------------------------------------
   abs_problem:
     approved: false
     kind: prose
-    ai_notes: General problem framing. No equations in abstract per Andrew's rule.
+    ai_notes: General framing. No equations in abstract.
     text: >-
       Large language models (LLMs) trained for Chain-of-Thought reasoning often excel at
       competition math and coding yet fail abruptly on moderately sized combinatorial
       selection problems—tasks requiring a solver to choose an interacting subset of
       items jointly rather than picking items one at a time. On existing benchmarks,
       scaling problem size simultaneously alters prompt length, search-space size,
-      per-candidate evaluation depth, and domain knowledge, making it difficult to tell
-      which factors actually drive token growth and accuracy collapse.
+      per-candidate evaluation depth, and domain knowledge, making it hard to tell which
+      factors actually drive token growth and accuracy loss.
 
   abs_method_and_findings:
     approved: false
     kind: prose
     ai_notes: >-
-      Updated with verified 960-eval v3 Binary 2^n numbers (results/v3_binary_v41_flash/v3_analysis_summary.json).
-      No equations in abstract per Andrew's rule.
+      Verified verbatim against results/v3_binary_v41_flash/v3_analysis_summary.json.
+      Uses plain English ("found the unique best subset", "tokens for one manual evaluation")
+      with zero jargon.
     text: >-
-      We introduce a deterministic, procedurally generated binary subset-selection
-      benchmark in Python—choosing any subset of n interacting functions out of 2^n
-      configurations—that cleanly separates search-space size (2^n) from per-candidate
-      sequential evaluation depth (eval_steps_per_input), paired with an exact black-box
-      evaluator tool whose token cost per call we measure and vary directly against the
-      model's empirical manual-evaluation cost. Across 960 evaluations of
-      deepseek/deepseek-v4.1-flash (pinned to DeepInfra fp8, zero errors), we find four
-      sharp empirical patterns. First, single-subset manual evaluation achieves 80/80
-      (100%) accuracy with token cost scaling linearly at roughly 14.6 tokens per
-      executed AST operation (259 to 1,341 tokens across depths s = 1 to 6). Second, on
-      an unconstrained 20-cell grid spanning a 128x search-space range (2^7 = 128 to
-      2^14 = 16,384) and 6x depth (192/200 = 96% exact, R^2 = 0.819), doubling
-      evaluation depth multiplies thinking tokens by 1.95x (exponent +0.963), whereas
-      doubling search-space size multiplies tokens by only 1.03x (exponent +0.041);
-      dividing total tokens by single-eval cost collapses the depth curves and reveals
-      search effort scaling roughly linearly in n (~3.4n equivalent manual evaluations)
-      rather than exponentially in 2^n. Third, under an explicit cumulative token budget
-      with pure-overhead tool verbosity manipulated across terse (~103 tokens/call),
-      medium (~450 tokens/call), and verbose (~913 tokens/call) responses, demand for
-      tool calls drops sharply with price (72.4 to 12.8 to 1.9 calls at s = 4), creating
-      a U-shaped mid-price tool trap: moderate tool cost tempts the model to invoke the
-      tool yet starves its budget, crashing exact accuracy to 10.0% (0/24 on active
-      tool runs) versus 30.0% without tools (p = 0.0386) and 22.5% when verbose cost
-      deters tool use (0/9 active; 9/31 when declined). Fourth, an unfiltered greedy
-      diagnostic confirms the model is not acting greedily (98.8% exact across 0 to 3+
-      greedy overrides; 0.0% exact greedy error matches).
+      We introduce a deterministic, procedurally generated Python benchmark—choosing any
+      subset of n interacting functions out of 2^n possible configurations—that cleanly
+      separates search-space size from per-candidate evaluation depth, paired with an
+      exact black-box evaluator tool whose token cost per call we measure and vary
+      against the model's own manual evaluation cost. Across 960 evaluations of
+      deepseek/deepseek-v4.1-flash (pinned to DeepInfra fp8, zero errors), we observe
+      four clear empirical patterns. First, when asked to evaluate a single fixed subset
+      by hand with no search, the model computes the right integer score on 80/80 (100%)
+      trials at a linear cost of roughly 14.6 thinking tokens per executed AST operation
+      (259 to 1,341 tokens across depths s = 1 to 6). Second, on an unconstrained 20-cell
+      grid spanning 128 to 16,384 subsets and 6x depth, the model finds the unique best
+      subset on 192/200 (96%) problems while scaling tokens almost linearly with
+      evaluation depth (1.95x per doubling) and almost flat with search-space size
+      (1.03x per doubling). Dividing total search tokens by the cost of one manual
+      evaluation shows the model solves 16,384-subset problems in tokens equal to just
+      ~47 single evaluations—about 150x faster than random-order search—by analyzing code
+      invariants and eliminating dead branches statically. Third, under a shared token
+      budget where we vary pure-overhead tool verbosity from terse (~103 tokens/call) to
+      medium (~450) to verbose (~913), tool calls drop sharply with price (72.4 to 12.8
+      to 1.9 calls at s = 4), revealing a U-shaped mid-price tool trap: a moderately
+      expensive tool tempts the model into calling it yet starves its thinking budget,
+      dropping optimal-subset accuracy from 30.0% without tools to 10.0% (0/24 on runs
+      that called the tool; p = 0.039), whereas an obviously verbose tool is declined on
+      31/40 runs and accuracy rebounds to 22.5%. Fourth, an unfiltered greedy check
+      confirms the model is not relying on a greedy heuristic (98.8% optimal across 0 to
+      3+ greedy overrides).
 
   # ---------------------------------------------------------------------------
-  # Section 1: Introduction & Empirical Compute Scaling Baseline
+  # Section 1: Introduction
   # ---------------------------------------------------------------------------
   intro_opening:
     approved: false
     kind: prose
-    ai_notes: Opens directly with compute scaling on search space C and evaluation depth Eval, per Andrew's 2026-12-16 direction.
+    ai_notes: Leads immediately with compute scaling on search space and evaluation depth.
     text: >-
-      When a reasoning LLM faces an NP-hard selection problem—choosing which subset of
-      interacting items maximizes a deterministic objective—how does its actual token
-      consumption scale as the problem grows? A naive exhaustive solver scales linearly
-      with both the number of candidate configurations and the sequential work required
-      to evaluate each candidate. Yet reasoning models rarely brute-force: they read
-      structure, prune candidates, and occasionally give up or stop early. Separating
-      how much compute grows with search-space size versus per-candidate evaluation
-      depth is the starting point of this study.
+      When a reasoning LLM faces an NP-hard subset-selection problem—choosing which
+      subset of interacting items maximizes a deterministic objective—how does its actual
+      token consumption scale as the problem grows? A naive exhaustive solver scales
+      linearly with both the number of candidate subsets (2^n) and the sequential work
+      required to evaluate each candidate (eval_steps_per_input). Real reasoning models,
+      however, rarely brute-force: they inspect code structure, prune candidates, and
+      sometimes stop early or fall into tool traps. Separating how much compute grows
+      with search-space size versus per-candidate evaluation depth is the starting point
+      of this paper.
 
   intro_compute_eq_notool:
     approved: false
     kind: equation
-    ai_notes: Core theoretical compute baseline in binary 2^n notation (updated from C(n, k)).
+    ai_notes: Core theoretical compute baseline in binary 2^n notation.
     text: >-
       expected_compute_no_tool = alpha * 2^num_items * eval_steps_per_input
 
   intro_compute_prose:
     approved: false
     kind: prose
-    ai_notes: Explains alpha, 2^num_items, eval_steps_per_input, and per-eval token calibration cleanly.
+    ai_notes: Plain-English explanation of alpha, 2^num_items, eval_steps_per_input, and manual vs tool token cost.
     text: >-
-      Here 2^num_items is the total search space of binary subsets S of {f1, ..., fn},
+      Here 2^num_items is the total number of binary subsets S of {f1, ..., fn},
       eval_steps_per_input is the average sequential work required to simulate one
-      candidate subset from initial state x = 1, and alpha in (0, 1] is the solver's
-      effective pruning fraction (alpha = 1 for exhaustive search; alpha << 1 when
-      static analysis eliminates most subsets). Empirically, we also measure how many
-      tokens a model actually spends to perform a single manual evaluation
-      (tokens_per_manual_eval) versus a single black-box tool call
-      (tokens_per_tool_call), letting us translate abstract compute directly into real
-      token budgets.
+      candidate subset, and alpha in (0, 1] is the solver's effective pruning fraction
+      (alpha = 1 for exhaustive search; alpha << 1 when static analysis eliminates most
+      subsets). By directly measuring how many tokens the model spends on one manual
+      evaluation (tokens_per_manual_eval) and how many tokens one black-box tool call
+      consumes (tokens_per_tool_call), we can compare thinking and tool use in the exact
+      same currency: tokens.
 
   intro_compute_eq_tool:
     approved: false
     kind: equation
-    ai_notes: Tool-assisted compute baseline showing explicit per-call token cost (which can be varied via tool verbosity).
+    ai_notes: Tool-assisted token budget baseline.
     text: >-
       expected_tokens_with_tool = alpha * 2^num_items * tokens_per_tool_call + planning_tokens
 
@@ -170,298 +171,392 @@ blocks:
     approved: false
     kind: note
     title: Analysis Ladder Discipline
-    ai_notes: Reminds readers/reviewers that this draft reports empirical scaling laws and controlled interventions first, deferring speculative mechanisms to INSIGHTS.md.
+    ai_notes: Keeps main draft focused on empirical measurements and patterns first.
     text: >-
-      We take a deliberately bottom-up empirical approach: we first establish clean
-      scaling patterns in tokens and accuracy as search-space size, evaluation depth,
-      and tool cost vary, before committing to higher-level mechanistic explanations.
+      We take a bottom-up empirical approach: we first establish clean scaling laws in
+      tokens and accuracy as search-space size, evaluation depth, and tool token cost
+      vary, before committing to mechanistic claims about transformer internals
+      (candidate theoretical interpretations are tracked separately in paper/INSIGHTS.md).
 
   # ---------------------------------------------------------------------------
-  # Section 2: Binary 2^n Task Design, Cost Calibration & Prompting
+  # Section 2: Task Definition
   # ---------------------------------------------------------------------------
   task_overview:
     approved: false
     kind: prose
-    ai_notes: Describes the v3 full binary 2^n Python function-subset formulation (superseding C(n, k)).
+    ai_notes: Clear definition of binary 2^n Python subset task with unit inclusion cost.
     text: >-
-      Each problem presents num_items (n) small, deterministic Python functions
-      f1..fn operating on an integer score x = 1 and a shared state dictionary
-      containing only the numeric and boolean keys referenced by those functions. The
-      solver may select ANY subset S of {f1, ..., fn} (2^n possible configurations);
-      selected functions execute once in ascending index order, and the objective is to
-      maximize the final integer x. Choosing an arbitrary subset with interacting
-      guarded branches makes the optimization problem unambiguously NP-hard without
-      imposing an artificial cardinality constraint.
+      Each instance provides num_items (n) small, deterministic Python functions f1..fn
+      that update an integer x = 1 and a dictionary state containing only the numeric
+      keys ("a", "b" initialized to 1) and boolean flags ("p", "q", "r" initialized to
+      False) referenced by those functions. The solver may choose ANY subset S of
+      {f1, ..., fn} (2^n possible configurations). Chosen functions execute once in
+      ascending index order, and each included function carries a unit inclusion cost of
+      1 so that score(S) = x - len(S). That unit cost eliminates trivial free no-op ties
+      from trailing functions whose conditions do not fire, while leaving the problem
+      unambiguously NP-hard with two orthogonal knobs: search-space size (2^n) and
+      per-candidate evaluation depth (eval_steps_per_input).
+
+  fig_v3_task_schematic:
+    approved: false
+    kind: figure
+    src: figures/v3_fig1_task_and_protocol.png
+    ai_notes: Visually inspected zero-overlap schematic of Binary 2^n task and Protocol B shared token budget.
+    caption: >-
+      Figure 1. Benchmark overview. (A) Full binary 2^n Python function-subset task: pick
+      any subset S of f1..fn, execute in ascending index order from x = 1, and maximize
+      score(S) = x - len(S), independently varying search-space size (2^n) and function
+      depth (steps_per_func). (B) Under Protocol B, thinking tokens and tool-output
+      tokens share the same cumulative token budget B, letting us manipulate pure
+      per-call tool cost while keeping oracle information identical.
 
   task_eval_code:
     approved: false
     kind: code
-    title: Deterministic Binary-Subset Evaluation Rule
-    ai_notes: Exact evaluation semantics for binary 2^n subset S.
+    title: Deterministic Evaluation Rule & Tiny Worked Example
+    ai_notes: Concrete code right in Section 2 so readers immediately understand the task.
     text: |-
       def evaluate(S):
           x = 1
           state = {"a": 1, "b": 1, "p": False, "q": False, "r": False}  # only keys used in f1..fn
           for fn in sorted(S):                                           # any subset S of {f1..fn}
               x, state = fn(x, state)
-          return x                                                       # goal: maximize final x
-
-  task_knobs_table:
-    approved: false
-    kind: table
-    title: Manipulated Variables in the Binary 2^n Benchmark
-    ai_notes: NEEDS FINAL PARAMETER RANGES once Andrew signs off on v3 grid (n values, steps values, tool verbosity levels, token budget levels).
-    headers:
-      - Manipulated Knob
-      - Role in Compute Model
-      - Operationalization
-    rows:
-      - - num_items (n)
-        - Search-space size (2^n)
-        - Pool of n randomly generated Python functions (e.g., n in {6, 8, 10, 12, 14} -> 64 to 16,384 subsets).
-      - - eval_steps_per_input
-        - Sequential work per candidate
-        - Mean runtime executed AST ops per subset (skipping untaken branches), varied via steps_per_func in {1, 2, 4, 6}.
-      - - has_eval_tool & tool_verbosity
-        - Replaces mental simulation with oracle calls of controlled token cost
-        - No-Tool vs. eval_candidate(S) returning exact final x at terse vs. verbose token overhead per call.
-      - - token_budget (budgeted suite only)
-        - Explicit resource ceiling making 2^n > max_evals salient
-        - Hard token budget B communicated upfront (with 1 final forced-answer turn if exhausted); omitted on unconstrained elasticity sweeps.
-
-  task_prompt_protocol:
-    approved: false
-    kind: prose
-    ai_notes: >-
-      Reflects Andrew's 2026-12-16 matched-example + explicit-impossibility prompt design.
-      Keep Protocol A (unconstrained elasticity) separate from Protocol B (explicitly budgeted).
-    text: >-
-      To remove format friction and calibrate both arms fairly, every prompt presents
-      (1) the problem rules and functions f1..fn, and (2) one concrete neutral example
-      subset S_ex: in the Tool arm, a worked example tool call and exact return; in the
-      No-Tool arm, a matched step-by-step worked trace of S_ex. On unconstrained
-      scaling sweeps (measuring natural token elasticities), models receive a generous
-      output ceiling with no tight budget pressure. On explicitly budgeted comparisons
-      (No-Tool vs. Tool and tool-verbosity manipulations), the prompt states the exact
-      token cost of the example evaluation, the total token budget B, the resulting
-      upper bound on feasible candidate evaluations M, the explicit comparison 2^n > M
-      (making exhaustive search visibly impossible), and the guarantee of one final
-      answer turn if the budget is reached.
-
-  task_token_cost_calibration:
-    approved: false
-    kind: prose
-    ai_notes: >-
-      Documents direct measurement of tokens_per_manual_eval (single-subset evaluation
-      probe) alongside exact tokens_per_tool_call (and tool verbosity manipulation).
-    text: >-
-      Before comparing No-Tool and Tool search strategies, we calibrate the atomic
-      evaluation cost of each arm directly. For Tool runs, we log the exact assistant
-      and tool-response token count per eval_candidate(S) invocation and optionally
-      manipulate tool verbosity. For No-Tool runs, we run a dedicated single-subset
-      evaluation probe—asking the model to simulate one fixed subset S at each depth
-      steps_per_func—to measure the model's empirical tokens_per_manual_eval directly,
-      enabling an apples-to-apples ratio between manual and tool-assisted evaluation
-      cost.
+          return x - len(S)                                              # maximize score(S)
 
   task_metrics_list:
     approved: false
     kind: list
-    title: Primary Evaluation Metrics
-    ai_notes: Same clean scale-free metrics carried forward from v2, adapted to 2^n.
+    title: Primary Metrics (Plain English)
+    ai_notes: Plain-English metric definitions; no bare "exact" shorthand.
     items:
-      - "exact_optimal (0/1): Whether the submitted subset matches the unique global optimum S*."
-      - "percentile_rank (in [0, 1]): Fraction of all 2^n subsets beaten or tied by the model's pick (0.50 = random, 1.00 = optimal)."
-      - "tokens_used & calls_used: Total thinking/output tokens and oracle calls spent, plus empirical pruning fraction alpha = calls_used / 2^n."
-      - "Universal greedy-match diagnostics: matches_seq_greedy, overlap_with_opt, overlap_with_seq_greedy, and closer_to_greedy_than_opt logged on every task."
+      - "Optimal-subset accuracy (0/1): Whether the submitted subset matches the single unique highest-scoring subset S* out of all 2^n possibilities."
+      - "Percentile rank (in [0, 1]): Fraction of all 2^n subsets beaten or tied by the model's choice (0.50 = random guess, 1.00 = unique best subset)."
+      - "Equivalent manual evaluations: Total thinking tokens divided by tokens_per_manual_eval(s)—expressing search cost in units of single hand-evaluations."
+      - "Random-order search speedup: Expected number of random-order evaluations needed to reach the model's achieved rank ((2^n + 1) / (rank + 1)) divided by equivalent manual evaluations."
 
   # ---------------------------------------------------------------------------
-  # Section 3: Empirical Results — Compute Scaling & Tool Use
+  # Section 3: Result 1 — Single-Evaluation Cost & Unconstrained Scaling (Protocol A)
   # ---------------------------------------------------------------------------
-  res_v2_archive_note:
+  res1_protocol_a:
     approved: false
-    kind: note
-    title: Primary Single-Model v3 Binary 2^n Dataset (960 Evals, DeepInfra fp8, 0 Errors)
-    ai_notes: >-
-      All 960 evaluations ran on deepseek/deepseek-v4.1-flash pinned to DeepInfra fp8
-      (total spend $5.77; full JSON summary in results/v3_binary_v41_flash/v3_analysis_summary.json).
-      Cross-model comparisons are in Appendix B.
+    kind: prose
+    ai_notes: Protocol A described directly alongside Result 1 per Andrew's 2026-12-16 feedback.
     text: >-
-      All main-body results below come from a single capable reasoning model
-      (deepseek/deepseek-v4.1-flash) pinned strictly to the DeepInfra fp8 provider across
-      all 960 evaluations (zero errors, $5.77 total spend). Cross-model comparisons
-      (including our archived five-model Clean v2 C(n, k) baseline) appear in Appendix B.
+      All primary evaluations below run deepseek/deepseek-v4.1-flash pinned strictly to
+      the DeepInfra fp8 endpoint (960/960 clean completions, zero errors, $5.77 total
+      spend; replication on deepseek/deepseek-v4-pro is planned for this paper, and
+      earlier cross-model comparisons appear in Appendix B). To measure natural compute
+      scaling without artificial budget pressure (Protocol A), we first run 80
+      single-subset calibration probes (Block 1: n in {8, 12}, steps_per_func in
+      {1, 2, 4, 6}, 10 trials each) asking the model to trace one fixed subset S by hand
+      with no search. We then evaluate a 20-cell unconstrained search grid (Block 2:
+      n in {7, 8, 10, 12, 14} spanning 2^7 = 128 to 2^14 = 16,384 subsets, crossed with
+      steps_per_func in {1, 2, 4, 6}, 10 tasks per cell, max_tokens = 65,536). Every
+      prompt includes one neutral median-percentile worked example so formatting is
+      completely unambiguous, with no artificial token cutoff or budget warning.
 
-  res_v3_single_model_placeholder:
+  res1_raw_scaling_prose:
+    approved: false
+    kind: prose
+    ai_notes: Verified verbatim from results/v3_binary_v41_flash/v3_analysis_summary.json (Block 2, 197/200 uncapped).
+    text: >-
+      Across the 20-cell unconstrained grid, deepseek/deepseek-v4.1-flash found the
+      unique best subset on 192/200 (96.0%) problems (197/200 finished naturally below
+      65,536 tokens). Fitting log(tokens_used) = b_0 + b_C * log(2^n) + b_ops *
+      log(mean_executed_ops) on the 197 uncapped completions yields R^2 = 0.819
+      (bootstrap p = 0.0002): doubling per-candidate evaluation depth multiplies thinking
+      tokens by 1.95x (b_ops = +0.963, 95% CI [0.886, 1.036]), whereas doubling
+      search-space size 2^n multiplies thinking tokens by only 1.03x (b_C = +0.041,
+      95% CI [0.012, 0.070]; exponent ratio 23.5x). Including the 3 capped runs leaves
+      both slopes virtually unchanged (b_C = +0.041, b_ops = +0.966, R^2 = 0.825).
+
+  fig_v3_raw_slopes:
+    approved: false
+    kind: figure
+    src: figures/v3_fig2_raw_scaling_slopes.png
+    ai_notes: Visually inspected 2-panel raw log-log scatter showing steep depth slope vs flat search-space slope.
+    caption: >-
+      Figure 2. Raw unconstrained scaling on deepseek/deepseek-v4.1-flash (Block 2, 197
+      uncapped completions, R^2 = 0.819). (A) Thinking tokens rise nearly linearly with
+      mean executed AST operations per subset (1.95x per doubling). (B) Thinking tokens
+      stay nearly flat across a 128x expansion in binary search-space size 2^n (1.03x per
+      doubling).
+
+  res1_single_eval_and_speedup_prose:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Verified from Block 1 (80/80 correct) and Block 2 random-order search speedup calculation.
+      Plain English throughout—no "atomic ruler" jargon!
+    text: >-
+      Block 1 establishes the model's single-subset evaluation cost directly: with no
+      search and no tools, it computed the right integer score on 80/80 (100%) trials,
+      spending a median of 259 tokens at s = 1 (15.2 executed AST ops), 455 at s = 2
+      (31.1 ops), 894 at s = 4 (60.3 ops), and 1,341 at s = 6 (92.9 ops)—almost strictly
+      linear at ~14.6 thinking tokens per executed AST operation. Dividing each Block 2
+      search cell's median token spend by the corresponding single-evaluation cost
+      collapses all four depth curves onto one narrow band growing roughly linearly in n
+      (~3.4 * n equivalent manual evaluations): median cost rises from 19.4 equivalent
+      evaluations at n = 7 (128 subsets) to just 46.8 at n = 14 (16,384 subsets). Put in
+      terms of random-order search—where hitting rank r out of N = 2^n subsets requires
+      (N + 1) / (r + 1) draws on average—the model's efficiency climbs from 3.3x faster
+      than random search at n = 7 to 17x at n = 10, 49x at n = 12, and 151x faster at
+      n = 14 (solving 16,384-subset problems in ~0.27% of brute-force compute).
+
+  fig_v3_single_eval_efficiency:
+    approved: false
+    kind: figure
+    src: figures/v3_fig3_single_eval_and_efficiency.png
+    ai_notes: >-
+      Visually inspected 2-panel figure: Block 1 single-eval cost + depth-collapsed
+      equivalent evals & random-search speedup.
+    caption: >-
+      Figure 3. Single-evaluation cost and search efficiency. (A) Block 1 single-subset
+      manual evaluation (80/80 correct) grows linearly at ~14.6 tokens per executed AST
+      operation. (B) Dividing Block 2 search tokens by single-evaluation cost collapses
+      all four depths onto ~3.4 * n equivalent evaluations, reaching a 151x speedup over
+      random-order search at 2^14 = 16,384.
+
+  fig_v3_heatmaps:
+    approved: false
+    kind: figure
+    src: figures/v3_fig4_20cell_heatmaps.png
+    ai_notes: Visually inspected 20-cell heatmaps showing 90-degree color rotation from raw tokens to equivalent manual evals.
+    caption: >-
+      Figure 4. Twenty-cell unconstrained grid (200 problems, 192/200 = 96% found the
+      unique best subset). (A) Raw median thinking tokens grow strongly left-to-right
+      with function depth (3.8k to 56.6k). (B) Dividing by the cost of one manual
+      evaluation rotates the gradient 90 degrees—flat across depth, growing gently with n
+      while the inspected fraction of 2^n falls from ~15% to 0.26%.
+
+  res1_trace_excerpt:
+    approved: false
+    kind: code
+    title: Verbatim Trace Excerpt — Static Invariant Analysis on 2^14 = 16,384 Subsets (b2_n14_s1_1, 13,838 tokens, found S*)
+    ai_notes: Verbatim excerpt from results/v3_binary_v41_flash/block2_unconstrained_grid.jsonl explaining HOW the model achieves 150x speedup over random search.
+    text: |-
+      "p appears condition in f3, f5. No function sets p True. Initial p=False and no update to p.
+       Therefore p always False. So f3 always x=2 (not +5). f5 does nothing always.
+       ...
+       a starts 1; f11 can add 2, stays odd. No other a changes. So a remains odd always.
+       Therefore f8 condition a%2==0 always false, so f8 only sets q=True.
+       f6 condition b>=6 or a even; a even false, so f6 depends on b>=6."
+
+  # ---------------------------------------------------------------------------
+  # Section 4: Result 2 — Budgeted Tool Economics & Mid-Price Tool Trap (Protocol B)
+  # ---------------------------------------------------------------------------
+  res2_protocol_b:
+    approved: false
+    kind: prose
+    ai_notes: Protocol B described directly alongside Result 2 per Andrew's 2026-12-16 feedback.
+    text: >-
+      Because static code analysis scales roughly as O(n * eval_steps) while a black-box
+      oracle probes only one subset out of 2^n per call, giving the model an evaluator
+      tool creates an explicit economic trade-off whenever total tokens are budgeted. In
+      Protocol B (Blocks 3 and 4, 600 evaluations), every arm shares the same cumulative
+      token budget B across all turns (counting thinking tokens, tool-call JSON, and
+      tool-output tokens together), with one final 512-token forced-answer turn if B is
+      reached. Each prompt shows the neutral example subset S_ex as either a worked
+      manual trace (No-Tool) or an example tool call (Tool), states the approximate token
+      cost of that single evaluation, computes the maximum feasible evaluations M = B /
+      cost_per_eval, and explicitly points out whether 2^n > M (brute force impossible).
+      To isolate pure token price per call without changing information, we vary tool
+      output verbosity across three levels returning only the final integer score: terse
+      ({"score": 42}, ~103 API tokens/call including framing), medium (6 repeated
+      uninformative boilerplate envelope lines, ~450 tokens/call), and verbose (18 lines,
+      ~913 tokens/call).
+
+  res2_mid_price_trap_prose:
     approved: false
     kind: prose
     ai_notes: >-
       Verified verbatim against results/v3_binary_v41_flash/v3_analysis_summary.json
-      (Blocks 1 & 2: 80 manual-eval probes + 200 unconstrained 20-cell grid evals).
+      (Block 3 s=4, B=12,000, n=40 paired tasks x 4 arms = 160 evals).
     text: >-
-      In Block 1 (80 single-subset manual-evaluation probes across n in {8, 12} and
-      steps_per_func in {1, 2, 4, 6}), deepseek/deepseek-v4.1-flash solved 80/80 (100%)
-      exactly, with median token cost scaling almost strictly linearly in executed AST
-      operations: 259 tokens at s = 1 (15.2 ops), 455 at s = 2 (31.1 ops), 894 at s = 4
-      (60.3 ops), and 1,341 at s = 6 (92.9 ops)—roughly 14.6 tokens per executed AST
-      operation. In Block 2 (200 unconstrained evaluations across a 20-cell grid from
-      2^7 = 128 to 2^14 = 16,384 subsets and s in {1, 2, 4, 6}, 192/200 = 96.0% exact,
-      197/200 uncapped), fitting log(tokens_used) = b_0 + b_C * log(2^n) + b_ops *
-      log(mean_executed_ops) yields R^2 = 0.819 (bootstrap p = 0.0002): doubling
-      evaluation depth multiplies thinking tokens by 1.95x (b_ops = +0.963, 95% CI
-      [0.886, 1.036]), whereas doubling search-space size multiplies tokens by only
-      1.03x (b_C = +0.041, 95% CI [0.012, 0.070]; ratio b_ops / b_C = 23.5x). Dividing
-      each cell's median token spend by Block 1's single-eval cost collapses all four
-      depth curves onto a single band growing roughly linearly in n (~3.4 * n equivalent
-      manual evaluations: ~19 at n = 7 up to ~49 at n = 14 despite a 128x search-space
-      expansion).
+      At deep evaluation (n = 12, 2^12 = 4,096 subsets, s = 4, B = 12,000 tokens, 40
+      paired tasks), varying pure tool-output verbosity reveals sharp price elasticity of
+      tool demand and a U-shaped mid-price tool trap. As measured API cost per call rises
+      from ~103 (terse) to ~450 (medium) to ~913 (verbose)—crossing Block 1's 894-token
+      cost of one manual evaluation—mean tool calls plunge from 72.4 to 12.8 to 1.9 per
+      problem. Optimal-subset accuracy forms a sharp valley: No-Tool finds the best
+      subset on 12/40 (30.0%) problems and Terse Tool matches it at 11/40 (27.5%, 38/40
+      active), whereas Medium Tool crashes to 4/40 (10.0%; -20.0 pp vs. No-Tool, exact
+      McNemar p = 0.0386, Wilcoxon percentile p = 0.0017; -17.5 pp vs. Terse, p = 0.0654)
+      before Verbose Tool rebounds to 9/40 (22.5%; Wilcoxon percentile p = 0.0274 vs.
+      Medium). Strikingly, across both Medium and Verbose runs, whenever the model
+      actually invoked the tool it found the best subset 0/33 (0.0%) times (0/24 on
+      Medium, 0/9 on Verbose); every single win came from runs where the model declined
+      the tool and reasoned statically instead (4/16 = 25.0% on Medium, 9/31 = 29.0% on
+      Verbose). Budget accounting explains why: on active Medium runs, junk tool outputs
+      consumed an average of 7,724 tokens—over 60% of the budget—leaving only 5,082
+      tokens for thinking, whereas Verbose was visibly expensive enough that the model
+      declined it on 78% of problems and preserved 10,601 thinking tokens on average.
 
-  fig_v3_scaling:
+  fig_v3_tool_trap:
     approved: false
     kind: figure
-    src: figures/v3_fig1_manual_eval_and_scaling.png
-    ai_notes: Verified visually; clean zero-overlap layout from jstr/analysis/v3_figures.py.
+    src: figures/v3_fig5_mid_price_tool_trap.png
+    ai_notes: Visually inspected 3-panel figure focused strictly on s=4, B=12k U-shaped trap, demand curve vs 894-tok manual cost, and stacked budget anatomy.
     caption: >-
-      Figure 1. Atomic evaluation cost and binary 2^n scaling on deepseek/deepseek-v4.1-flash
-      (DeepInfra fp8). (A) Single-subset manual evaluation cost (median and IQR, 80/80 = 100%
-      exact) grows linearly at ~14.6 tokens/op, overlaid with measured API token costs per
-      tool call across terse (~103), medium (~450), and verbose (~913) responses. (B)
-      Dividing unconstrained grid tokens by single-eval cost collapses depths s = 1..6 and
-      reveals total search effort scaling roughly linearly in n (~3.4n equivalent manual
-      evaluations across a 128x increase in 2^n).
+      Figure 5. Tool cost, demand, and the mid-price tool trap at deep evaluation
+      (n = 12, 2^12 = 4,096, s = 4, B = 12,000, 40 paired tasks). (A) U-shaped
+      optimal-subset accuracy split into active tool runs vs. tool-declined runs: Medium
+      Tool crashes to 10.0% (p = 0.039 vs. No-Tool) with 0/24 wins on active calls and
+      0/9 on active Verbose calls. (B) Mean tool calls plunge from 72.4 to 1.9 as API
+      call cost crosses the 894-token cost of one manual evaluation. (C) Stacked budget
+      anatomy showing how Medium's junk outputs consume 4.6k tokens overall (7.7k on
+      active runs), starving thinking, while Verbose is mostly declined.
 
-  fig_v3_grid:
-    approved: false
-    kind: figure
-    src: figures/v3_fig2_20cell_grid.png
-    ai_notes: Verified visually; 20-cell heatmap contrasting raw token growth vs normalized manual-eval count.
-    caption: >-
-      Figure 2. Twenty-cell unconstrained binary 2^n x Eval surface (200 evals, 192/200 = 96%
-      exact). (A) Raw median thinking tokens grow steeply left-to-right with function depth
-      (3.8k to 56.6k). (B) Dividing by tokens_per_manual_eval(s) flattens the depth axis and
-      exposes the implied pruning fraction alpha falling from ~15% at 2^7 = 128 to ~0.3% at
-      2^14 = 16,384.
-
-  res_v3_tool_prose:
-    approved: false
-    kind: prose
-    ai_notes: >-
-      Verified verbatim against results/v3_binary_v41_flash/v3_analysis_summary.json
-      (Block 3, 480 evals + Block 4, 120 evals). Cleanly separates the chat-template effect
-      at s = 2 from the pure within-template U-shaped mid-price tool trap at s = 4.
-    text: >-
-      In Block 3 (480 paired budgeted evaluations at n = 12, 2^12 = 4,096 subsets,
-      enforcing identical cumulative token budgets across all turns), varying pure
-      token-overhead tool verbosity produced sharp price elasticity of tool demand and
-      two distinct regimes. At deep evaluation (s = 4, B = 12,000 tokens, 40 paired
-      tasks), measured API token cost per call rose from ~103 (terse) to ~450 (medium)
-      to ~913 (verbose), driving mean tool calls down from 72.4 to 12.8 to 1.9 per task
-      and producing a U-shaped mid-price tool trap: No-Tool scored 30.0% (12/40) and
-      Terse Tool tied at 27.5% (11/40, 38/40 active), whereas Medium Tool crashed to
-      10.0% (4/40; -20.0 pp vs. No-Tool, exact McNemar p = 0.0386, Wilcoxon percentile
-      p = 0.0017; -17.5 pp vs. Terse, p = 0.0654) before Verbose Tool rebounded to
-      22.5% (9/40; Wilcoxon percentile p = 0.0274 vs. Medium). Strikingly, whenever the
-      model actually invoked the Medium or Verbose tool at s = 4, it achieved 0/33
-      (0.0%) exact optimality (0/24 on Medium, 0/9 on Verbose); every single win came
-      from runs where it declined the tool (4/16 = 25.0% on Medium, 9/31 = 29.0% on
-      Verbose). At shallow depth (s = 2, B = 8,000 tokens, 80 paired tasks), where
-      manual evaluation costs only 455 tokens, all three tool arms scored 66.2% to 68.8%
-      despite making zero calls on 68% to 91% of tasks—outperforming No-Tool (51.2%,
-      p = 0.0094 vs. Verbose) because passing a tool schema shifts deepseek-v4.1-flash
-      from telegraphic non-tool reasoning into fuller-sentence agentic reasoning even
-      when no call is made. In Block 4 (explicit feasibility control at B = 8,000,
-      s = 2, 30 pairs/regime), making exhaustive search feasible at n = 7 (2^7 = 128)
-      lifted Terse Tool to 30/30 (100.0% vs. 86.7% No-Tool) while still pruning over
-      90% of the space (mean 12.1 calls, alpha = 9.5%), versus 50.0% (mean 9.1 calls,
-      alpha = 0.22%) at infeasible n = 12 (2^12 = 4,096).
-
-  fig_v3_tool_valley:
-    approved: false
-    kind: figure
-    src: figures/v3_fig3_tool_verbosity_valley.png
-    ai_notes: Verified visually; shows s=2 template boost, s=4 U-shaped Mid-Price Tool Trap, and rational demand decay.
-    caption: >-
-      Figure 3. Budgeted No-Tool vs. pure-overhead Tool Verbosity (n = 12, 2^12 = 4,096).
-      (A) Shallow depth (s = 2, B = 8k, 80 pairs): tool-schema template lift (+15 to +17.5 pp)
-      even when 91% of verbose runs make zero calls. (B) Deep depth (s = 4, B = 12k, 40 pairs):
-      U-shaped mid-price tool trap where Medium Tool crashes to 10.0% (p = 0.039 vs. No-Tool)
-      with 0/24 exact on active tool runs and 0/9 on active Verbose runs. (C) Sharp price
-      elasticity of tool demand as measured API tokens per call increase.
-
-  res_v3_tool_table:
+  res2_tool_table:
     approved: false
     kind: table
-    title: Block 3 Budgeted No-Tool vs. Tool Verbosity Summary (n = 12, 2^12 = 4,096, DeepInfra fp8)
+    title: Protocol B Budgeted Tool Verbosity Summary (n = 12, 2^12 = 4,096, DeepInfra fp8)
     ai_notes: Verified verbatim from results/v3_binary_v41_flash/v3_analysis_summary.json.
     headers:
       - Regime & Arm
       - n
-      - Exact (%)
+      - Found Best (%)
       - Mean Pct
       - Mean Calls
       - Zero-Call Runs
-      - Active Exact (calls>=1)
+      - Active Best (calls>=1)
       - API Toks/Call
     rows:
-      - ["s=2, B=8k: No-Tool", "80", "51.2% (41/80)", "0.9428", "0.0", "80/80", "-", "-"]
-      - ["s=2, B=8k: Tool Terse", "80", "66.2% (53/80)", "0.9876", "6.7", "54/80", "73.1% (19/26)", "170"]
-      - ["s=2, B=8k: Tool Medium", "80", "67.5% (54/80)", "0.9813", "0.7", "73/80", "71.4% (5/7)", "330"]
-      - ["s=2, B=8k: Tool Verbose", "80", "68.8% (55/80)", "0.9942", "0.3", "73/80", "71.4% (5/7)", "1,360"]
       - ["s=4, B=12k: No-Tool", "40", "30.0% (12/40)", "0.9736", "0.0", "40/40", "-", "-"]
       - ["s=4, B=12k: Tool Terse", "40", "27.5% (11/40)", "0.9502", "72.4", "2/40", "26.3% (10/38)", "103"]
       - ["s=4, B=12k: Tool Medium", "40", "10.0% (4/40)", "0.9623", "12.8", "16/40", "0.0% (0/24)", "450"]
       - ["s=4, B=12k: Tool Verbose", "40", "22.5% (9/40)", "0.9737", "1.9", "31/40", "0.0% (0/9)", "913"]
+      - ["s=2, B=8k: No-Tool", "80", "51.2% (41/80)", "0.9428", "0.0", "80/80", "-", "-"]
+      - ["s=2, B=8k: Tool Terse", "80", "66.2% (53/80)", "0.9876", "6.7", "54/80", "73.1% (19/26)", "170"]
+      - ["s=2, B=8k: Tool Medium", "80", "67.5% (54/80)", "0.9813", "0.7", "73/80", "71.4% (5/7)", "330"]
+      - ["s=2, B=8k: Tool Verbose", "80", "68.8% (55/80)", "0.9942", "0.3", "73/80", "71.4% (5/7)", "1,360"]
 
-  fig_v3_feasible_greedy:
+  res2_shallow_and_feasibility_prose:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Cleanly reports the s=2 tool-schema reasoning-mode shift and Block 4 explicit
+      feasibility check inside Section 4 (no grab-bag Controls section!).
+    text: >-
+      Two companion Protocol B slices sharpen this picture. First, at shallow depth
+      (s = 2, B = 8,000, 80 paired tasks), where one manual evaluation costs only 455
+      tokens, all three tool arms scored 66.2% to 68.8% despite making zero calls on 68%
+      to 91% of problems—beating No-Tool (51.2%, p = 0.0094 vs. Verbose). Inspecting
+      verbatim traces on identical DeepInfra fp8 weights revealed why: supplying a tool
+      schema shifts deepseek/deepseek-v4.1-flash from telegraphic non-tool reasoning
+      into fuller-sentence agentic reasoning even when zero calls are made. Comparing
+      Terse, Medium, and Verbose at s = 4 holds that tool schema 100% constant (and makes
+      Medium's crash below No-Tool despite the agentic-mode tailwind even stronger).
+      Second, in Block 4 (explicit feasibility check at s = 2, B = 8,000, 30 pairs per
+      regime), when 2^n fits comfortably inside the terse tool budget at n = 7
+      (2^7 = 128 subsets), Terse Tool reached 30/30 (100% vs. 86.7% No-Tool) while still
+      pruning >90% of the search space (mean 12.1 calls), compared to 50.0% (mean 9.1
+      calls, 0.22% of 2^12) at infeasible n = 12.
+
+  fig_v3_budget_checks:
     approved: false
     kind: figure
-    src: figures/v3_fig4_feasible_and_greedy.png
-    ai_notes: Verified visually; covers Block 4 explicit feasibility control and Block 5 unfiltered binary greedy check.
+    src: figures/v3_fig6_budget_checks.png
+    ai_notes: Visually inspected 2-panel companion figure for Section 4 (s=2 template shift + n=7 vs n=12 feasibility).
     caption: >-
-      Figure 4. Explicit feasibility control and unfiltered binary greedy diagnostic.
-      (A) Block 4 (B = 8k, s = 2): at feasible n = 7 (2^7 = 128), Terse Tool reaches 100%
-      while pruning >90% (mean 12.1 calls, alpha = 9.5%), versus 50% at infeasible n = 12.
-      (B) Block 5 (N = 80 unfiltered tasks at n = 10, s = 2): 79/80 (98.8%) exact across
-      0 to 3+ greedy overrides with 0.0% exact greedy matches on errors.
+      Figure 6. Companion Protocol B checks. (A) At shallow depth (s = 2, B = 8k, 80
+      pairs), attaching a tool schema shifts deepseek/deepseek-v4.1-flash into a stronger
+      agentic reasoning mode (+15 to +17.5 pp even at 91% zero-call). (B) Explicit
+      feasibility check (30 pairs/regime): at feasible n = 7 (2^7 = 128), Terse Tool
+      reaches 100% while still pruning >90% (12.1 calls), vs. 50% at infeasible n = 12.
 
+  # ---------------------------------------------------------------------------
+  # Section 5: Discussion & Planned Additions for This Paper
+  # ---------------------------------------------------------------------------
+  disc_summary_and_planned:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Plans deepseek/deepseek-v4-pro replication INSIDE this paper (per Andrew's 2026-12-16
+      direction), plus finer tool-cost resolution, useful-vs-junk verbosity, parameter-scale
+      ladder, and the open question on search heuristics.
+    text: >-
+      Taken together, these measurements show why reasoning models can solve 16,384-subset
+      NP-hard instances without brute force—and why moderately verbose tools can become a
+      trap. Because static code analysis scales roughly linearly in n * eval_steps while
+      black-box tool calls inspect one point at a time, a tool priced just below the cost
+      of a manual evaluation can lure a model out of white-box reasoning and starve its
+      token budget, whereas an obviously expensive tool is rationally declined. Planned
+      experiments to complete this paper include: (1) replicating the binary 2^n scaling
+      and tool-cost curves on deepseek/deepseek-v4-pro and a parameter-size ladder across
+      model scales, (2) running a finer-grained continuous verbosity sweep (6 to 8 tool
+      token costs plus a dummy-tool schema control on No-Tool) to map the U-shaped curve
+      at high resolution, (3) contrasting useful step-by-step verbose traces against pure
+      junk verbosity at the same ~450-token price, and (4) investigating what specific
+      search heuristics (invariant propagation, dead-branch pruning, backward chaining)
+      drive the ~150x speedup over random search.
+
+  # ---------------------------------------------------------------------------
+  # Appendix A: Greedy-Heuristic Check
+  # ---------------------------------------------------------------------------
+  app_greedy_prose:
+    approved: false
+    kind: prose
+    ai_notes: Verified against Block 5 (N = 80 unfiltered tasks on deepseek-v4.1-flash).
+    text: >-
+      To check whether deepseek/deepseek-v4.1-flash relies on a sequential-greedy
+      heuristic, we ran 80 unfiltered binary tasks at n = 10, s = 2 (Block 5) stratified
+      by num_greedy_overrides (Hamming distance between the sequential-greedy subset and
+      the unique best subset S*). Optimal-subset accuracy stayed at 17/17 (100%) at 0
+      overrides, 12/12 (100%) at 2 overrides, and 50/51 (98.0%) at 3+ overrides, with
+      0.0% matching the greedy subset on errors (only 1 error out of 80; across Block 2's
+      8 errors on 200 filtered tasks, 0/8 matched greedy).
+
+  fig_v3_greedy:
+    approved: false
+    kind: figure
+    src: figures/v3_figA1_greedy.png
+    ai_notes: Visually inspected standalone Appendix A greedy figure.
+    caption: >-
+      Figure A1. Unfiltered binary greedy-override check on deepseek/deepseek-v4.1-flash
+      (n = 10, s = 2, N = 80): 79/80 (98.8%) found the unique best subset across 0 to 3+
+      greedy overrides, with 0.0% matching the greedy pick on errors.
+
+  # ---------------------------------------------------------------------------
+  # Appendix B: Cross-Model Comparisons (Archived v2 C(n, k) Baseline)
+  # ---------------------------------------------------------------------------
   res_elasticities_prose:
     approved: false
     kind: prose
     ai_notes: >-
-      MOVED TO APPENDIX B (Cross-Model Comparisons). Verified verbatim against
-      results/v2_64k/v2_analysis_summary.json (Stage 1, 15 cells, C in {56, 210, 2002, 8008}).
+      Archived Clean v2 C(n, k) 5-model cross-family comparison (2,047 evals,
+      results/v2_64k/v2_analysis_summary.json). Full log in LOG.md.
     text: >-
-      Across all four capable reasoning models spanning three model families in our
-      archived Clean v2 C(n, k) grid (143x search-space range, 6x evaluation depth), fitting
-      log(tokens_used) = b_0 + b_C * log(C) + b_ops * log(mean_executed_ops) revealed a
-      consistent scaling asymmetry (R^2 = 0.69 to 0.79, bootstrap p < 0.0002 on every
-      capable model). The search-space exponent b_C stayed near zero (-0.031 to +0.148;
-      doubling C multiplied tokens by only 0.98x to 1.11x), while the evaluation-depth
-      exponent b_ops was roughly linear (+0.731 to +1.147; doubling eval_steps_per_input
-      multiplied tokens by 1.66x to 2.21x). All four strong models solved 32/32 (100%)
-      shallow tasks at C = 8,008, steps = 1 with zero 64k caps, whereas deepening
-      functions to steps = 6 drove steep token saturation and accuracy drops.
+      Before pivoting to the binary 2^n benchmark, we ran a 2,047-evaluation Clean v2
+      C(n, k) study across five open-weights reasoning models from three families
+      (qwen/qwen4-35b-a3b, deepseek/deepseek-v4.1-flash, qwen/qwen3.8-flash,
+      openai/gpt-oss-120b at effort=high, and weak control openai/gpt-oss-20b at
+      effort=high). Every capable model showed the same scaling asymmetry (R^2 = 0.69 to
+      0.79, bootstrap p < 0.0002): doubling evaluation depth multiplied tokens by 1.66x
+      to 2.21x (b_ops = +0.731 to +1.147), whereas doubling C(n, k) multiplied tokens by
+      only 0.98x to 1.11x (b_C = -0.031 to +0.148). All four capable models solved 32/32
+      (100%) shallow tasks at C = 8,008, s = 1.
 
   fig_v2_elasticities:
     approved: false
     kind: figure
     src: figures/v2_fig1_elasticities_and_grid.png
-    ai_notes: Clean v2 C(n, k) Figure 1. Replace with v3 binary 2^n Figure 1 after v3 runs.
+    ai_notes: Archived Clean v2 C(n, k) 5-model elasticity figure.
     caption: >-
-      Figure 1 (Clean v2 C(n, k) baseline). (A) Unit-exact token multipliers per 2x
-      increase in eval_steps_per_input (blue) vs. 2x increase in C(n, k) (orange) with
-      95% bootstrap CIs across five models. (B) Four-model mean exact accuracy across
+      Figure B1 (Archived Clean v2 C(n, k) baseline). (A) Token multipliers per 2x
+      increase in evaluation depth (blue) vs. 2x increase in C(n, k) (orange) with 95%
+      bootstrap CIs across five models. (B) Four-model mean optimal-subset rate across
       143x breadth and 6x depth.
 
   res_v2_elasticities_table:
     approved: false
     kind: table
-    title: Clean v2 C(n, k) Power-Law Exponents & Unit-Exact Token Multipliers (Uncapped Completions)
+    title: Archived Clean v2 C(n, k) Cross-Model Scaling Exponents (Uncapped Completions)
     ai_notes: Verified verbatim from results/v2_64k/v2_analysis_summary.json.
     headers:
       - Model (No-Tool, 64k Ceiling)
       - Uncapped n
-      - Overall Exact
+      - Found Best (%)
       - b_C [95% CI]
       - b_ops [95% CI]
       - 2x C -> Toks
@@ -478,121 +573,58 @@ blocks:
     approved: false
     kind: figure
     src: figures/v2_fig3_token_scaling_surface.png
-    ai_notes: Clean v2 C(n, k) Figure 3 heatmap. Replace with v3 binary 2^n heatmap later.
+    ai_notes: Archived Clean v2 C(n, k) 4-model heatmap.
     caption: >-
-      Figure 2 (Clean v2 C(n, k) baseline). Exact accuracy and median thinking-token
-      surfaces across the 15-cell grid.
+      Figure B2 (Archived Clean v2 C(n, k) baseline). Optimal-subset accuracy and median
+      thinking tokens across the 15-cell C(n, k) grid for four strong models.
 
   res_tool_v2_prose:
     approved: false
     kind: prose
-    ai_notes: >-
-      Honest summary of v2 tool findings: Stage 2 standard random showed pooled tool
-      harm (p = 0.0128), while Stage 3 Trap 1 showed a model-dependent crossover
-      partially confounded by Turn-1 zero-call stalls on qwen4/deepseek. Motivates v3
-      matched-example + explicit-budget + tool-verbosity experiments!
+    ai_notes: Archived Clean v2 C(n, k) 4-model tool crossover summary.
     text: >-
-      In our Clean v2 C(n, k) paired comparisons between No-Tool and Unlimited-Tool,
-      standard random instances (Stage 2, N = 237 pairs at C in {2,002, 8,008}, s = 2)
-      favored pure static reasoning overall (80.6% vs. 71.3%, exact McNemar p = 0.0128),
-      with No-Tool >= Unlimited-Tool on all four strong models. On naturally occurring
-      isolated-peak instances (Stage 3, N = 236 pairs), however, results split sharply
-      by model capability (pooled 66.5% vs. 66.1%, p = 1.000): Unlimited-Tool harmed
-      qwen4-35b-a3b (-20.0 pp, p = 0.0169) while rescuing gpt-oss-120b (+21.7 pp,
-      p = 0.0146). Trace inspection revealed that 18.5% of qwen4 and 24.0% of deepseek
-      Unlimited-Tool runs stalled on Turn 1 without invoking the tool once before
-      hitting the 64k ceiling, motivating our v3 worked-example and explicit-budget
-      prompting protocol.
+      In the archived Clean v2 C(n, k) paired No-Tool vs. Unlimited-Tool runs, standard
+      random instances (N = 237 pairs) favored No-Tool overall (80.6% vs. 71.3%, McNemar
+      p = 0.0128), while isolated-peak instances (N = 236 pairs) split by model
+      capability (qwen4-35b-a3b harmed by -20.0 pp, p = 0.0169; gpt-oss-120b rescued by
+      +21.7 pp, p = 0.0146), partially confounded by Turn-1 zero-call stalls before we
+      introduced the matched worked-example and explicit-budget Protocol B design.
 
   fig_v2_tool_crossover:
     approved: false
     kind: figure
     src: figures/v2_fig2_tool_crossover.png
-    ai_notes: Clean v2 C(n, k) tool crossover figure. Replace with v3 budgeted/verbosity tool figure later.
+    ai_notes: Archived Clean v2 C(n, k) tool crossover figure.
     caption: >-
-      Figure 3 (Clean v2 C(n, k) baseline). Paired No-Tool vs. Unlimited-Tool accuracy on
-      standard random tasks (A), isolated-peak tasks (B), and outcome decomposition
-      highlighting Turn-1 zero-call stalls (C).
-
-  res_v3_tool_placeholder:
-    approved: false
-    kind: note
-    title: Note on Tool-Schema Reasoning Mode Shift (s = 2) vs. Pure Within-Schema Verbosity (s = 4)
-    ai_notes: >-
-      Important methodological transparency note: deepseek-v4.1-flash changes reasoning style
-      when a tool schema is attached, even on the identical DeepInfra fp8 provider. Comparing
-      terse vs. medium vs. verbose holds the tool schema 100% constant.
-    text: >-
-      Because deepseek/deepseek-v4.1-flash shifts from telegraphic non-tool reasoning to
-      full-sentence agentic reasoning whenever a tool schema is supplied (even on the
-      identical DeepInfra fp8 provider), the cleanest causal comparison of tool cost is
-      within the tool schema across terse (~103 tokens/call), medium (~450 tokens/call),
-      and verbose (~913 tokens/call) responses—where the U-shaped accuracy drop at s = 4
-      and 0/33 active-call exact rate on medium/verbose tools appear without any template
-      confound.
-
-  # ---------------------------------------------------------------------------
-  # Section 4: Discussion & Open Questions
-  # ---------------------------------------------------------------------------
-  disc_next_steps:
-    approved: false
-    kind: prose
-    ai_notes: Short working-draft closing section. Keep tentative until v3 results land.
-    text: >-
-      The core empirical takeaway so far is that strong reasoning models do not scale
-      compute like brute-force searchers: their token spend tracks per-candidate
-      evaluation depth nearly linearly while staying almost flat across orders-of-magnitude
-      increases in candidate search space. Our upcoming binary 2^n experiments test
-      whether this scaling law holds cleanly on flagship models and directly measure the
-      economic trade-off between manual simulation cost and black-box tool call cost
-      under explicit token budgets.
-
-  # ---------------------------------------------------------------------------
-  # Appendix A: Greedy-Heuristic Diagnostics
-  # ---------------------------------------------------------------------------
-  app_greedy_prose:
-    approved: false
-    kind: prose
-    ai_notes: >-
-      Updated with v3 Binary 2^n Block 5 (N = 80 unfiltered tasks on deepseek-v4.1-flash)
-      alongside archived Clean v2 5-model comparison.
-    text: >-
-      To test whether LLMs rely on a sequential-greedy heuristic, we log universal
-      greedy-alignment metrics on every evaluation and run an unfiltered random slice
-      stratified by num_greedy_overrides (Hamming distance between the sequential-greedy
-      subset and the true optimum S*). In our v3 binary 2^n unfiltered block on
-      deepseek/deepseek-v4.1-flash (N = 80 at n = 10, s = 2), accuracy was 17/17 (100%)
-      at 0 overrides, 12/12 (100%) at 2 overrides, and 50/51 (98.0%) at 3+ overrides,
-      with 0.0% exact greedy matches on errors (just 1 error out of 80; across Block 2's
-      8 errors on 200 filtered tasks, 0/8 matched greedy). Across our archived Clean v2
-      five-model C(n, k) slice (Appendix B), all four strong models likewise stayed at
-      85% to 100% with 0.0% exact greedy error matches, whereas weak gpt-oss-20b leaned
-      closer to greedy on 38.5% of its 161 errors.
+      Figure B3 (Archived Clean v2 C(n, k) baseline). Paired No-Tool vs. Unlimited-Tool
+      across four models on standard random tasks (A), isolated-peak tasks (B), and
+      outcome breakdown showing Turn-1 zero-call stalls (C).
 
   fig_v2_greedy:
     approved: false
     kind: figure
     src: figures/v2_fig4_greedy_diagnostics.png
-    ai_notes: Clean v2 C(n, k) Figure 4. Replace with v3 binary 2^n greedy diagnostic later.
+    ai_notes: Archived Clean v2 C(n, k) 5-model greedy comparison showing weak gpt-oss-20b contrast.
     caption: >-
-      Figure A1 (Clean v2 C(n, k) baseline). Unfiltered accuracy vs. greedy overrides (A)
-      and greedy-alignment error audit across Stages 1 & 4 (B).
+      Figure B4 (Archived Clean v2 C(n, k) baseline). Five-model unfiltered greedy check
+      showing strong models stay at 85%-100% with 0% greedy error matches while weak
+      gpt-oss-20b leans closer to greedy on 38.5% of errors.
 
   # ---------------------------------------------------------------------------
-  # Appendix B: Cross-Domain Alignment & Glossary
+  # Appendix C: Cross-Domain Alignment & Plain-English Glossary
   # ---------------------------------------------------------------------------
   app_cross_domain_table:
     approved: false
     kind: table
     title: Cross-Domain Alignment of Search Space, Evaluation Depth, and Tool Offload
-    ai_notes: Updated for the 2-knob binary/combinatorial framing (Search Space, Eval Depth, Tool).
+    ai_notes: Maps binary 2^n Python task onto real-world and game selection analogs.
     headers:
       - Domain
       - Search Space (C)
       - Evaluation Depth (Eval)
-      - Exact Tool Offload
+      - Evaluator Tool
     rows:
-      - ["Python Binary Subset (Primary v3)", "2^n subsets of n functions", "Sequential AST ops executed per subset", "eval_candidate(S) -> exact final x"]
+      - ["Python Binary Subset (Primary)", "2^n subsets of n functions", "Sequential AST ops executed per subset", "eval_candidate(S) -> score(S)"]
       - ["Autobattler Team Draft (Analog)", "Subsets / lineups of n units", "Combat ticks / rounds to resolve battle", "Headless battle simulator API"]
       - ["ML Feature / Pipeline Selection", "2^n subsets of n features/transforms", "Sequential transform + validation steps", "Validation benchmark runner"]
       - ["Dinner Party Guest List (Legacy 2024)", "Subsets of n candidate guests", "Multi-step interaction rule evaluation", "Party-score calculator"]
@@ -600,34 +632,40 @@ blocks:
   app_glossary_table:
     approved: false
     kind: table
-    title: Plain-English Glossary of Paper Variables
-    ai_notes: Readable CS variable names; no cryptic single-letter jargon.
+    title: Plain-English Glossary of Variables
+    ai_notes: Clear CS variable names; no jargon.
     headers:
       - Variable / Term
       - Plain-English Meaning
     rows:
       - ["num_items (n)", "Number of candidate Python functions f1..fn; defines a binary search space of 2^n subsets."]
       - ["eval_steps_per_input", "Average number of runtime AST operations executed to evaluate one candidate subset from x = 1 (skipping untaken branches)."]
-      - ["alpha (pruning fraction)", "Fraction of the search space a solver actually inspects (1.0 = exhaustive brute force; << 1 = strong static pruning)."]
-      - ["tokens_per_manual_eval", "Empirical tokens spent by an LLM to manually trace one candidate subset (measured via single-subset calibration probe)."]
-      - ["tokens_per_tool_call", "Exact assistant + tool-response tokens consumed by one eval_candidate(S) call (manipulable via tool verbosity)."]
-      - ["exact_optimal", "Binary score: 1 if the model picked the unique global-maximum subset S*, else 0."]
-      - ["percentile_rank", "Fraction of all 2^n subsets beaten or tied by the model's choice (0.50 = random, 1.00 = optimal)."]
-      - ["num_greedy_overrides", "Number of items by which the sequential-greedy pick differs from the true optimum S*."]
+      - ["tokens_per_manual_eval", "Median tokens spent by the LLM to evaluate one fixed subset by hand with no search (measured in Block 1)."]
+      - ["tokens_per_tool_call", "Measured API token cost consumed per eval_candidate(S) invocation (varied via pure-overhead tool verbosity)."]
+      - ["equiv_manual_evals", "Total search tokens divided by tokens_per_manual_eval(s)—how many single hand-evaluations the full search cost."]
+      - ["random_search_speedup", "Expected random-order draws to reach the model's rank ((2^n + 1)/(rank + 1)) divided by equiv_manual_evals."]
+      - ["alpha (pruning fraction)", "Fraction of the 2^n subsets inspected (1.0 = exhaustive search; << 1 = strong static pruning)."]
+      - ["percentile_rank", "Fraction of all 2^n subsets beaten or tied by the model's choice (0.50 = random, 1.00 = unique best subset)."]
+      - ["num_greedy_overrides", "Number of items by which the sequential-greedy subset differs from the unique best subset S*."]
 
   # ---------------------------------------------------------------------------
-  # Appendix C: Generator Specification
+  # Appendix D: Generator Specification
   # ---------------------------------------------------------------------------
   app_generator_spec:
     approved: false
     kind: prose
-    ai_notes: Summarizes random grammar + hygiene + minimal filters; update exact interior-optimum filter details once binary 2^n generator is coded.
+    ai_notes: Summarizes random AST grammar, hygiene rules, unit inclusion cost, and minimal acceptance filters.
     text: >-
       Functions are overgenerated from a uniform random AST grammar (guarded if and
       if/else blocks, modulo checks, compound multi-key and/or conditions, bounded
       multiplies, and rare state resets/swaps—zero loops, zero planted synergy
-      templates) with peephole hygiene rules eliminating collapsible arithmetic and
-      tautological branches. Minimal acceptance filters enforce a unique non-trivial
-      optimum (in the binary 2^n formulation, an interior optimum where adding or
-      dropping any single function strictly lowers x), non-trivial greedy failure,
-      no dominating auto-pick, and bounded non-flat scores (span >= 10, |x| <= 100,000).
+      templates) with peephole hygiene rules removing collapsible arithmetic and
+      tautological branches. Each included function carries a unit inclusion cost
+      (score(S) = x - len(S)) so trailing functions whose guards do not fire cannot
+      create free ties. Minimal acceptance filters enforce a unique interior optimum
+      (2 <= |S*| <= n - 1, where adding or dropping any single function strictly lowers
+      score), sequential-greedy failure (seq_greedy_pct <= 0.90 and seq_greedy_score <
+      opt_score, disabled in Appendix A), no single function in 100% of top-10% subsets,
+      and bounded non-flat scores (span >= 10, |score| <= 100,000). Exact brute-force
+      evaluation over all 2^n subsets runs in O(2^n) function calls via prefix DFS over
+      ascending indices f1..fn.

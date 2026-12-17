@@ -3,8 +3,9 @@
 Empirical benchmark, evaluation runner, and approval-gated paper pipeline investigating **how test-time compute in reasoning LLMs scales with search-space size (`2^n`), per-function evaluation depth (`s`), and tool-output token cost** on procedurally generated NP-hard Python subset-selection problems.
 
 - **Full Project State, Results, Open Questions & Next-Step Budgets:** [`PROJECT_STATE.md`](./PROJECT_STATE.md)
-- **Complete Chronological Run Ledger (`10,843` evals, `$63.38`):** [`LOG.md`](./LOG.md)
-- **Paper Draft & Approval Tracker (`0/51` approved):** [`paper/paper_draft.html`](./paper/paper_draft.html) · [`paper/PROSE_STATUS.md`](./paper/PROSE_STATUS.md)
+- **Complete Chronological Run Ledger (`13,288` evals, `$79.53`):** [`LOG.md`](./LOG.md)
+- **Paper Draft 2 & Approval Tracker (`0/76` approved):** [`paper/paper_draft.html`](./paper/paper_draft.html) · [`paper/PROSE_STATUS.md`](./paper/PROSE_STATUS.md) · frozen draft 1: [`paper/drafts/draft1/`](./paper/drafts/draft1/)
+- **Draft-2 pre-registration:** [`paper/PREREG_v3_followups.md`](./paper/PREREG_v3_followups.md) · follow-up analysis: `python3 -m jstr.analysis.v3_followups` then `python3 -m jstr.analysis.v3_followups_figures`
 - **Insights & Parking Lot:** [`paper/INSIGHTS.md`](./paper/INSIGHTS.md) · [`paper/OUT_OF_SCOPE.md`](./paper/OUT_OF_SCOPE.md)
 
 ---
@@ -28,12 +29,14 @@ JSTR/
 │       └── v2_figures.py           # Reproducible 300-DPI Appendix B cross-model C(n, k) figures
 ├── paperkit/                       # Approval-gated YAML-to-HTML paper compiler (`check`, `status`, `build`)
 ├── paper/
-│   ├── content.yaml                # Single source of truth for all 51 approval-gated manuscript pieces
+│   ├── content.yaml                # Single source of truth for all approval-gated manuscript pieces
 │   ├── outline.yaml                # Section/block ordering and layout definitions
 │   ├── paper_draft.html            # Rendered manuscript (unapproved pieces shown in red)
 │   ├── PROSE_STATUS.md             # Auto-generated approval checklist
+│   ├── references.bib              # Bibliography for [@key] citations (research notes in related_work/)
+│   ├── data/                       # Draft-2 analysis summary and per-instance interaction spectra (JSON)
 │   └── figures/                    # All generated 300-DPI PNG figures
-├── tests/                          # Automated pytest suite (44 tests)
+├── tests/                          # Automated pytest suite
 └── legacy/                         # Original 2024 exploratory tasks (dinner_party, game_of_set)
 ```
 

@@ -23,7 +23,8 @@ Chronological ledger of every experimental sweep run in the JSTR project—prese
 | 2026-12-16 | `v3_binary_check/` | **v3 Binary `2^n` Check** (Manual-Eval cal + Unconstrained `2^8..2^14 × s=1..4` + Budgeted `B=8k` tool verbosity) | `deepseek/deepseek-v4-pro` | 46 | \$1.24 | Confirmed `100%` single-eval (`690→1,555` toks), `b_C=-0.012 / b_ops=+0.828`, `terse 50% > notool 33% > verbose 17%`, but 7/12 unconstrained hit 64k/13k caps |
 | 2026-12-16 | `v3_binary_check_v41_flash/` | **v3 Binary `2^n` Check** (same 46-eval check) | `deepseek/deepseek-v4.1-flash` | 46 | \$0.22 | Much cleaner & 5.6× cheaper: `100%` single-eval (`267→1,276` toks), `0` caps on grid, `b_C=+0.023 / b_ops=+1.019 (R²=0.768)`; caught OpenRouter `fp4` vs `fp8` provider routing confound (fixed by pinning `DeepInfra fp8`) |
 | 2026-12-16 | `v3_binary_v41_flash/` | **v3 Full Binary `2^n` Study** (5 blocks: 80 manual-eval probes + 200-eval 20-cell `2^7..2^14 × s=1..6` grid + 480 budgeted `No-Tool/terse/medium/verbose` + 120 feasible/infeasible + 80 greedy) | `deepseek/deepseek-v4.1-flash` (`DeepInfra fp8` 960/960) | **960** | **\$5.77** | **0/960 errors!** `80/80` single-eval (`~14.6` tok/op); `b_C=+0.041 (1.03×)` vs `b_ops=+0.963 (1.95×)`, `R²=0.819`, `~3.4n` equiv manual evals; **U-shaped Mid-Price Tool Trap** at `s=4, B=12k` (`NT 30%`, `terse 27.5%`, **`medium 10.0% [p=0.0386, 0/24 active]`**, `verbose 22.5% [0/9 active, 9/31 declined]`); rational demand decay `72.4→12.8→1.9` calls |
-| **Total** | **14 archived directories** | | | **10,843** | **\$63.38** | All raw JSONL preserved under `results/` |
+| 2026-12-16 | `v3_followups/` | **Draft-2 follow-ups** (pre-registered: 1,080-run tool-price replication + 120-run uncharged-filler amendment arm + 65-run large-n test; exploratory: 40-trial calibration, 100-instance grid and 240-run tool-price slice per extra model) | `deepseek-v4.1-flash` (DeepInfra fp8), `qwen4-35b-a3b` (AkashML fp8), `qwen3.8-flash` (Alibaba), `gpt-oss-120b` high (DeepInfra/Crusoe bf16) | 2,445 | \$16.15 | H1 confirmed (44%→28% at 360 tok/call, p=0.005), H2 not (no U-shape); power law beats exponential on held-out n=16–24 (MSE 0.117 vs 0.150) but not decisively; cross-model grids in Appendix B |
+| **Total** | **15 archived directories** | | | **13,288** | **\$79.53** | All raw JSONL preserved under `results/` |
 
 ---
 
@@ -79,3 +80,33 @@ Chronological ledger of every experimental sweep run in the JSTR project—prese
   - **Tool-Schema Chat-Template Shift (`Block 3`, `s = 2, B = 8,000`, `80` pairs):** Passing `tools=[...]` shifts `deepseek-v4.1-flash` from telegraphic to full-sentence reasoning (`51.2% → 66.2%/67.5%/68.8%`, `p = 0.0094` at `91%` zero-call).
   - **Feasibility (`Block 4`) & Greedy (`Block 5`):** `30/30 (100%)` with Terse Tool at feasible `n = 7`; `79/80 (98.8%)` optimal on unfiltered `n = 10, s = 2` with `0.0%` greedy error matches.
   - See [`PROJECT_STATE.md`](./PROJECT_STATE.md) for the complete consolidated synthesis and cost estimates for next experiments.
+
+### Phase 4: Draft-2 follow-ups (`v3_followups/`; Dec 16, 2026; 2,445 evals, \$16.15)
+- **Why:** the 2026-12-16 review found draft 1's main claims fragile:
+  - the "U-shaped" tool trap rested on p = 0.039 uncorrected;
+  - power law and exponential growth in n could not be told apart over n = 7–14;
+  - the tool price was reported as API deltas rather than tokens charged to the budget.
+- **Pre-registration:** `paper/PREREG_v3_followups.md`, tag `prereg-v3-followups-2026-12-16`. It was committed before the replication and large-n runs started. Amendment 1 added the uncharged-filler arm after the replication had started, before any results were read.
+- **Tool-price replication** (120 new instances × 9 arms, n = 12, s = 4, B = 12k, $6.44 + $1.03 amendment):
+  - H1 confirmed: no tool 44.2% → 28.3% at 360 charged tokens per call (p = 0.005).
+  - H2 not confirmed: 1,000 vs 360 gave 35.0% vs 28.3% (p = 0.26), so the curve is not called U-shaped.
+  - Budget starvation hurts on its own: B = 5k gave 11.7%.
+  - The dummy tool, the useful trace and the near-free tool were inconclusive after Holm correction.
+  - The no-tool and tool prompts differ (hand example and hand cost vs tool example and cost per call).
+- **Large n** (65 instances, n = 16/20/24 at s = 1 and 16/18 at s = 2, $0.70):
+  - All 65 solved and none capped.
+  - The power law wins on out-of-sample MSE (0.117 vs 0.150 for the exponential, 0.226 for code length), but not decisively. The exponential is closer in 3 of 5 cells and wins without n = 24.
+- **Cross-model** (exploratory; same 100 grid instances per model):
+  - qwen3.8-flash tracks code length like deepseek (slope 1.09).
+  - qwen4-35b-a3b grows faster (slope 1.55) and hit the 64k cap 22 times.
+  - gpt-oss-120b grows slower (slope 0.73), finishes in 4.6 read-throughs and solves least (64/100).
+- **Confound caught:** the 512-token forced-answer turn runs with reasoning disabled.
+  - On gpt-oss-120b the turn often returns an empty answer after all 512 tokens. Either the model reasons anyway, or the request is dropped by the runner's silent retry without the field on HTTP 400; the records can't tell which.
+  - qwen3.8-flash re-derives in visible text and runs out of tokens.
+  - Protocol B slices for these two models therefore partly measure whether an answer comes out at all. DeepSeek and qwen4 had zero parse failures.
+- **Analysis reversals:**
+  - The pooled fit showing no jointness effect was confounded across s. Within cells the coefficient is 0.72 [0.32, 1.10].
+  - Read-throughs are not flat in n. They roughly double from n = 7 to n = 20–24 at s = 1.
+- **Process notes:**
+  - A hostile audit agent recomputed every number from the raw JSONL. All matched, and it found 13 framing overclaims, which were fixed.
+  - `a && b && nohup c &` backgrounds the whole chain. It twice caused a duplicate run writing to the same JSONL. The loader dedups by id, so the only cost was a little spend.

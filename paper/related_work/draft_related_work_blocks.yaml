@@ -1,0 +1,108 @@
+  # ---------------------------------------------------------------------------
+  # Section 2: Related work
+  # ---------------------------------------------------------------------------
+  rw_compute:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Draft 2. Sources and how each was read: paper/related_work/01_test_time_compute.md and
+      02_np_hard_reasoning.md. Bohnet et al. per-step figure (~47 tokens per optimal plan step) and
+      ZebraLogic (~400 hidden tokens per Z3 conflict) are as reported by the research agents.
+    text: >-
+      Reasoning models spend more thinking tokens on harder inputs [@deepseek2025r1; @snell2024scaling],
+      but not in proportion to need: they overthink easy items [@chen2024overthinking; @su2025between],
+      their accuracy can fall as thinking gets longer [@gema2025inverse; @ghosal2025thinking], and on some
+      puzzle families their effort rises and then falls once problems pass a complexity threshold
+      [@shojaee2025illusion; @estermann2025reasoning], a reading that has been disputed
+      [@lawsen2025comment]. Several papers fit thinking tokens against one controlled size variable and
+      find growth far below the size of the search space. On logic-grid puzzles, o1's hidden tokens grow
+      with the logarithm of the search space and track solver conflicts, about 400 tokens per conflict
+      [@lin2025zebralogic]. Tokens grow roughly linearly with grid area on Tents
+      [@estermann2025reasoning], as a power law in instance size on simple algorithmic tasks
+      [@laber2026scaling], polynomially with input size on random 3-SAT [@hazra2025sat], and at about 47
+      tokens per optimal step on planning problems [@bohnet2026planning]; Tomlinson et al. prove matching
+      linear lower bounds for some tasks [@tomlinson2026bapo]. So "tokens grow polynomially on a
+      problem with an exponential search space" is not new, and we do not claim it. What we add is a
+      design that moves two knobs separately, the number of functions n (and with it the 2^n search
+      space) and the statements per function s, together with a unit for search cost, the measured cost
+      of reading the program once.
+
+  rw_combinatorial:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Draft 2. Source: paper/related_work/02_np_hard_reasoning.md and 05_landscapes_interaction_order.md.
+    text: >-
+      Benchmarks that scale the difficulty of combinatorial problems almost always report accuracy
+      falling as difficulty rises: NP-hard problem classes [@fan2024nphardeval; @yang2025nppc],
+      compositional and logic-grid tasks [@dziri2023faith; @lin2025zebralogic], planning
+      [@valmeekam2024llms], and natural-language combinatorial optimisation [@jiang2026nlco]. Our model
+      finds the unique optimum on 96% of instances, which says these instances are easy in the typical
+      case, not that the model has beaten NP-hardness. The phase-transition literature separates the two:
+      typical search cost depends on parameters of the instance generator, not on the worst-case class
+      [@cheeseman1991really; @mitchell1992hard]. Mixing a fraction p of three-literal clauses into
+      2-SAT keeps the problem NP-complete for every p > 0, yet median search cost grows linearly with problem
+      size up to p = 0.4 and exponentially at p = 0.6 [@monasson1999determining]. Hazra et al. use the same
+      idea, the clause-to-variable ratio, to probe LLMs on 3-SAT [@hazra2025sat]. We follow this line by
+      measuring a structural property of every instance, its interaction order (Section 4.4).
+
+  rw_code:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Draft 2. Source: paper/related_work/03_code_execution_reasoning.md. Our 80/80 hand-execution
+      result is consistent with CRUXEval-scale results (95-98% for reasoning models per SX-Bench).
+    text: >-
+      Predicting the output of a short program by hand is a mature task [@gu2024cruxeval;
+      @jain2025livecodebench; @chen2025reval; @liu2024codemind], and accuracy falls as executions get
+      longer [@sun2025l0bench; @lamalfa2024codesim; @xie2025core]. Models also skip work: La Malfa et al.
+      find that models execute only the instructions that can affect the result [@lamalfa2024codesim],
+      and LLMs infer loop invariants and other static facts without running code [@pei2023invariants;
+      @xie2025core]. The static reasoning we see in our traces (flags that can never be set, branches
+      that can never fire) is therefore a known ability turning up inside an optimisation problem. The
+      closest task family is search over a program's text for a good input [@schuster2021programming],
+      but none of the work we found controls the size of the search space or reports how thinking tokens
+      scale with it.
+
+  rw_tools:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Draft 2. Source: paper/related_work/04_tool_use_economics.md. Direction conflicts to keep visible:
+      our s = 2 schema gain vs Zhang et al.'s format loss; our mid-price loss (if it replicates) vs Lin and
+      Xu's theorem, which assumes constant per-call cost.
+    text: >-
+      Early tool-use work treats calls as cheap and useful [@schick2023toolformer; @yao2023react]. More
+      recent work treats them as costly and documents overuse [@qian2025smart; @wang2025acting;
+      @sun2026when2tool]. Wu et al. state a dollar price per call against a fixed dollar budget and find
+      that most models cut calls as the price rises, but unreliably [@wu2026tocall]. Zhang et al. split
+      the cost of a tool into the prompt format, a tool that does nothing, and real execution, and find
+      that the format alone lowers accuracy [@zhang2026tooltax]; our dummy-tool arm uses the same design.
+      Lin and Xu prove that tool access helps under a shared budget when each call has a fixed cost
+      [@lin2025understanding]. Separately, longer inputs hurt reasoning even when the extra text is
+      irrelevant or blank [@levy2024same; @du2025contextlength], long tool responses hurt function calling
+      [@kate2025longfunceval], and surrounding context can shorten reasoning [@rodionov2026reasoningshift].
+      We make the price real rather than stated: each call returns the same score plus uninformative
+      text, and that text is charged to the same token budget that pays for thinking.
+
+  rw_landscapes:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Draft 2. Source: paper/related_work/05_landscapes_interaction_order.md. The NK equivalence (K about
+      2-3 overall; 2 to 5-6 across s) is the research agent's own arithmetic from Neidhart et al. Eq. 23;
+      check before relying on it.
+    text: >-
+      Our measure of jointness comes from the fitness-landscape literature. Because we score every one of
+      the 2^n subsets, a least-squares fit of the score on main effects alone recovers exactly the
+      first-order share of the Walsh amplitude spectrum [@hordijk1998amplitude; @heckendorn1999predicting],
+      and one minus that share is Davidor's epistasis variance computed without sampling
+      [@davidor1990epistasis]. Kauffman's NK model gives a reference scale [@kauffman1989nk;
+      @neidhart2013exact]. These measures come with known limits: they can be uncorrelated with how hard a
+      landscape is to search [@naudts2000comparison], what matters is which variables interact and not
+      only how many [@wright2000complexity], every pseudo-Boolean function reduces to a quadratic one
+      [@boros2002pseudo], and a single global nonlinearity can masquerade as high-order interaction
+      [@park2024simplicity]. The closest LLM study is REL [@fesser2026rel], which holds the number of
+      entities fixed, raises how many must be bound together, and finds that accuracy falls and that
+      larger thinking budgets barely help. We found no paper that measures the interaction spectrum of
+      the objective a model is optimising and asks whether the tokens it spends track that spectrum.

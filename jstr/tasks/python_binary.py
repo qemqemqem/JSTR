@@ -31,6 +31,9 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
+
+from jstr.tasks.binary_fast import eval_all_binary_numpy, eval_subset_python
 from jstr.tasks.python_subset import (
     DEFAULT_BOOL_KEYS,
     DEFAULT_NUM_KEYS,
@@ -145,25 +148,93 @@ def format_worked_example(
     return "\n".join(lines)
 
 
+# Filler for the priced arms (`junk:<T>`, `trace:<T>`). It is neutral about what else the
+# response contains, so the same line pads both the score-only and the trace responses.
+_JUNK_LINE = (
+    "record_{i:02d}: deterministic oracle execution completed cleanly for the submitted "
+    "subset with zero runtime errors and verified integer return semantics; this line "
+    "carries no further information."
+)
+
+
+def _pad_to_target(resp: Dict[str, Any], key: str, target_tokens: int) -> Dict[str, Any]:
+    """Append uninformative envelope lines under `key` until the response's charged size
+    (estimate_text_tokens of its JSON) reaches `target_tokens`; the last line is cut so the
+    total lands within a token of the target. Responses already at or above it are unchanged."""
+    lines: List[str] = []
+    resp[key] = lines
+    i = 1
+    while estimate_text_tokens(json.dumps(resp)) < target_tokens:
+        lines.append(_JUNK_LINE.format(i=i))
+        i += 1
+    if lines:
+        last = lines.pop()
+        lo, hi = 0, len(last)
+        while lo < hi:  # longest prefix of the last line that stays within the target
+            mid = (lo + hi + 1) // 2
+            lines.append(last[:mid])
+            fits = estimate_text_tokens(json.dumps(resp)) <= target_tokens
+            lines.pop()
+            if fits:
+                lo = mid
+            else:
+                hi = mid - 1
+        if lo:
+            lines.append(last[:lo])
+    if not lines:
+        del resp[key]
+    return resp
+
+
+def _parse_priced_verbosity(verbosity: str) -> Optional[Tuple[str, int]]:
+    """`junk:360` -> ("junk", 360); `trace:360` -> ("trace", 360); otherwise None."""
+    m = re.fullmatch(r"(junk|trace):(\d+)", verbosity or "")
+    return (m.group(1), int(m.group(2))) if m else None
+
+
 def format_tool_response(
     selected_names: Sequence[str],
     score: int,
     verbosity: str = "terse",
+    trace_lines: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     """
-    Build the exact black-box tool response dict at controlled token verbosity while
-    keeping the mathematical information strictly constant (ONLY final integer `x`!).
+    Build the exact black-box tool response dict at controlled token verbosity.
 
-    Verbosity levels (approximate total tool-response + call overhead):
-      - `terse`   (~40 tokens/call): minimal JSON `{"score": x}`
-      - `medium`  (~250 tokens/call): deterministic uninformative telemetry envelope
-      - `verbose` (~600 tokens/call): extended deterministic uninformative envelope
+    Verbosity levels:
+      - `terse`: minimal JSON `{"score": x}` (~3 charged tokens)
+      - `medium` / `verbose`: legacy padding with 6 / 18 uninformative lines (~362 / ~986)
+      - `junk:<T>`: score plus uninformative padding to T charged tokens (information = score only)
+      - `trace:<T>`: score plus the (x, state) after each selected function, padded to T
+      - `disabled`: the tool is attached but unusable; returns an error and no score
+    The charged size is `estimate_text_tokens(json.dumps(response))`, which is what the
+    runner deducts from the shared token budget.
     """
     if verbosity == "terse":
         return {"score": int(score)}
+    if verbosity == "disabled":
+        return {"error": "eval_candidate is disabled in this condition"}
+
+    priced = _parse_priced_verbosity(verbosity)
+    if priced is not None:
+        kind, target = priced
+        resp: Dict[str, Any] = {"score": int(score)}
+        if kind == "trace":
+            if trace_lines is None:
+                raise ValueError("trace verbosity needs trace_lines")
+            resp["trace"] = list(trace_lines)
+        else:
+            resp.update(
+                {
+                    "oracle_status": "ok",
+                    "subset_received": list(selected_names),
+                    "disclosure_policy": "final_score_only_no_intermediate_state",
+                }
+            )
+        return _pad_to_target(resp, "execution_envelope", target)
 
     if verbosity not in ("medium", "verbose"):
-        raise ValueError(f"Unknown tool_verbosity: {verbosity!r} (expected terse|medium|verbose)")
+        raise ValueError(f"Unknown tool_verbosity: {verbosity!r}")
 
     # Pure token-overhead padding with zero extra problem/state information
     n_notes = 6 if verbosity == "medium" else 18
@@ -187,6 +258,24 @@ def format_tool_response(
 def estimate_text_tokens(text: str) -> int:
     """Simple conservative ~4 chars/token estimator for prompt arithmetic when exact tokenizer isn't present."""
     return max(1, int(round(len(text) / 3.8)))
+
+
+def _fmt_state_compact(x: int, st: Dict[str, Any]) -> str:
+    parts = [f"x={x}"] + [f"{k}={'T' if v is True else 'F' if v is False else v}" for k, v in st.items()]
+    return " ".join(parts)
+
+
+def execution_trace_lines(
+    funcs_source: Sequence[Dict[str, Any]], init_state: Dict[str, Any], indices: Sequence[int]
+) -> List[str]:
+    """Compact white-box trace for the `trace:<T>` tool: the state after each selected function."""
+    compiled = {int(fd["idx"]): compile_func_source(int(fd["idx"]), str(fd["source"])) for fd in funcs_source}
+    x, st = 1, dict(init_state)
+    lines = [f"start: {_fmt_state_compact(x, st)}"]
+    for idx in sorted(set(indices)):
+        x, st = compiled[idx](x, dict(st))
+        lines.append(f"after f{idx}: {_fmt_state_compact(int(x), st)}")
+    return lines
 
 
 def _compute_binary_exact_stats(
@@ -330,6 +419,127 @@ def _compute_binary_exact_stats(
     return stats, scores
 
 
+FAST_STATS_MIN_N = 15  # n >= this uses the numpy path (n <= 14 keeps the original code path)
+
+
+def _np_popcount(masks: "np.ndarray", n: int) -> "np.ndarray":
+    pc = np.zeros(masks.shape[0], dtype=np.int16)
+    for i in range(n):
+        pc += ((masks >> i) & 1).astype(np.int16)
+    return pc
+
+
+def _compute_binary_exact_stats_fast(
+    funcs: Sequence[GeneratedFunc],
+    init_state: Dict[str, Any],
+    rng: random.Random,
+    op_sample_cap: int = 400,
+    compute_ops: bool = True,
+) -> Tuple[BinaryExactStats, "np.ndarray"]:
+    """numpy twin of `_compute_binary_exact_stats` (same fields, same tie-breaking), for large n."""
+    n = len(funcs)
+    scores = eval_all_binary_numpy([f.source for f in funcs], init_state)
+    num_subsets = 1 << n
+    masks = np.arange(num_subsets, dtype=np.int64)
+
+    opt_score = int(scores.max())
+    opt_masks = np.flatnonzero(scores == opt_score)
+    num_opt_ties = int(opt_masks.shape[0])
+    opt_mask = int(opt_masks[0])
+    sorted_scores = np.sort(scores)
+    second_best = int(sorted_scores[-2])
+    min_score = int(sorted_scores[0])
+    mean_score = float(scores.mean())
+    std_score = float(scores.std())
+
+    chosen_mask, cur_score = 0, int(scores[0])
+    while True:
+        best_next_mask, best_next_score = -1, cur_score
+        for bit in range(n):
+            if (chosen_mask >> bit) & 1:
+                continue
+            cand = chosen_mask | (1 << bit)
+            if int(scores[cand]) > best_next_score:
+                best_next_score, best_next_mask = int(scores[cand]), cand
+        if best_next_mask == -1:
+            break
+        chosen_mask, cur_score = best_next_mask, best_next_score
+    seq_greedy_pct = float((scores <= cur_score).mean())
+
+    pc = _np_popcount(masks, n)
+    ham_opt = _np_popcount(masks ^ opt_mask, n)
+    lo_val = sorted_scores[int(0.40 * (num_subsets - 1))]
+    hi_val = sorted_scores[int(0.60 * (num_subsets - 1))]
+    med_val = sorted_scores[num_subsets // 2]
+    target_size = max(2, min(n - 2, n // 2))
+    ok = (pc >= 2) & (pc <= n - 1) & (ham_opt >= 2) & (scores >= lo_val) & (scores <= hi_val)
+    if ok.any():
+        keys = np.abs(scores[ok] - med_val) * 10 + np.abs(pc[ok].astype(np.int64) - target_size)
+        ex_mask = int(masks[ok][np.argmin(keys)])
+    else:
+        fb = (ham_opt >= 2) & (pc >= 2)
+        ex_mask = int(masks[fb][np.argmin(np.abs(scores[fb] - med_val))]) if fb.any() else (opt_mask ^ 3)
+    example_score = int(scores[ex_mask])
+
+    mean_exec_ops, live_branch_rate = 0.0, 1.0
+    if compute_ops:
+        ast_defs = [ast.parse(f.source).body[0] for f in funcs]
+        if num_subsets <= op_sample_cap:
+            sample_masks = list(range(num_subsets))
+        else:
+            sample_masks = [rng.randrange(num_subsets) for _ in range(op_sample_cap)]
+        branch_hits: set = set()
+        total_ops = 0
+        for m in sample_masks:
+            x, st = 1, dict(init_state)
+            for i in range(n):
+                if (m >> i) & 1:
+                    x, st, f_ops = run_func_ast_with_ops(ast_defs[i], x, st, branch_hits, funcs[i].idx)
+                    total_ops += f_ops
+        mean_exec_ops = total_ops / max(1, len(sample_masks))
+        total_if_nodes = sum(sum(1 for node in ast.walk(d) if isinstance(node, ast.If)) for d in ast_defs)
+        if total_if_nodes > 0:
+            if_keys = {k[0] for k in branch_hits}
+            both = sum(1 for k in if_keys if (k, "T") in branch_hits and (k, "F") in branch_hits)
+            live_branch_rate = both / total_if_nodes
+
+    stats = BinaryExactStats(
+        opt_score=opt_score,
+        opt_indices=_mask_to_indices(opt_mask, n),
+        second_best_score=second_best,
+        min_score=min_score,
+        mean_score=mean_score,
+        std_score=std_score,
+        num_subsets=num_subsets,
+        num_opt_ties=num_opt_ties,
+        seq_greedy_indices=_mask_to_indices(chosen_mask, n),
+        seq_greedy_score=cur_score,
+        seq_greedy_pct=seq_greedy_pct,
+        num_greedy_overrides=bin(chosen_mask ^ opt_mask).count("1"),
+        mean_executed_ops=mean_exec_ops,
+        expected_ops_half=0.5 * sum(f.expected_ops_half for f in funcs),
+        live_branch_rate=live_branch_rate,
+        example_indices=_mask_to_indices(ex_mask, n),
+        example_score=example_score,
+        example_pct=float((scores <= example_score).mean()),
+    )
+    return stats, scores
+
+
+def _top_decile_common_bits(scores: Sequence[int], num_items: int) -> int:
+    """AND of the masks of the top 10% subsets (ties broken by ascending mask, as before)."""
+    arr = np.asarray(scores, dtype=np.int64)
+    top_k = max(3, int(math.ceil(0.10 * arr.shape[0])))
+    order = np.lexsort((np.arange(arr.shape[0]), -arr))[:top_k]
+    return int(np.bitwise_and.reduce(order.astype(np.int64)))
+
+
+def score_histogram(scores: Sequence[int]) -> Dict[str, List[int]]:
+    """Distinct scores and their counts, enough to compute any percentile rank exactly."""
+    vals, counts = np.unique(np.asarray(scores, dtype=np.int64), return_counts=True)
+    return {"values": vals.tolist(), "counts": counts.tolist()}
+
+
 def parse_binary_subset_indices(text: str, num_items: int) -> Optional[List[int]]:
     """
     Parse final Answer line for any-size binary subset (e.g., 'Answer: f2, f5, f7'
@@ -427,6 +637,8 @@ class PythonBinaryTask:
         rng = random.Random(seed)
         min_opt_sz = 2
         max_opt_sz = num_items - 1
+        fast = num_items >= FAST_STATS_MIN_N
+        stats_fn = _compute_binary_exact_stats_fast if fast else _compute_binary_exact_stats
 
         for _attempt in range(max_attempts):
             funcs = [
@@ -440,7 +652,10 @@ class PythonBinaryTask:
                 for i in range(num_items)
             ]
             init_state = build_init_state(funcs)
-            stats, scores = _compute_binary_exact_stats(funcs, init_state, rng, compute_ops=False)
+            try:
+                stats, scores = stats_fn(funcs, init_state, rng, compute_ops=False)
+            except OverflowError:
+                continue
 
             # 1. Unique interior optimum (adding or dropping any function strictly lowers x)
             if stats.num_opt_ties != 1:
@@ -463,16 +678,19 @@ class PythonBinaryTask:
                     continue
 
             # 4. No dominating auto-pick in 100% of top-10% subsets
-            top_k = max(3, int(math.ceil(0.10 * stats.num_subsets)))
-            top_masks = sorted(range(stats.num_subsets), key=lambda m: scores[m], reverse=True)[:top_k]
-            common_bits = (1 << num_items) - 1
-            for m in top_masks:
-                common_bits &= m
+            if fast:
+                common_bits = _top_decile_common_bits(scores, num_items)
+            else:
+                top_k = max(3, int(math.ceil(0.10 * stats.num_subsets)))
+                top_masks = sorted(range(stats.num_subsets), key=lambda m: scores[m], reverse=True)[:top_k]
+                common_bits = (1 << num_items) - 1
+                for m in top_masks:
+                    common_bits &= m
             if common_bits != 0:
                 continue
 
             # Compute exact runtime executed_ops only once filters pass!
-            stats, scores = _compute_binary_exact_stats(funcs, init_state, rng, compute_ops=True)
+            stats, scores = stats_fn(funcs, init_state, rng, compute_ops=True)
             return cls(
                 funcs=funcs,
                 steps_per_func=steps_per_func,
@@ -484,6 +702,34 @@ class PythonBinaryTask:
         raise RuntimeError(
             f"Failed to generate binary 2^n task (n={num_items}, s={steps_per_func}, seed={seed}) "
             f"within {max_attempts} attempts."
+        )
+
+    @classmethod
+    def from_guide(cls, guide: Dict[str, Any], with_scores: bool = True) -> "PythonBinaryTask":
+        """Rebuild a task from a saved record's scoring guide (to re-render it under new arms)."""
+        funcs = []
+        for fd in sorted(guide["funcs_source"], key=lambda d: int(d["idx"])):
+            tree = ast.parse(fd["source"]).body[0]
+            funcs.append(
+                GeneratedFunc(
+                    idx=int(fd["idx"]),
+                    source=str(fd["source"]),
+                    used_bool_keys=(),
+                    used_num_keys=(),
+                    expected_ops_half=0.0,
+                    static_ops=0,
+                )
+            )
+        es = {k: v for k, v in guide["exact_stats"].items() if k != "score_hist"}
+        scores = None
+        if with_scores:
+            scores = eval_all_binary_numpy([f.source for f in funcs], dict(guide["init_state"]))
+        return cls(
+            funcs=funcs,
+            steps_per_func=int(guide["steps_per_func"]),
+            init_state=dict(guide["init_state"]),
+            exact_stats=BinaryExactStats(**es),
+            scores_by_mask=scores,
         )
 
     def evaluate_indices(self, indices: Sequence[int]) -> int:
@@ -537,8 +783,19 @@ class PythonBinaryTask:
             "",
         ]
 
-        if tool_offload:
-            ex_resp = format_tool_response(ex_names, self.exact_stats.example_score, verbosity=tool_verbosity)
+        # A disabled ("dummy") tool attaches the schema at the API level but the prompt is the
+        # No-Tool prompt word for word, so the only difference from No-Tool is the schema.
+        if tool_offload and tool_verbosity != "disabled":
+            trace = None
+            if (tool_verbosity or "").startswith("trace:"):
+                trace = execution_trace_lines(
+                    [{"idx": f.idx, "source": f.source} for f in self.funcs],
+                    self.init_state,
+                    self.exact_stats.example_indices,
+                )
+            ex_resp = format_tool_response(
+                ex_names, self.exact_stats.example_score, verbosity=tool_verbosity, trace_lines=trace
+            )
             ex_call_str = json.dumps({"selected_items": ex_names})
             ex_resp_str = json.dumps(ex_resp)
             auto_toks = estimate_text_tokens(ex_call_str + "\n" + ex_resp_str) + 18
@@ -572,7 +829,7 @@ class PythonBinaryTask:
 
         if prompt_mode == "budgeted" and total_token_budget is not None:
             max_evals = max(1, int(total_token_budget) // max(1, step_toks))
-            unit_label = "tool calls" if tool_offload else "full manual evaluations"
+            unit_label = "tool calls" if (tool_offload and tool_verbosity != "disabled") else "full manual evaluations"
             if total_subsets > max_evals:
                 feasibility = (
                     f"However, there are `2^{n} = {total_subsets:,}` possible subsets, and "
@@ -659,6 +916,9 @@ class PythonBinaryTask:
                 "example_pct": st.example_pct,
             },
         }
+        if self.num_items >= FAST_STATS_MIN_N and self.scores_by_mask is not None:
+            # Scoring at large n reads percentiles from this instead of re-enumerating 2^n subsets.
+            guide["exact_stats"]["score_hist"] = score_histogram(self.scores_by_mask)
         if extra_meta:
             guide.update(extra_meta)
         return {
@@ -729,6 +989,9 @@ def eval_python_binary_tool(record: Dict[str, Any], selected_items: Sequence[str
                 indices.append(idx)
     indices.sort()
 
+    if verbosity == "disabled":
+        return format_tool_response([], 0, verbosity="disabled")
+
     compiled = {
         int(fd["idx"]): compile_func_source(int(fd["idx"]), str(fd["source"]))
         for fd in guide["funcs_source"]
@@ -738,7 +1001,12 @@ def eval_python_binary_tool(record: Dict[str, Any], selected_items: Sequence[str
     for idx in indices:
         x, st = compiled[idx](x, st)
 
-    return format_tool_response([f"f{i}" for i in indices], int(x) - len(indices), verbosity=verbosity)
+    trace = None
+    if verbosity.startswith("trace:"):
+        trace = execution_trace_lines(guide["funcs_source"], guide["init_state"], indices)
+    return format_tool_response(
+        [f"f{i}" for i in indices], int(x) - len(indices), verbosity=verbosity, trace_lines=trace
+    )
 
 
 def score_python_binary_response(record: Dict[str, Any], response_text: str) -> Dict[str, Any]:
@@ -768,16 +1036,24 @@ def score_python_binary_response(record: Dict[str, Any], response_text: str) -> 
             "num_greedy_overrides": num_greedy_overrides,
         }
 
-    compiled = [
-        compile_func_source(int(fd["idx"]), str(fd["source"])) for fd in guide["funcs_source"]
-    ]
-    all_scores = eval_all_binary_dfs(compiled, dict(guide["init_state"]))
     chosen_mask = _indices_to_mask(parsed)
     opt_mask = _indices_to_mask(opt_indices)
     greedy_mask = _indices_to_mask(seq_greedy_indices)
 
-    score = int(all_scores[chosen_mask])
-    pct = sum(1 for s in all_scores if s <= score) / num_subsets
+    hist = st.get("score_hist")
+    if hist is not None:
+        sources = [str(fd["source"]) for fd in sorted(guide["funcs_source"], key=lambda d: int(d["idx"]))]
+        score = eval_subset_python(sources, dict(guide["init_state"]), parsed)
+        vals = np.asarray(hist["values"])
+        counts = np.asarray(hist["counts"])
+        pct = float(counts[vals <= score].sum()) / num_subsets
+    else:
+        compiled = [
+            compile_func_source(int(fd["idx"]), str(fd["source"])) for fd in guide["funcs_source"]
+        ]
+        all_scores = eval_all_binary_dfs(compiled, dict(guide["init_state"]))
+        score = int(all_scores[chosen_mask])
+        pct = sum(1 for s in all_scores if s <= score) / num_subsets
     exact_opt = 1 if score == opt_score else 0
     h_opt = bin(chosen_mask ^ opt_mask).count("1")
     h_greedy = bin(chosen_mask ^ greedy_mask).count("1")

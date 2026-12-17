@@ -904,6 +904,7 @@ def run_sweep(
     write_lock = threading.Lock()
     completed = 0
     errors = 0
+    last_provider: Optional[str] = None
 
     with open(out_file, "a") as fout:
         with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
@@ -932,6 +933,8 @@ def run_sweep(
                     fout.write(json.dumps(res) + "\n")
                     fout.flush()
                     completed += 1
+                    if res.get("provider"):
+                        last_provider = res["provider"]
                     if res.get("error"):
                         errors += 1
 

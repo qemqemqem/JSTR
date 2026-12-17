@@ -17,12 +17,15 @@ from typing import Any
 
 import yaml
 
+from paperkit.citations import collect_keys, make_labels, parse_bib, references_html, render_citations
+
 BANNED_TERMS = ("CoT-RASP", "RASP-L", "2×2", "2x2")
 
 DEFAULT_CONTENT = Path("paper/content.yaml")
 DEFAULT_OUTLINE = Path("paper/outline.yaml")
 DEFAULT_STATUS_MD = Path("paper/PROSE_STATUS.md")
 DEFAULT_OUT_HTML = Path("paper/paper_draft.html")
+BIB_NAME = "references.bib"
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -73,6 +76,9 @@ def check_paper(
             if not isinstance(sdef, dict) or not isinstance(sdef.get("approved"), bool) or not sdef.get("text"):
                 errors.append(f"sections.{sid} must have boolean 'approved' and non-empty 'text'")
 
+    bib_path = content_path.parent / BIB_NAME
+    bib = parse_bib(bib_path) if bib_path.exists() else {}
+
     blocks = content.get("blocks") or {}
     if not isinstance(blocks, dict) or not blocks:
         errors.append("content.yaml must define a non-empty 'blocks' mapping")
@@ -117,6 +123,9 @@ def check_paper(
             for row in blk["rows"]:
                 rendered_chunks.extend(str(x) for x in row)
         joined = "\n".join(rendered_chunks)
+        for key in collect_keys(joined):
+            if key not in bib:
+                errors.append(f"block '{bid}' cites unknown key '@{key}' (not in {bib_path})")
         for bad in BANNED_TERMS:
             if bad in joined:
                 errors.append(f"block '{bid}' contains unapproved/banned term '{bad}'")
@@ -233,27 +242,30 @@ def write_status_report(
     return approved, total, report
 
 
-def _render_block_inner(bid: str, blk: dict[str, Any], paper_dir: Path, embed_images: bool) -> str:
+def _render_block_inner(
+    bid: str, blk: dict[str, Any], paper_dir: Path, embed_images: bool, fmt: Any = html.escape
+) -> str:
+    """Render one block; `fmt` escapes reader-facing text and expands citations."""
     kind = blk["kind"]
     title = blk.get("title")
     title_html = f'<div class="font-bold text-sm mb-1.5">{html.escape(title)}</div>' if title else ""
 
     if kind == "prose":
-        return f"<p>{html.escape(blk['text'].strip())}</p>"
+        return f"<p>{fmt(blk['text'].strip())}</p>"
     if kind == "equation":
         return f'<div class="math-display">{html.escape(blk["text"].strip())}</div>'
     if kind == "code":
         return f'{title_html}<div class="code-block">{html.escape(blk["text"].rstrip())}</div>'
     if kind == "note":
-        return f'<div class="note-box rounded p-3.5 text-xs sm:text-sm">{title_html}<p class="mb-0">{html.escape(blk["text"].strip())}</p></div>'
+        return f'<div class="note-box rounded p-3.5 text-xs sm:text-sm">{title_html}<p class="mb-0">{fmt(blk["text"].strip())}</p></div>'
     if kind == "list":
-        lis = "".join(f"<li>{html.escape(str(item))}</li>" for item in blk.get("items") or [])
+        lis = "".join(f"<li>{fmt(str(item))}</li>" for item in blk.get("items") or [])
         return f'{title_html}<ul class="list-disc pl-6 text-sm space-y-1">{lis}</ul>'
     if kind == "table":
         ths = "".join(f"<th>{html.escape(str(h))}</th>" for h in blk["headers"])
         rows_html = []
         for row in blk["rows"]:
-            tds = "".join(f"<td>{html.escape(str(c))}</td>" for c in row)
+            tds = "".join(f"<td>{fmt(str(c))}</td>" for c in row)
             rows_html.append(f"<tr>{tds}</tr>")
         return (
             f"{title_html}"
@@ -268,7 +280,7 @@ def _render_block_inner(bid: str, blk: dict[str, Any], paper_dir: Path, embed_im
             src_attr = "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
         else:
             src_attr = html.escape(src)
-        cap = html.escape((blk.get("caption") or "").strip())
+        cap = fmt((blk.get("caption") or "").strip())
         return (
             f'<figure class="fig-card">'
             f'<div class="fig-canvas-wrap"><img src="{src_attr}" alt="{html.escape(bid)}" /></div>'
@@ -296,6 +308,26 @@ def build_html(
     blocks = content["blocks"]
     meta = content["metadata"]
     sections_cfg = content["sections"]
+
+    bib_path = content_path.parent / BIB_NAME
+    bib = parse_bib(bib_path) if bib_path.exists() else {}
+    cited: list[str] = []
+    for sec in ldef["sections"]:
+        for bid in sec.get("blocks") or []:
+            blk = blocks[bid]
+            if approved_only and not blk.get("approved"):
+                continue
+            chunks = [blk.get("text") or "", blk.get("caption") or ""]
+            chunks += [str(x) for x in blk.get("items") or []]
+            chunks += [str(c) for row in blk.get("rows") or [] for c in row]
+            cited.extend(collect_keys("\n".join(chunks)))
+    missing = sorted({k for k in cited if k not in bib})
+    if missing:
+        raise KeyError(f"cited keys missing from {bib_path}: {missing}")
+    labels = make_labels(cited, bib)
+
+    def fmt(text: str) -> str:
+        return render_citations(html.escape(text), labels)
 
     def wrap_approval(item_id: str, approved: bool, inner: str) -> str:
         if approved:
@@ -329,8 +361,10 @@ def build_html(
             blk = blocks[bid]
             if approved_only and not blk.get("approved"):
                 continue
-            inner = _render_block_inner(bid, blk, content_path.parent, embed_images)
+            inner = _render_block_inner(bid, blk, content_path.parent, embed_images, fmt)
             rendered_blocks.append(wrap_approval(bid, bool(blk.get("approved")), inner))
+        if sec.get("references") and cited:
+            rendered_blocks.append(references_html(cited, bib, labels))
 
         if not rendered_blocks:
             continue

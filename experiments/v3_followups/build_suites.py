@@ -100,8 +100,10 @@ def build_xgrid() -> None:
 
 
 def build_xtrap(label: str, budget: int, manual_eval_tokens: int, count: int = 60) -> None:
-    """Budget and prices scaled to one model: mid price = 0.405 x and high price = 1.10 x its own
-    s=4 manual-evaluation cost (deepseek: 362 / 986 against 894), budget given by the caller."""
+    """Budget and prices scaled to one model (rule in paper/PREREG_v3_followups.md, Experiment 3).
+    `manual_eval_tokens` is c_m = 894 x (model's calib median at s=4) / (deepseek's on the same tasks);
+    mid price = 0.405 c_m and high price = 1.10 c_m (deepseek: 362 / 986 against 894); the caller
+    passes the scaled budget B_m."""
     mid = int(round(0.405 * manual_eval_tokens))
     high = int(round(1.10 * manual_eval_tokens))
     arms = {

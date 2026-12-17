@@ -116,7 +116,8 @@ blocks:
       all 2^n scores, cost moderately more tokens. When an evaluator tool is priced by charging its
       uninformative output to the same budget that pays for thinking, demand falls steeply with price.
       A pre-registered replication confirmed that a mid-priced tool lowers accuracy (44% to 28%), but
-      not that accuracy recovers at higher prices.
+      not that accuracy recovers at higher prices, and in exploratory runs on three other models the
+      drop did not recur.
 
   # ---------------------------------------------------------------------------
   # Section 1: Introduction
@@ -733,9 +734,10 @@ blocks:
       dummy tool's, still 9 points below no tool. Our controls cannot yet say how much of the drop is
       the price and how much the tool's presence, nor whether it comes from displaced thinking or from
       distraction by the filler. In draft 1's shallower setting (s = 2, B = 8,000) the same tools raised
-      accuracy, so this is a counterexample in one setting, not a general rule, to the intuition that
-      tools help under a shared budget, whose theoretical form assumes constant-cost calls
-      [@lin2025understanding].
+      accuracy, and in exploratory slices on other models the mid-priced tool left qwen4-35b-a3b
+      unchanged and helped qwen3.8-flash (Appendix B). So this is a counterexample for one model in one
+      setting, not a general rule, to the intuition that tools help under a shared budget, whose
+      theoretical form assumes constant-cost calls [@lin2025understanding].
 
   disc_limitations:
     approved: false
@@ -743,8 +745,10 @@ blocks:
     ai_notes: Draft 2.
     text: >-
       Several limits bound these results. The main experiments use one model; the other three models in
-      Appendix B ran the same 100 grid instances (Appendix B gives how many runs of each completed) and
-      are exploratory. The instances are typical-case
+      Appendix B ran the same 100 grid instances and a 60-instance tool-price slice, and are
+      exploratory. Protocol B's forced-answer turn runs with reasoning disabled; that works for
+      deepseek-v4.1-flash and qwen4-35b-a3b but often returns no answer for qwen3.8-flash and
+      gpt-oss-120b, so its tool-price results cannot be compared across all four models. The instances are typical-case
       easy for this model (96% solved), so the scaling we report describes this generator's
       distribution, not the worst case of an NP-hard problem. The read-through unit assumes that the cost
       of reading one statement, measured at n = 8 and 12, holds at every n. Statements per function
@@ -808,9 +812,26 @@ blocks:
     kind: prose
     ai_notes: >-
       Draft 2: new cross-model runs on the binary task (exploratory, pre-registered as Exp 3). Kept in
-      Appendix B per Andrew's decision (2026-12-16). Fill from v3_followups_summary.json cross_model.
+      Appendix B per Andrew's decision (2026-12-16). Numbers from v3_followups_summary.json
+      cross_model (fits on uncapped runs; read-throughs in each model's own per-statement unit).
     text: >-
-      ⟦TBD: cross-model code-length law⟧
+      To see whether the code-length pattern is particular to deepseek-v4.1-flash, we ran three more
+      open-weight reasoning models on the binary task, each through a fixed provider set with no
+      fallback. Each model hand-evaluated 40 given subsets (s = 1, 2, 4, 6) and searched the same 100
+      grid instances, 5 per cell of the main grid, under Protocol A. For deepseek-v4.1-flash we reuse its
+      Block 2 runs on those instances. All four models computed every hand evaluation correctly (40 of
+      40 each), but at very different cost: per executed statement of one function, qwen4-35b-a3b used
+      40 tokens, deepseek-v4.1-flash 52, qwen3.8-flash 69 and gpt-oss-120b 181 (Table B1). None of the
+      four searches like a brute-force solver. Their elasticities in 2^n run from 0.07 to 0.22, against
+      1 for exhaustive search, and their thinking tokens track lines of code (Figure B1). The models
+      differ in how closely. qwen3.8-flash behaves like deepseek-v4.1-flash: slope 1.09 on code length,
+      a median of 13 read-throughs in its own unit, 92 of 100 optimal. qwen4-35b-a3b grows faster than
+      the code (slope 1.55) and hit the 65,536-token ceiling on 22 runs, 19 of them on programs longer than the median;
+      because those runs are left out of the fit, its slope is if anything an underestimate. gpt-oss-120b
+      is the opposite: expensive per statement but sparing in search, with slope 0.73, a median of 4.6
+      read-throughs and the lowest accuracy (64 of 100), which suggests it stops searching earlier rather
+      than searching more cleverly. These comparisons are exploratory, the providers and quantisations
+      differ between models (Table B1), and 100 instances per model is a small sample.
 
   fig_fu_cross_model:
     approved: false
@@ -818,29 +839,89 @@ blocks:
     src: figures/fu_fig5_cross_model.png
     ai_notes: Draft 2 figure.
     caption: >-
-      ⟦TBD: caption⟧
+      Figure B1. Thinking tokens against lines of code on the same 100 grid instances for four models
+      (log scales). Solid line: each model's fit on its uncapped runs; dashed line: deepseek-v4.1-flash's
+      fit, for reference. Hollow markers hit the 65,536-token ceiling. Each panel gives the fitted slope
+      and how many of the 100 instances the model solved.
 
   xm_table:
     approved: false
     kind: table
-    title: Binary task on four models (100 grid instances each)
-    ai_notes: Draft 2. Fill from v3_followups_summary.json cross_model.
+    title: Table B1. Binary task on four models (same 100 grid instances; fits on uncapped runs)
+    ai_notes: >-
+      Draft 2. From v3_followups_summary.json cross_model. deepseek-v4.1-flash's grid row reuses its
+      draft-1 Block 2 runs on these instances; its calibration row is the new 40-trial calibration.
     headers:
-      - Model
+      - Model (provider)
       - Hand-eval tokens (s = 1 / 2 / 4 / 6)
       - Found optimum
       - Hit ceiling
       - Code-length slope [95% CI]
-      - Elasticity in 2^n
+      - Elasticity in 2^n [95% CI]
+      - Read-throughs, median [IQR]
     rows:
-      - ["⟦TBD⟧", "", "", "", "", ""]
+      - ["deepseek-v4.1-flash (DeepInfra, fp8)", "268 / 516 / 1,252 / 1,712", "95/100", "1/100", "1.04 [0.94, 1.13]", "0.19 [0.15, 0.23]", "13.4 [11.0, 17.1]"]
+      - ["qwen3.8-flash (Alibaba)", "463 / 624 / 1,300 / 1,783", "92/100", "10/100", "1.09 [0.96, 1.21]", "0.17 [0.12, 0.21]", "13.1 [10.8, 16.4]"]
+      - ["qwen4-35b-a3b (AkashML, fp8)", "274 / 360 / 738 / 966", "74/100", "22/100", "1.55 [1.40, 1.71]", "0.22 [0.16, 0.28]", "16.4 [9.6, 22.9]"]
+      - ["gpt-oss-120b, high effort (DeepInfra and Crusoe, bf16)", "1,056 / 1,736 / 2,864 / 5,462", "64/100", "3/100", "0.73 [0.64, 0.82]", "0.07 [0.03, 0.10]", "4.6 [3.6, 6.1]"]
 
   xm_trap_prose:
     approved: false
     kind: prose
-    ai_notes: Draft 2. Fill from v3_followups_summary.json cross_model.*.xtrap.
+    ai_notes: >-
+      Draft 2. From v3_followups_summary.json cross_model.*.xtrap and
+      deepseek_xtrap_reference_first60. Pre-registered as exploratory (Exp 3); budgets and prices
+      scaled by the pre-registered rules. Parse failures come from the forced-answer turn, which runs
+      with reasoning disabled (jstr/runner/openrouter.py).
     text: >-
-      ⟦TBD: cross-model tool price⟧
+      We also ran a small tool-price slice on each model: the first 60 instances of the replication,
+      in four arms (no tool, a near-free tool, and filler priced at about 0.4 and 1.1 times the model's
+      own cost of one hand evaluation, matching 360 and 1,000 tokens for deepseek-v4.1-flash). Each
+      model's budget was scaled by how many tokens its grid fit predicts at n = 12, s = 4, so that the
+      budget binds about as hard as B = 12,000 does for deepseek-v4.1-flash (Table B2). The mid-price drop
+      did not carry over. On these 60 instances deepseek-v4.1-flash went from 26 to 17 (p = 0.06).
+      qwen4-35b-a3b was unchanged at the mid price (11 to 13, p = 0.82) and lowest at the high price
+      (5 of 60). qwen3.8-flash went the other way: every tool arm beat no tool, and the mid-priced
+      tool raised accuracy from 14 to 24 of 60 (p = 0.05). Part of that gain is an artifact of the
+      protocol, though. When the budget runs out, the forced-answer turn runs with reasoning disabled,
+      and qwen3.8-flash often names a subset in passing, starts re-verifying it, and runs out of tokens
+      before writing the required answer line: 12 of its 60 no-tool runs gave no parseable answer,
+      against 3 with the mid-priced tool. Among runs that did answer it still did better with the tool
+      (24 of 57 against 14 of 48). gpt-oss-120b cannot fully disable reasoning, so in every one of its
+      failures the forced turn spent its 512 tokens thinking and returned an empty reply: 31 to 46 of 60
+      runs per arm gave no answer, and its slice says nothing about price.
+      deepseek-v4.1-flash and qwen4-35b-a3b had no parse failures. So the price effect we replicated on
+      deepseek-v4.1-flash did not carry over to the two other models whose slices are interpretable: on
+      these small exploratory slices it ranges from no effect to a gain. Protocol B as built also
+      cannot be compared across models whose forced answers fail at different rates.
+
+  xm_trap_table:
+    approved: false
+    kind: table
+    title: >-
+      Table B2. Tool-price slice per model (first 60 replication instances; n = 12, s = 4; budget and
+      prices scaled per model)
+    ai_notes: >-
+      Draft 2. From v3_followups_summary.json cross_model.*.xtrap; deepseek-v4.1-flash row uses its
+      replication arms no tool, terse, 360 and 1,000 on the same 60 instances. p: exact McNemar, mid
+      price against no tool.
+    headers:
+      - Model
+      - Budget B
+      - Hand-eval cost
+      - Mid / high price
+      - No tool
+      - Near-free tool
+      - Mid price
+      - High price
+      - Runs calling (near-free / mid / high)
+      - No answer (no tool / near-free / mid / high)
+      - p (mid vs no tool)
+    rows:
+      - ["deepseek-v4.1-flash", "12,000", "894", "360 / 1,000", "26/60", "23/60", "17/60", "21/60", "57 / 29 / 9", "0 / 0 / 0 / 0", "0.06"]
+      - ["qwen3.8-flash", "15,524", "929", "376 / 1,022", "14/60", "23/60", "24/60", "20/60", "11 / 8 / 9", "12 / 4 / 3 / 8", "0.05"]
+      - ["qwen4-35b-a3b", "14,263", "528", "214 / 580", "11/60", "11/60", "13/60", "5/60", "20 / 9 / 12", "0 / 0 / 0 / 0", "0.82"]
+      - ["gpt-oss-120b (high)", "11,268", "2,046", "828 / 2,250", "3/60", "6/60", "4/60", "5/60", "24 / 21 / 1", "46 / 38 / 31 / 46", "1.00"]
 
   # ---------------------------------------------------------------------------
   # Appendix B (continued): draft-1 fixed-cardinality C(n, k) cross-model study
@@ -1023,9 +1104,11 @@ blocks:
       in log tokens, with the lower error deciding. The cross-model checks (Appendix B) were
       pre-registered as exploratory: 40 calibration trials and the same 100 grid instances per model,
       then a 60-instance tool-price slice whose budget and prices were scaled from each model's own
-      calibration and grid fit by rules fixed in advance. All follow-up runs went through OpenRouter
-      with a fixed provider set and no fallback; every completed record was valid, with no API or
-      parsing errors.
+      calibration and grid fit by rules fixed in advance (380 runs per model; $2.57 for
+      qwen4-35b-a3b, $3.91 for qwen3.8-flash and $1.35 for gpt-oss-120b). All follow-up runs went
+      through OpenRouter with a fixed provider set and no fallback, and every one returned a complete
+      record without an API error: 2,445 runs in all, at $16.02 recorded per run. Failures to give a
+      parseable answer are reported where they occur (Table B2).
 
   app_generator_spec:
     approved: false

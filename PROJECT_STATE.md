@@ -3,8 +3,53 @@
 **Last updated:** December 16, 2026  
 **Repository:** `https://github.com/qemqemqem/JSTR` (branch `main`)  
 **Primary Author:** Andrew Keenan Richardson  
-**Cumulative Experimental Spend:** `$63.38` across `10,843` archived evaluations (`14` run directories under `results/`, gitignored)  
-**Remaining OpenRouter Credit Balance:** `~$92` (after `$100` top-up on Dec 16, 2026)
+**Cumulative Experimental Spend:** `$79.53` across `13,288` archived evaluations (`15` run directories under `results/`, gitignored; draft-2 follow-ups `$16.15`)  
+**Remaining OpenRouter Credit Balance:** `~$76` (after `$100` top-up on Dec 16, 2026, and the `$16.15` draft-2 follow-ups)
+
+---
+
+## 0. Draft 2 Update (2026-12-16, PR #34): read this first
+
+Draft 1 is frozen under `paper/drafts/draft1` (tag `draft-1`). Draft 2 (`paper/content.yaml`) adds a Related Work section, pre-registered follow-ups and cross-model checks. The plan is in `paper/PREREG_v3_followups.md` (tag `prereg-v3-followups-2026-12-16`, plus Amendment 1). Results are in `results/v3_followups/` (gitignored). The summary is in `paper/data/v3_followups_summary.json`, produced by `python3 -m jstr.analysis.v3_followups`; figures come from `python3 -m jstr.analysis.v3_followups_figures`. A hostile audit recomputed every number from the raw JSONL, and all of them matched. Its framing fixes have been applied.
+
+**Draft-1 claims that are superseded** (Section 1 below still states them as they were):
+- **"U-shaped Mid-Price Tool Trap"** is superseded. In the pre-registered replication (120 instances × 9 arms + 1 amendment arm, n = 12, s = 4, B = 12k), H1 was confirmed: no tool 44.2% → 28.3% at 360 charged tokens per call (McNemar p = 0.005). H2 was not: 1,000 vs 360 gave 35.0% vs 28.3%, p = 0.26. So the curve is not called U-shaped. The paper describes it as a dip deepest at 180–360 tokens per call. Accuracy at 1,000 per call equals the dummy tool's (35% vs 36%).
+- The controls cannot yet separate price from tool presence, or displaced thinking from distraction:
+  - Dummy tool vs no tool: 36% vs 44%, Holm p = 0.43.
+  - Uncharged-filler arm: 39%, with a paired CI from −16 to +6 points.
+  - The only clean price-alone contrast (same tool prompt) is terse vs 360: 41% vs 28%, exploratory p = 0.03.
+  - Draft 1's s = 2 slice went the other way: tools raised accuracy from 51% to 66–69%.
+- **"~224 tokens per statement per function"** is superseded. 224 is per unit of s for a subset of about 5 functions. Per executed function-statement the cost is 48.7 tokens, which defines the *read-through* unit: tokens / (n × s × 48.7). The new term needs Andrew's sign-off.
+- **Tool prices of "103 / 450 / 913 tokens per call"** are superseded. Those were API prompt growth. The budget actually charged 3 / 362 / 986.
+- **"Jointness adds nothing beyond code length"** (from the 2026-12-16 review) is reversed. The pooled fit was confounded across s, because the share of variance beyond pairwise rises with s (r = 0.69). Within an (n, s) cell the coefficient is 0.72 [0.32, 1.10], about 9% more tokens per within-cell SD (12 points). This result is exploratory.
+- **"Search costs a flat 11–22 read-throughs"** is superseded. Read-throughs rise with n even inside the grid (slope 0.28 in log n, CI 0.06–0.48). At s = 1 they roughly double from n = 7 (11) to n = 20–24 (about 21).
+
+**New results:**
+- **Large n, pre-registered.** 65 new instances: n = 16, 20, 24 at s = 1 and n = 16, 18 at s = 2.
+  - All 65 were solved and none hit the ceiling.
+  - The power law beats the exponential on out-of-sample MSE in log tokens, 0.117 vs 0.150; code length alone scores 0.226.
+  - The win is **not decisive**. The exponential is closer in 3 of 5 cells, and it wins without n = 24 (0.115 vs 0.130). The bootstrap MSE gap has a CI of −0.017 to 0.083.
+  - At s = 1 the local exponent is 1.45 over n = 7–14 and 1.19 over n = 16–24.
+  - Median tokens at s = 1 rose 6.3× from 2^7 to 2^24.
+- **Interaction spectrum.** Exact Walsh–Hadamard shares from all 2^n scores, for 385 instances. On the 200 grid instances the median additive R² is 0.35, and 33% of the variance lies beyond pairwise.
+- **Cross-model, exploratory (Appendix B).** Same 100 grid instances per model:
+
+  | Model | Slope vs lines of code | Elasticity in 2^n | Optimal | Hit ceiling | Median read-throughs |
+  |---|---:|---:|---:|---:|---:|
+  | deepseek-v4.1-flash | 1.04 | 0.19 | 95 | 1 | 13.4 |
+  | qwen3.8-flash | 1.09 | 0.17 | 92 | 10 | 13.1 |
+  | qwen4-35b-a3b | 1.55 | 0.22 | 74 | 22 | 16.4 |
+  | gpt-oss-120b (high) | 0.73 | 0.07 | 64 | 3 | 4.6 |
+
+  Tool-price slices: 60 instances × 4 arms, with budget and prices scaled per the pre-registration (Appendix B, Table B2). **The mid-price drop did not recur**:
+  - DeepSeek on the same 60 instances: 26 → 17 of 60 (p = 0.06).
+  - qwen4: 11 → 13 (p = 0.82).
+  - qwen3.8: 14 → 24 (p = 0.05, so the tool helps). Partly a parse artifact: 12 vs 3 runs gave no answer. Among answered runs it is 14/48 vs 24/57.
+  - gpt-oss: uninformative. 31–46 of 60 runs per arm returned an empty forced answer, because reasoning can't be turned off in the 512-token forced turn.
+  - **Protocol B's forced-answer turn (sent with `disable_reasoning=True`) is not comparable across models.** Fix it before any further cross-model tool work, e.g. allow reasoning plus a larger forced budget, or use a lenient answer parser.
+- **Follow-up spend:** see LOG.md.
+
+**Recommended next experiment:** manipulate jointness at fixed code length. A generator would plant interactions of a chosen order at fixed n and s, then sweep the share of variance beyond pairwise and look for a threshold, as in (2+p)-SAT. Two cheap checks would come with it: a refit on rank-transformed scores, and solver-side hardness measures.
 
 ---
 

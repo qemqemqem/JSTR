@@ -1159,7 +1159,11 @@
      "two_knob_2n": {
       "b_C": 0.1899277821146239,
       "b_s": 0.9782712909873473,
-      "R2": 0.8047175805820732
+      "R2": 0.8047175805820732,
+      "b_C_ci95": [
+       0.14678685299652658,
+       0.2323502060007982
+      ]
      },
      "code_lines": {
       "slope": 1.0390450878899735,
@@ -1173,6 +1177,14 @@
     },
     "providers": [
      "DeepInfra"
+    ]
+   },
+   "read_throughs": {
+    "tokens_per_function_statement": 52.29166666666667,
+    "median_uncapped": 13.363147410358565,
+    "iqr_uncapped": [
+     11.033170176437107,
+     17.147562132422692
     ]
    },
    "xtrap_calibration": {
@@ -1216,7 +1228,11 @@
      "two_knob_2n": {
       "b_C": 0.21509466374497394,
       "b_s": 1.5576368342718185,
-      "R2": 0.8058176614432623
+      "R2": 0.8058176614432623,
+      "b_C_ci95": [
+       0.1557671308610927,
+       0.27732362206238226
+      ]
      },
      "code_lines": {
       "slope": 1.548122971254859,
@@ -1230,6 +1246,14 @@
     },
     "providers": [
      "AkashML"
+    ]
+   },
+   "read_throughs": {
+    "tokens_per_function_statement": 39.72916666666667,
+    "median_uncapped": 16.355082777736158,
+    "iqr_uncapped": [
+     9.63218218593153,
+     22.879691362648884
     ]
    },
    "xtrap_calibration": {
@@ -1365,9 +1389,9 @@
     ]
    },
    "grid": {
-    "n": 99,
+    "n": 100,
     "optimal": 64,
-    "capped": 2,
+    "capped": 3,
     "fits": {
      "uncapped": 97,
      "power": {
@@ -1382,7 +1406,11 @@
      "two_knob_2n": {
       "b_C": 0.06643098547298348,
       "b_s": 0.7584671515268859,
-      "R2": 0.7424765847923835
+      "R2": 0.7424765847923835,
+      "b_C_ci95": [
+       0.03270194891119227,
+       0.10031061988586473
+      ]
      },
      "code_lines": {
       "slope": 0.7284981193754224,
@@ -1399,12 +1427,133 @@
      "DeepInfra"
     ]
    },
+   "read_throughs": {
+    "tokens_per_function_statement": 180.58333333333331,
+    "median_uncapped": 4.593447161975081,
+    "iqr_uncapped": [
+     3.6301667875271937,
+     6.084275496077527
+    ]
+   },
    "xtrap_calibration": {
     "c_m": 2045.5205753096284,
     "manual_eval_tokens": 2046,
     "price_mid": 828,
     "price_high": 2250,
     "budget": 11268
+   },
+   "xtrap": {
+    "arms": {
+     "tool_mid": {
+      "n": 60,
+      "optimal": 4,
+      "accuracy": 0.06666666666666667,
+      "accuracy_ci95": [
+       0.02622827414319792,
+       0.15925579893767722
+      ],
+      "mean_pct": 0.4180704752604167,
+      "mean_calls": 2.35,
+      "median_calls": 0.0,
+      "active_runs": 21,
+      "active_optimal": 0,
+      "declined_optimal": 4,
+      "mean_thinking_tokens": 9791.966666666667,
+      "mean_tool_output_tokens": 1948.15,
+      "mean_active_thinking_tokens": 6357.571428571428,
+      "mean_active_tool_output_tokens": 5566.142857142857,
+      "charged_tokens_per_call": 829.0,
+      "forced_fallback_rate": 1.0,
+      "parse_fail": 31,
+      "providers": [
+       "Crusoe",
+       "DeepInfra"
+      ]
+     },
+     "tool_terse": {
+      "n": 60,
+      "optimal": 6,
+      "accuracy": 0.1,
+      "accuracy_ci95": [
+       0.04664219945723587,
+       0.20149694492511044
+      ],
+      "mean_pct": 0.33712158203125,
+      "mean_calls": 10.733333333333333,
+      "median_calls": 0.0,
+      "active_runs": 24,
+      "active_optimal": 5,
+      "declined_optimal": 1,
+      "mean_thinking_tokens": 10523.5,
+      "mean_tool_output_tokens": 34.4,
+      "mean_active_thinking_tokens": 8679.583333333334,
+      "mean_active_tool_output_tokens": 86.0,
+      "charged_tokens_per_call": 3.051282051282051,
+      "forced_fallback_rate": 0.8166666666666667,
+      "parse_fail": 38,
+      "providers": [
+       "Crusoe",
+       "DeepInfra"
+      ]
+     },
+     "notool": {
+      "n": 60,
+      "optimal": 3,
+      "accuracy": 0.05,
+      "accuracy_ci95": [
+       0.01714919117914121,
+       0.13700734625099836
+      ],
+      "mean_pct": 0.22784830729166666,
+      "mean_calls": 0.0,
+      "median_calls": 0.0,
+      "active_runs": 0,
+      "active_optimal": 0,
+      "declined_optimal": 3,
+      "mean_thinking_tokens": 11687.633333333333,
+      "mean_tool_output_tokens": 0.0,
+      "mean_active_thinking_tokens": null,
+      "mean_active_tool_output_tokens": null,
+      "charged_tokens_per_call": null,
+      "forced_fallback_rate": 1.0,
+      "parse_fail": 46,
+      "providers": [
+       "Crusoe",
+       "DeepInfra"
+      ]
+     },
+     "tool_high": {
+      "n": 60,
+      "optimal": 5,
+      "accuracy": 0.08333333333333333,
+      "accuracy_ci95": [
+       0.03611992405048589,
+       0.18069168468112481
+      ],
+      "mean_pct": 0.22659505208333333,
+      "mean_calls": 0.03333333333333333,
+      "median_calls": 0.0,
+      "active_runs": 1,
+      "active_optimal": 0,
+      "declined_optimal": 5,
+      "mean_thinking_tokens": 11645.5,
+      "mean_tool_output_tokens": 75.03333333333333,
+      "mean_active_thinking_tokens": 8821.0,
+      "mean_active_tool_output_tokens": 4502.0,
+      "charged_tokens_per_call": 2251.0,
+      "forced_fallback_rate": 1.0,
+      "parse_fail": 46,
+      "providers": [
+       "Crusoe",
+       "DeepInfra"
+      ]
+     }
+    },
+    "mid_vs_notool": {
+     "a_only": 2,
+     "b_only": 3,
+     "p": 1.0
+    }
    }
   },
   "qwen38_flash": {
@@ -1440,7 +1589,11 @@
      "two_knob_2n": {
       "b_C": 0.16998494682430948,
       "b_s": 1.0576452005020767,
-      "R2": 0.8036256193064875
+      "R2": 0.8036256193064875,
+      "b_C_ci95": [
+       0.12251668089754117,
+       0.21488218238173717
+      ]
      },
      "code_lines": {
       "slope": 1.0896687256637931,
@@ -1456,6 +1609,14 @@
      "Alibaba"
     ]
    },
+   "read_throughs": {
+    "tokens_per_function_statement": 68.8125,
+    "median_uncapped": 13.136412784914148,
+    "iqr_uncapped": [
+     10.838631547078414,
+     16.382152588555858
+    ]
+   },
    "xtrap_calibration": {
     "c_m": 929.0027966440272,
     "manual_eval_tokens": 929,
@@ -1466,110 +1627,110 @@
    "xtrap": {
     "arms": {
      "tool_mid": {
-      "n": 8,
-      "optimal": 2,
-      "accuracy": 0.25,
+      "n": 60,
+      "optimal": 24,
+      "accuracy": 0.4,
       "accuracy_ci95": [
-       0.07147768885802763,
-       0.5907301208974108
+       0.28569303003765506,
+       0.5263417560579315
       ],
-      "mean_pct": 0.674560546875,
-      "mean_calls": 0.25,
+      "mean_pct": 0.8055826822916666,
+      "mean_calls": 0.8833333333333333,
       "median_calls": 0.0,
-      "active_runs": 1,
-      "active_optimal": 1,
-      "declined_optimal": 1,
-      "mean_thinking_tokens": 15790.625,
-      "mean_tool_output_tokens": 94.0,
-      "mean_active_thinking_tokens": 14921.0,
-      "mean_active_tool_output_tokens": 752.0,
+      "active_runs": 8,
+      "active_optimal": 5,
+      "declined_optimal": 19,
+      "mean_thinking_tokens": 15556.7,
+      "mean_tool_output_tokens": 332.1333333333333,
+      "mean_active_thinking_tokens": 13964.5,
+      "mean_active_tool_output_tokens": 2491.0,
       "charged_tokens_per_call": 376.0,
-      "forced_fallback_rate": 1.0,
-      "parse_fail": 1,
+      "forced_fallback_rate": 0.9833333333333333,
+      "parse_fail": 3,
       "providers": [
        "Alibaba"
       ]
      },
      "tool_terse": {
-      "n": 8,
-      "optimal": 3,
-      "accuracy": 0.375,
+      "n": 60,
+      "optimal": 23,
+      "accuracy": 0.38333333333333336,
       "accuracy_ci95": [
-       0.13684175946152105,
-       0.6942621454161981
+       0.2708808958488824,
+       0.5098263545959686
       ],
-      "mean_pct": 0.907196044921875,
-      "mean_calls": 2.125,
+      "mean_pct": 0.8391357421875,
+      "mean_calls": 2.5,
       "median_calls": 0.0,
-      "active_runs": 2,
-      "active_optimal": 1,
-      "declined_optimal": 2,
-      "mean_thinking_tokens": 15310.625,
-      "mean_tool_output_tokens": 8.25,
-      "mean_active_thinking_tokens": 13964.0,
-      "mean_active_tool_output_tokens": 33.0,
-      "charged_tokens_per_call": 3.8583333333333334,
-      "forced_fallback_rate": 0.875,
-      "parse_fail": 0,
-      "providers": [
-       "Alibaba"
-      ]
-     },
-     "notool": {
-      "n": 9,
-      "optimal": 0,
-      "accuracy": 0.0,
-      "accuracy_ci95": [
-       0.0,
-       0.2991527535509594
-      ],
-      "mean_pct": 0.4423556857638889,
-      "mean_calls": 0.0,
-      "median_calls": 0.0,
-      "active_runs": 0,
-      "active_optimal": 0,
-      "declined_optimal": 0,
-      "mean_thinking_tokens": 15779.111111111111,
-      "mean_tool_output_tokens": 0.0,
-      "mean_active_thinking_tokens": null,
-      "mean_active_tool_output_tokens": null,
-      "charged_tokens_per_call": null,
-      "forced_fallback_rate": 1.0,
+      "active_runs": 11,
+      "active_optimal": 6,
+      "declined_optimal": 17,
+      "mean_thinking_tokens": 15539.466666666667,
+      "mean_tool_output_tokens": 8.633333333333333,
+      "mean_active_thinking_tokens": 14736.272727272728,
+      "mean_active_tool_output_tokens": 47.09090909090909,
+      "charged_tokens_per_call": 3.7142857142857144,
+      "forced_fallback_rate": 0.95,
       "parse_fail": 4,
       "providers": [
        "Alibaba"
       ]
      },
-     "tool_high": {
-      "n": 8,
-      "optimal": 4,
-      "accuracy": 0.5,
+     "notool": {
+      "n": 60,
+      "optimal": 14,
+      "accuracy": 0.23333333333333334,
       "accuracy_ci95": [
-       0.21521252682444186,
-       0.7847874731755582
+       0.1443943161843107,
+       0.3543651134039202
       ],
-      "mean_pct": 0.8289794921875,
-      "mean_calls": 1.25,
+      "mean_pct": 0.6431233723958333,
+      "mean_calls": 0.0,
       "median_calls": 0.0,
-      "active_runs": 2,
-      "active_optimal": 1,
-      "declined_optimal": 3,
-      "mean_thinking_tokens": 14524.0,
-      "mean_tool_output_tokens": 1277.5,
-      "mean_active_thinking_tokens": 10714.0,
-      "mean_active_tool_output_tokens": 5110.0,
-      "charged_tokens_per_call": 1022.0,
+      "active_runs": 0,
+      "active_optimal": 0,
+      "declined_optimal": 14,
+      "mean_thinking_tokens": 15807.283333333333,
+      "mean_tool_output_tokens": 0.0,
+      "mean_active_thinking_tokens": null,
+      "mean_active_tool_output_tokens": null,
+      "charged_tokens_per_call": null,
       "forced_fallback_rate": 1.0,
-      "parse_fail": 1,
+      "parse_fail": 12,
+      "providers": [
+       "Alibaba"
+      ]
+     },
+     "tool_high": {
+      "n": 60,
+      "optimal": 20,
+      "accuracy": 0.3333333333333333,
+      "accuracy_ci95": [
+       0.2272909421592783,
+       0.459433701333366
+      ],
+      "mean_pct": 0.7444661458333334,
+      "mean_calls": 0.43333333333333335,
+      "median_calls": 0.0,
+      "active_runs": 9,
+      "active_optimal": 5,
+      "declined_optimal": 15,
+      "mean_thinking_tokens": 15394.0,
+      "mean_tool_output_tokens": 442.8333333333333,
+      "mean_active_thinking_tokens": 12981.666666666666,
+      "mean_active_tool_output_tokens": 2952.222222222222,
+      "charged_tokens_per_call": 1022.0,
+      "forced_fallback_rate": 0.9833333333333333,
+      "parse_fail": 8,
       "providers": [
        "Alibaba"
       ]
      }
     },
     "mid_vs_notool": {
-     "a_only": 0,
-     "b_only": 2,
-     "p": 0.5
+     "a_only": 6,
+     "b_only": 16,
+     "p": 0.052478790283203125
     }
    }
   },
@@ -1587,7 +1748,11 @@
    "two_knob_2n": {
     "b_C": 0.1899277821146239,
     "b_s": 0.9782712909873473,
-    "R2": 0.8047175805820732
+    "R2": 0.8047175805820732,
+    "b_C_ci95": [
+     0.14678685299652658,
+     0.2323502060007982
+    ]
    },
    "code_lines": {
     "slope": 1.0390450878899735,

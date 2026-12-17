@@ -538,7 +538,7 @@ def _grid_fit(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {
         "uncapped": len(u),
         "power": {"b_n": float(bp[1]), "b_s": float(bp[2]), "R2": r2p, "b_n_ci95": boot_ci(t, [np.log(n), np.log(s)], 1)},
-        "two_knob_2n": {"b_C": float(b2[1]), "b_s": float(b2[2]), "R2": r22},
+        "two_knob_2n": {"b_C": float(b2[1]), "b_s": float(b2[2]), "R2": r22, "b_C_ci95": boot_ci(t, [n * math.log(2), np.log(s)], 1)},
         "code_lines": {"slope": float(bl[1]), "R2": r2l, "slope_ci95": boot_ci(t, [np.log(L)], 1)},
         "fitted_tokens_n12_s4": float(np.exp(bp[0] + bp[1] * math.log(12) + bp[2] * math.log(4))),
     }
@@ -568,6 +568,23 @@ def cross_model_analysis() -> Dict[str, Any]:
                 "capped": sum(int(r["hit_token_cap"]) for r in grid),
                 "fits": _grid_fit(grid),
                 "providers": sorted({str(r.get("provider")) for r in grid}),
+            }
+        if calib and grid:
+            # Read-throughs in the model's own unit: its median tokens per executed function-statement
+            # in its own calibration trials (|S| x s), times n x s for the whole program.
+            unit = float(np.median([
+                r["usage"]["completion_tokens"]
+                / (len(r["scoring_guide_summary"]["target_indices"]) * r["scoring_guide_summary"]["steps_per_func"])
+                for r in calib
+            ]))
+            rt = [
+                r["usage"]["completion_tokens"] / (unit * r["scoring_guide_summary"]["num_items"] * r["scoring_guide_summary"]["steps_per_func"])
+                for r in grid if not r["hit_token_cap"]
+            ]
+            entry["read_throughs"] = {
+                "tokens_per_function_statement": unit,
+                "median_uncapped": float(np.median(rt)),
+                "iqr_uncapped": np.percentile(rt, [25, 75]).tolist(),
             }
         cm = entry.get("calib", {}).get("median_tokens_by_s", {}).get(4)
         fm = entry.get("grid", {}).get("fits", {}).get("fitted_tokens_n12_s4")

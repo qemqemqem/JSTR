@@ -92,6 +92,7 @@ layouts:
           - fig_fu_cross_model
           - xm_table
           - xm_trap_prose
+          - xm_trap_table
           - res_elasticities_prose
           - fig_v2_elasticities
           - res_v2_elasticities_table

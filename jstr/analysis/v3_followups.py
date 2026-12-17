@@ -264,6 +264,22 @@ def scaling_analysis(land: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
             "exponential_rate_per_n": float(be[1]),
             "exponential_R2": r2e,
         }
+        # Exploratory (not pre-registered): at s = 1 jointness rises with n; does it explain tokens
+        # beyond n itself?
+        b1j = np.array([r["beyond_pairwise"] for r in s1])
+        bj, r2j = ols(y1, [np.log(n1), b1j])
+        g1 = [r for r in s1 if r["n"] <= 14]
+        yg, ng, bg = np.log([r["tokens"] for r in g1]), np.log([r["n"] for r in g1]), np.array([r["beyond_pairwise"] for r in g1])
+        bgj, r2gj = ols(yg, [ng, bg])
+        out["large_n"]["s1_tokens_vs_interaction"] = {
+            "count": len(s1),
+            "R2_log_n": ols(y1, [np.log(n1)])[1],
+            "R2_log_n_plus_beyond_pairwise": r2j,
+            "coef_beyond_pairwise": float(bj[2]),
+            "coef_ci95": boot_ci(y1, [np.log(n1), b1j], 2),
+            "corr_n_beyond_pairwise": float(np.corrcoef(n1, b1j)[0, 1]),
+            "grid_only": {"count": len(g1), "coef_beyond_pairwise": float(bgj[2]), "coef_ci95": boot_ci(yg, [ng, bg], 2)},
+        }
         y_all = np.log([r["tokens"] for r in old + new if not r["capped"]])
         L_all = np.array([r["lines"] for r in old + new if not r["capped"]], float)
         b_all, r2_all = ols(y_all, [np.log(L_all)])
@@ -289,15 +305,50 @@ def scaling_analysis(land: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
             "coef_ci95": boot_ci(y, [Lc, bp], 2),
             "corr_residual_beyond_pairwise": float(np.corrcoef(y - (b0[0] + b0[1] * Lc), bp)[0, 1]),
         }
+        # Within-cell comparison: instances with identical n and s, so neither knob can confound it.
+        # (The pooled fit above mixes cells; the code-length law over-predicts at high s, where
+        # jointness is highest, which hides a positive within-cell relation.)
+        wc = defaultdict(list)
+        for r in lu:
+            wc[(r["n"], r["s"])].append(r)
+        dy, dl, db = [], [], []
+        for v in wc.values():
+            my = np.mean([math.log(r["tokens"]) for r in v])
+            ml = np.mean([math.log(r["lines"]) for r in v])
+            mb = np.mean([r["beyond_pairwise"] for r in v])
+            for r in v:
+                dy.append(math.log(r["tokens"]) - my)
+                dl.append(math.log(r["lines"]) - ml)
+                db.append(r["beyond_pairwise"] - mb)
+        dy, dl, db = np.array(dy), np.array(dl), np.array(db)
+        bw, r2w = ols(dy, [dl, db])
+        out["tokens_vs_interaction"]["within_cell"] = {
+            "count": len(dy),
+            "corr_tokens_beyond_pairwise": float(np.corrcoef(dy, db)[0, 1]),
+            "corr_lines_beyond_pairwise": float(np.corrcoef(dl, db)[0, 1]),
+            "coef_lines": float(bw[1]),
+            "coef_beyond_pairwise": float(bw[2]),
+            "coef_ci95": boot_ci(dy, [dl, db], 2),
+            "R2": r2w,
+            "token_ratio_20_to_50pct": float(math.exp(0.3 * bw[2])),
+        }
         corr_s = np.corrcoef([r["s"] for r in old], [r["beyond_pairwise"] for r in old])[0, 1]
         corr_n = np.corrcoef([r["n"] for r in old], [r["beyond_pairwise"] for r in old])[0, 1]
         out["interaction_vs_knobs"] = {"corr_s": float(corr_s), "corr_n": float(corr_n)}
         errs = [r for r in old if not r["optimal"]]
         oks = [r for r in old if r["optimal"]]
+        # Errors cluster at s = 6, where every instance is more joint; compare each error with the
+        # other instances in its own (n, s) cell instead. 0.5 = no relation to jointness.
+        within = []
+        for r in errs:
+            others = [x["beyond_pairwise"] for x in cells[(r["n"], r["s"])] if x["id"] != r["id"]]
+            within.append(float(np.mean([o < r["beyond_pairwise"] for o in others])))
         out["interaction_errors_vs_successes"] = {
             "errors": len(errs),
             "median_beyond_pairwise_errors": _med(r["beyond_pairwise"] for r in errs),
             "median_beyond_pairwise_successes": _med(r["beyond_pairwise"] for r in oks),
+            "error_within_cell_percentiles": within,
+            "mean_error_within_cell_percentile": float(np.mean(within)) if within else None,
         }
     return out
 

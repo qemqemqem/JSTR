@@ -115,7 +115,7 @@ def fig_code_length(summary: Dict[str, Any], land: Dict[str, Any]) -> Path:
     bx.set_xticklabels([f"{n}" for n in nticks])
     bx.set_xlabel("Functions n (the search space has 2ⁿ subsets)")
     bx.set_ylabel("Read-throughs (median per cell)")
-    bx.set_title("b  Search costs a roughly constant number of read-throughs")
+    bx.set_title("b  Search costs 11 to 22 read-throughs, from 2⁷ to 2²⁴ subsets")
     bx.legend(loc="lower left", ncol=4, columnspacing=1.0, handlelength=1.4)
     bx.set_xlim(min(nticks) - 0.5, max(nticks) + 2.0)
 
@@ -133,7 +133,8 @@ def fig_large_n(summary: Dict[str, Any], land: Dict[str, Any]) -> Path:
     P, E = fits["power"], fits["exponential"]
     svals = sorted({r["s"] for r in new}) or [1]
 
-    fig, axes = plt.subplots(1, len(svals), figsize=(5.0 * len(svals), 3.9), squeeze=False)
+    fig, axes = plt.subplots(1, len(svals), figsize=(5.4 * len(svals), 3.9), squeeze=False)
+    fig.subplots_adjust(wspace=0.32)
     for ax, s in zip(axes[0], svals):
         rows = [r for r in old + new if r["s"] == s]
         by = defaultdict(list)
@@ -147,13 +148,13 @@ def fig_large_n(summary: Dict[str, Any], land: Dict[str, Any]) -> Path:
         pP = np.exp(P["intercept"] + P["coefs"]["b_n"] * np.log(grid) + P["coefs"]["b_s"] * math.log(s))
         pE = np.exp(E["intercept"] + E["coefs"]["c_n (per +1 n)"] * grid + E["coefs"]["b_s"] * math.log(s))
         ax.axvspan(14.5, max(ns) + 1, color="#f4f4f4", lw=0, zorder=0)
-        ax.text(14.8, 1500, "held out", color=INK2, fontsize=8)
+        ax.text(14.8, 50_000, "held out", color=INK2, fontsize=8)
         ax.plot(grid, pE, color=ORANGE, lw=2, label="Exponential in n (fitted on n ≤ 14)")
         ax.plot(grid, pP, color=AQUA, lw=2, label="Power law in n (fitted on n ≤ 14)")
         ax.vlines(ns, lo, hi, color=BLUE, lw=1.4)
         ax.plot(ns, med, "o", color=BLUE, ms=5.5, mec="white", mew=1.0, label="Observed median (bar: IQR)")
         ax.axhline(65_536, color=NEUTRAL, lw=0.8, ls=":")
-        ax.text(7.2, 65_536 * 1.07, "65,536-token cap", color=INK2, fontsize=7.5)
+        ax.text(max(ns) + 2.4, 65_536 * 1.07, "65,536-token cap", color=INK2, fontsize=7.5, ha="right")
         for n in ns:
             capped = sum(r["capped"] for r in by[n])
             if capped:
@@ -168,7 +169,7 @@ def fig_large_n(summary: Dict[str, Any], land: Dict[str, Any]) -> Path:
         ax.set_xlabel("Functions n")
         ax.set_ylabel("Thinking tokens (log scale)")
         ax.set_title(f"{'ab'[svals.index(s)]}  s = {s}: predictions vs held-out large n")
-        ax.legend(loc="upper left", fontsize=7.5, bbox_to_anchor=(0.0, 0.93))
+        ax.legend(loc="lower right", fontsize=7.5)
     out = FIG / "fu_fig2_large_n.png"
     fig.savefig(out)
     plt.close(fig)
@@ -263,29 +264,41 @@ def fig_interaction(summary: Dict[str, Any], land: Dict[str, Any]) -> Path:
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=4, fontsize=7.5, handlelength=1.0, columnspacing=1.0)
     ax.grid(axis="x", visible=False)
 
+    # b: within-cell comparison (same n and s), the only one neither knob can confound
     u = [r for r in old if not r["capped"] and r["beyond_pairwise"] is not None]
-    y = np.log([r["tokens"] for r in u])
-    L = np.log([r["lines"] for r in u])
-    b, _ = ols(y, [L])
-    resid = y - (b[0] + b[1] * L)
-    bp = np.array([r["beyond_pairwise"] for r in u])
-    bx.scatter(bp, np.exp(resid), s=12, color=BLUE, alpha=0.55, lw=0)
-    bx.axhline(1.0, color=INK2, lw=1.0, ls="--")
-    tv = summary["scaling"]["tokens_vs_interaction"]
+    cells = defaultdict(list)
+    for r in u:
+        cells[(r["n"], r["s"])].append(r)
+    dx, dy = [], []
+    for v in cells.values():
+        my = np.mean([math.log(r["tokens"]) for r in v])
+        mb = np.mean([r["beyond_pairwise"] for r in v])
+        for r in v:
+            dx.append(r["beyond_pairwise"] - mb)
+            dy.append(math.log(r["tokens"]) - my)
+    dx, dy = np.array(dx), np.array(dy)
+    bx.scatter(dx, np.exp(dy), s=12, color=BLUE, alpha=0.55, lw=0)
+    bfit, _ = ols(dy, [dx])
+    xs = np.array([dx.min(), dx.max()])
+    bx.plot(xs, np.exp(bfit[0] + bfit[1] * xs), color=INK, lw=1.4)
+    bx.axhline(1.0, color=INK2, lw=0.8, ls=":")
+    bx.axvline(0.0, color=INK2, lw=0.8, ls=":")
+    wc = summary["scaling"]["tokens_vs_interaction"]["within_cell"]
     bx.text(
-        0.98, 0.04,
-        f"r = {tv['corr_residual_beyond_pairwise']:.2f};  R² {tv['R2_code_lines']:.3f} → {tv['R2_code_lines_plus_beyond_pairwise']:.3f}",
-        transform=bx.transAxes, ha="right", fontsize=8, color=INK,
+        0.02, 0.96,
+        f"r = {wc['corr_tokens_beyond_pairwise']:.2f}; with line count held fixed,\n"
+        f"+30 points beyond pairwise ≈ {wc['token_ratio_20_to_50pct']:.2f}× tokens",
+        transform=bx.transAxes, ha="left", va="top", fontsize=7.8, color=INK,
         bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.5},
     )
     bx.set_yscale("log")
-    bx.set_yticks([0.5, 0.7, 1, 1.5, 2, 3])
+    bx.set_yticks([0.4, 0.5, 0.7, 1, 1.5, 2, 3])
     bx.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}×"))
     bx.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-    bx.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))
-    bx.set_xlabel("Variance beyond pairwise (order ≥ 3)")
-    bx.set_ylabel("Tokens ÷ code-length prediction")
-    bx.set_title("b  Jointness adds nothing once code length is known")
+    bx.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v * 100:+.0f}"))
+    bx.set_xlabel("Variance beyond pairwise, minus the cell mean (points)")
+    bx.set_ylabel("Tokens ÷ cell geometric mean")
+    bx.set_title("b  Within a cell, more joint instances cost more tokens")
     out = FIG / "fu_fig4_interaction.png"
     fig.savefig(out)
     plt.close(fig)

@@ -68,8 +68,14 @@ Chronological ledger of every experimental sweep run in the JSTR project—prese
 
 ---
 
-### Phase 3 — Planned v3 Pivot: Full Binary `2^n` Formulation + Explicit Token-Budget & Cost-Matched Prompting *(Design In Progress — Dec 16, 2026)*
-- **Why we are pivoting from `C(n, k)` to full binary `2^n`:**
-  1. Selecting any subset `S ⊆ {f1..fn}` (`2^n` configurations) removes the arbitrary `subset_size = k` knob, yielding a cleaner, unambiguously NP-hard optimization problem with just two pure complexity knobs (`2^n` and `eval_steps_per_input`).
-  2. Eliminates Turn-1 tool inertia via matched worked-example / example-tool-call prompting, directly measures both exact tool-call token cost (including manipulable tool verbosity) and empirical LLM tokens per single manual evaluation, and makes the `2^n > max_evals_in_budget` impossibility explicit on budgeted comparisons using stronger flagship reasoning models.
-  3. Paper prose moves to an approval-gated `paper/content.yaml` + `paper/outline.yaml` + `paperkit` workflow (modeled on `~/Dev/resume/content.yaml`), with every block initially `approved: false` until Andrew signs off piece by piece.
+### Phase 3 — Active v3 Study: Full Binary `2^n` Formulation + Explicit-Budget Tool Economics *(Completed Dec 16, 2026; 1,052 evals, \$7.23)*
+- **Why we pivoted from `C(n, k)` to full binary `2^n`:**
+  1. Selecting any subset `S ⊆ {f1..fn}` (`2^n` configurations) with `score(S) = x - len(S)` removes the arbitrary cardinality knob `k`, yielding an unambiguously NP-hard problem with two clean orthogonal knobs (`2^n` and `steps_per_func` `s`).
+  2. Symmetric worked-example / example-tool-call prompting eliminates Turn-1 tool inertia; Block 1 directly measures single-subset manual evaluation cost (`~224` tokens per statement per function, `80/80 = 100%` right); Protocol B charges tool output tokens against a shared cumulative budget `B` with explicit `2^n > M` impossibility math.
+  3. Paper prose moved to an approval-gated `paper/content.yaml` + `paper/outline.yaml` + `paperkit` workflow (all `0/51` pieces initially `approved: false`, rendered red).
+- **Key Verified Findings (`results/v3_binary_v41_flash/v3_analysis_summary.json`, `DeepInfra fp8` pinned `960/960`, 0 errors, \$5.77):**
+  - **Orthogonal scaling (`Block 2`, `192/200 = 96.0%` optimal, `197/200` uncapped):** `b_s = +0.977` (`1.97×` per `2×` depth) vs. `b_C = +0.181` (`1.13×` per `2×` `2^n`), `5.4×` ratio, `R² = 0.794`, `p = 0.0002`; polynomial `tokens ∝ n^1.28 · s^0.98` (`R² = 0.797`), `~3.4n` equivalent manual evals, `151×` faster than random-order search at `2^14 = 16,384`.
+  - **U-shaped Mid-Price Tool Trap (`Block 3`, `n = 12, s = 4, B = 12,000`, `40` pairs × `4` arms):** `No-Tool 30.0%` · `Terse (~103 tok/call) 27.5%` · **`Medium (~450 tok/call) 10.0%` (`p = 0.0386`, Wilcoxon `p = 0.0017`, `0/24` active)** · `Verbose (~913 tok/call) 22.5%` (`Wilcoxon p = 0.0274` vs. Medium, `0/9` active, `9/31` declined); call demand decays `72.4 → 12.8 → 1.9`.
+  - **Tool-Schema Chat-Template Shift (`Block 3`, `s = 2, B = 8,000`, `80` pairs):** Passing `tools=[...]` shifts `deepseek-v4.1-flash` from telegraphic to full-sentence reasoning (`51.2% → 66.2%/67.5%/68.8%`, `p = 0.0094` at `91%` zero-call).
+  - **Feasibility (`Block 4`) & Greedy (`Block 5`):** `30/30 (100%)` with Terse Tool at feasible `n = 7`; `79/80 (98.8%)` optimal on unfiltered `n = 10, s = 2` with `0.0%` greedy error matches.
+  - See [`PROJECT_STATE.md`](./PROJECT_STATE.md) for the complete consolidated synthesis and cost estimates for next experiments.

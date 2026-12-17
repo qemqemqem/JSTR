@@ -79,6 +79,18 @@ EVAL_CANDIDATE_TOOL_SCHEMA = [
     }
 ]
 
+# Same schema, marked unusable: the "dummy tool" control attaches it so the chat template matches
+# the tool arms while the prompt is the No-Tool prompt word for word.
+DISABLED_TOOL_SCHEMA = [
+    {
+        "type": "function",
+        "function": {
+            **EVAL_CANDIDATE_TOOL_SCHEMA[0]["function"],
+            "description": "Disabled in this condition: always returns an error and no score.",
+        },
+    }
+]
+
 
 def load_dotenv(env_path: Path = Path(".env")) -> Dict[str, str]:
     """Minimal zero-dependency .env loader."""
@@ -337,7 +349,11 @@ def evaluate_single_record(
                 "reasoning_effort": eff_effort,
                 "disable_reasoning": disable_reasoning,
                 "enable_reasoning": enable_reasoning,
-                "tools": EVAL_CANDIDATE_TOOL_SCHEMA if allow_tools else None,
+                "tools": (
+                    (DISABLED_TOOL_SCHEMA if guide.get("tool_verbosity") == "disabled" else EVAL_CANDIDATE_TOOL_SCHEMA)
+                    if allow_tools
+                    else None
+                ),
             }
             if provider_prefs is not None:
                 chat_kwargs["provider_prefs"] = provider_prefs
@@ -499,6 +515,7 @@ def evaluate_single_record(
                 messages=fb_msgs,
                 max_tokens=int(forced_fallback_tokens),
                 disable_reasoning=True,
+                **({"provider_prefs": provider_prefs} if provider_prefs is not None else {}),
             )
             fb_usage = fb_data.get("usage") or {}
             fb_pt = int(fb_usage.get("prompt_tokens") or 0)

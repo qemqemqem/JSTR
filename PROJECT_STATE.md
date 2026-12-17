@@ -43,10 +43,11 @@ Draft 1 is frozen under `paper/drafts/draft1` (tag `draft-1`). Draft 2 (`paper/c
 
   Tool-price slices: 60 instances × 4 arms, with budget and prices scaled per the pre-registration (Appendix B, Table B2). **The mid-price drop did not recur**:
   - DeepSeek on the same 60 instances: 26 → 17 of 60 (p = 0.06).
-  - qwen4: 11 → 13 (p = 0.82).
-  - qwen3.8: 14 → 24 (p = 0.05, so the tool helps). Partly a parse artifact: 12 vs 3 runs gave no answer. Among answered runs it is 14/48 vs 24/57.
-  - gpt-oss: uninformative. 31–46 of 60 runs per arm returned an empty forced answer, because reasoning can't be turned off in the 512-token forced turn.
-  - **Protocol B's forced-answer turn (sent with `disable_reasoning=True`) is not comparable across models.** Fix it before any further cross-model tool work, e.g. allow reasoning plus a larger forced budget, or use a lenient answer parser.
+  - qwen4: 11 → 13 at the mid price (p = 0.82); 11 → 5 at the high price (p = 0.15).
+  - qwen3.8: 14 → 24 (p = 0.052, paired CI +2 to +32 points). This is mostly a parse artifact: 12 vs 3 runs gave no answer. On the 45 pairs where both runs answered, it is 6 vs 11 discordant (p = 0.33).
+  - gpt-oss: uninformative. 31–46 of 60 runs per arm returned an empty forced answer, 159 of 161 after using all 512 tokens. The runner sends `reasoning: {enabled: false}`, but on an HTTP 400 it silently retries without the field (`jstr/runner/openrouter.py`), so the records can't say whether the model ignored the request or the request was dropped.
+  - **Protocol B's forced-answer turn is not comparable across models.** Fix it before any further cross-model tool work, e.g. allow reasoning plus a larger forced budget, log the forced turn's reasoning and retry status, or use a lenient answer parser.
+  - **Caveat on matched budgets:** the per-model budget scaling uses fits that leave capped runs out. qwen4's budget is therefore probably tighter than matched (fit 42.5k vs an observed cell median of 47.6k at n = 12, s = 4).
 - **Follow-up spend:** see LOG.md.
 
 **Recommended next experiment:** manipulate jointness at fixed code length. A generator would plant interactions of a chosen order at fixed n and s, then sweep the share of variance beyond pairwise and look for a threshold, as in (2+p)-SAT. Two cheap checks would come with it: a refit on rank-transformed scores, and solver-side hardness measures.

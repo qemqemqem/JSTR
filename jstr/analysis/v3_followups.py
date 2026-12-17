@@ -544,6 +544,35 @@ def _grid_fit(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def _xtrap_tests(by_arm: Dict[str, Dict[int, Dict[str, Any]]]) -> Dict[str, Any]:
+    """Each priced arm against no tool: exact McNemar, a paired bootstrap 95% CI on the accuracy
+    difference (arm minus no tool), and the same McNemar on pairs where both runs gave an answer."""
+    out: Dict[str, Any] = {}
+    nt = by_arm.get("notool", {})
+    for arm in ("tool_terse", "tool_mid", "tool_high"):
+        common = sorted(set(nt) & set(by_arm.get(arm, {})))
+        if not common:
+            continue
+        a = np.array([int(nt[i]["metrics"]["exact_optimal"]) for i in common])
+        b = np.array([int(by_arm[arm][i]["metrics"]["exact_optimal"]) for i in common])
+        res = mcnemar(list(a), list(b))
+        rng = np.random.default_rng(0)
+        d = b - a
+        boots = [float(np.mean(d[rng.integers(0, len(d), len(d))])) for _ in range(4000)]
+        res["diff_arm_minus_notool"] = float(np.mean(d))
+        res["diff_ci95"] = np.percentile(boots, [2.5, 97.5]).tolist()
+        both = [i for i in common if nt[i]["metrics"]["parse_ok"] and by_arm[arm][i]["metrics"]["parse_ok"]]
+        bt = mcnemar(
+            [int(nt[i]["metrics"]["exact_optimal"]) for i in both],
+            [int(by_arm[arm][i]["metrics"]["exact_optimal"]) for i in both],
+        ) if both else {}
+        bt["pairs"] = len(both)
+        res["both_answered"] = bt
+        key = {"tool_terse": "terse", "tool_mid": "mid", "tool_high": "high"}[arm]
+        out[f"{key}_vs_notool"] = res
+    return out
+
+
 def cross_model_analysis() -> Dict[str, Any]:
     out: Dict[str, Any] = {}
     ds_calib = _calib_medians("deepseek_v41_flash")
@@ -593,8 +622,9 @@ def cross_model_analysis() -> Dict[str, Any]:
             entry["xtrap_calibration"] = {
                 "c_m": c_m,
                 "manual_eval_tokens": int(round(c_m)),
-                "price_mid": int(round(0.405 * c_m)),
-                "price_high": int(round(1.10 * c_m)),
+                # As run: build_suites rounds c_m first, then applies 0.405 and 1.10.
+                "price_mid": int(round(0.405 * int(round(c_m)))),
+                "price_high": int(round(1.10 * int(round(c_m)))),
                 "budget": int(round(12_000 * fm / ds_fit["fitted_tokens_n12_s4"])),
             }
         xt = load_jsonl(RF / slug / "xtrap.jsonl")
@@ -603,12 +633,7 @@ def cross_model_analysis() -> Dict[str, Any]:
             for r in xt:
                 by_arm[r["scoring_guide_summary"]["arm"]][r["scoring_guide_summary"]["task_index"]] = r
             entry["xtrap"] = {"arms": {a: _arm_summary(list(v.values())) for a, v in by_arm.items()}}
-            common = sorted(set(by_arm.get("notool", {})) & set(by_arm.get("tool_mid", {})))
-            if common:
-                entry["xtrap"]["mid_vs_notool"] = mcnemar(
-                    [int(by_arm["notool"][i]["metrics"]["exact_optimal"]) for i in common],
-                    [int(by_arm["tool_mid"][i]["metrics"]["exact_optimal"]) for i in common],
-                )
+            entry["xtrap"].update(_xtrap_tests(by_arm))
         out[slug] = entry
     out["deepseek_reference_fit_on_xgrid_instances"] = ds_fit
     # DeepSeek's own arms on the same first 60 trap instances, mapped to the xtrap arm names
@@ -623,11 +648,7 @@ def cross_model_analysis() -> Dict[str, Any]:
             ds[arm][i] = r
     if ds:
         ref: Dict[str, Any] = {"arms": {a: _arm_summary(list(v.values())) for a, v in ds.items()}}
-        common = sorted(set(ds["notool"]) & set(ds["tool_mid"]))
-        ref["mid_vs_notool"] = mcnemar(
-            [int(ds["notool"][i]["metrics"]["exact_optimal"]) for i in common],
-            [int(ds["tool_mid"][i]["metrics"]["exact_optimal"]) for i in common],
-        )
+        ref.update(_xtrap_tests(ds))
         out["deepseek_xtrap_reference_first60"] = ref
     return out
 

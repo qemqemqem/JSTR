@@ -101,7 +101,7 @@ Chronological ledger of every experimental sweep run in the JSTR project—prese
   - qwen4-35b-a3b grows faster (slope 1.55) and hit the 64k cap 22 times.
   - gpt-oss-120b grows slower (slope 0.73), finishes in 4.6 read-throughs and solves least (64/100).
 - **Confound caught:** the 512-token forced-answer turn runs with reasoning disabled.
-  - On gpt-oss-120b the reasoning cannot be turned off, so the turn often returns an empty answer.
+  - On gpt-oss-120b the turn often returns an empty answer after all 512 tokens. Either the model reasons anyway, or the request is dropped by the runner's silent retry without the field on HTTP 400; the records can't tell which.
   - qwen3.8-flash re-derives in visible text and runs out of tokens.
   - Protocol B slices for these two models therefore partly measure whether an answer comes out at all. DeepSeek and qwen4 had zero parse failures.
 - **Analysis reversals:**

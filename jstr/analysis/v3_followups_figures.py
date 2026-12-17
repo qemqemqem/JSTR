@@ -309,13 +309,15 @@ def fig_interaction(summary: Dict[str, Any], land: Dict[str, Any]) -> Path:
 def fig_cross_model(summary: Dict[str, Any]) -> Path:
     xgrid_ids = {r["id"] for r in json.loads((RF / "suites" / "xgrid.json").read_text())}
     ds = [r for r in load_jsonl(R1 / "block2_unconstrained_grid.jsonl") if r["id"] in xgrid_ids]
+    # Same order as Table B1: the two code-length followers first, then the two outliers.
     data = {"deepseek_v41_flash": ds}
-    for slug in MODELS:
-        if slug != "deepseek_v41_flash":
-            data[slug] = load_jsonl(RF / slug / "xgrid.jsonl")
+    for slug in ("qwen38_flash", "qwen4_35b_a3b", "gpt_oss_120b"):
+        data[slug] = load_jsonl(RF / slug / "xgrid.jsonl")
     fig, axes = plt.subplots(1, 4, figsize=(12.4, 3.4), sharex=True, sharey=True)
     ref = summary["cross_model"]["deepseek_reference_fit_on_xgrid_instances"]["code_lines"]
-    xs = np.array([10, 400])
+    # Fit lines span only the observed range of program lengths (no extrapolation).
+    all_lines = [code_lines(r["scoring_guide_summary"]) for r in ds]
+    xs = np.array([min(all_lines), max(all_lines)], float)
     dsx = np.log([code_lines(r["scoring_guide_summary"]) for r in ds if not r["hit_token_cap"]])
     dsy = np.log([r["usage"]["completion_tokens"] for r in ds if not r["hit_token_cap"]])
     bref, _ = ols(dsy, [dsx])
@@ -329,13 +331,16 @@ def fig_cross_model(summary: Dict[str, Any]) -> Path:
             ax.scatter(x[cap], y[cap], s=14, facecolors="none", edgecolors=BLUE, lw=0.9)
         if slug != "deepseek_v41_flash":
             ax.plot(xs, np.exp(bref[0]) * xs ** bref[1], color=NEUTRAL, lw=1.2, ls="--")
-            ax.text(380, np.exp(bref[0]) * 380 ** bref[1] * 1.15, "DeepSeek", color=INK2, fontsize=7, ha="right")
         u = ~cap
+        lines_txt = []
         if u.sum() >= 10:
             b, _ = ols(np.log(y[u]), [np.log(x[u])])
             ax.plot(xs, np.exp(b[0]) * xs ** b[1], color=INK, lw=1.4)
-            ax.text(0.04, 0.93, f"slope {b[1]:.2f}", transform=ax.transAxes, fontsize=8, color=INK)
-        ax.text(0.04, 0.84, f"optimal {opt.sum()}/{len(recs)}", transform=ax.transAxes, fontsize=7.5, color=INK2)
+            lines_txt.append(f"slope {b[1]:.2f}")
+        lines_txt.append(f"optimal {opt.sum()}/{len(recs)}")
+        if slug != "deepseek_v41_flash":
+            lines_txt.append("dashed: DeepSeek")
+        ax.text(0.96, 0.05, "\n".join(lines_txt), transform=ax.transAxes, fontsize=7.5, color=INK, ha="right", va="bottom", linespacing=1.4, bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 2})
         ax.set_title(MODELS[slug].split("/")[-1], fontsize=8.8)
         ax.set_xscale("log")
         ax.set_yscale("log")

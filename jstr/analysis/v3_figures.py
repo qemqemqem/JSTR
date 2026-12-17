@@ -302,7 +302,7 @@ def make_fig3_single_eval_and_efficiency(summary: Dict[str, Any], out: Path) -> 
         label="Single manual eval (median & IQR; 80/80 right)",
     )
     x_line = np.linspace(0.7, 6.3, 50)
-    ax1.plot(x_line, 224.0 * x_line, ls="--", lw=1.6, color="#64748b", label="Linear fit: ~224 tokens per statement per function")
+    ax1.plot(x_line, 224.0 * x_line, ls="--", lw=1.6, color="#64748b", label="Linear fit: ~224 tokens per unit of s (one subset)")
 
     offsets = {1: (10, -24), 2: (-28, 12), 4: (-32, 12), 6: (-36, 8)}
     for x, y, s in zip(s_vals, meds, s_vals):
@@ -381,7 +381,7 @@ def make_fig3_single_eval_and_efficiency(summary: Dict[str, Any], out: Path) -> 
     ax2.set_ylim(0, 82)
     ax2.set_xlabel("Binary search-space size 2ⁿ (128× range)", fontsize=9.3)
     ax2.set_ylabel("Search tokens ÷ 1-eval cost (equivalent manual evals)", fontsize=9.0)
-    ax2.set_title("B. Depth Collapses; Search Scales ~Linearly in n (150× vs. Random)", fontsize=10.1, fontweight="bold", pad=8)
+    ax2.set_title("B. Search Cost in Equivalent Manual Evaluations (Speedup vs. Random)", fontsize=10.1, fontweight="bold", pad=8)
     ax2.grid(alpha=0.25, ls=":")
     ax2.legend(loc="lower right", fontsize=7.8, frameon=True, facecolor="white", ncol=2)
 

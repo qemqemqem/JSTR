@@ -228,6 +228,16 @@ def scaling_analysis(land: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     out["cells"] = cell_rows
     allrt = [r["tokens"] / (stmt_cost * r["n"] * r["s"]) for r in old]
     out["read_throughs_draft1"] = {"median": float(np.median(allrt)), "iqr": np.percentile(allrt, [25, 75]).tolist()}
+    # Do read-throughs trend with the knobs inside the grid? (uncapped runs)
+    rt = np.log([r["tokens"] / (stmt_cost * r["n"] * r["s"]) for r in u])
+    brt, _ = ols(rt, [np.log(n), np.log(s)])
+    out["read_throughs_trend_grid"] = {
+        "slope_log_n": float(brt[1]),
+        "slope_log_n_ci95": boot_ci(rt, [np.log(n), np.log(s)], 1),
+        "slope_log_s": float(brt[2]),
+        "slope_log_s_ci95": boot_ci(rt, [np.log(n), np.log(s)], 2),
+        "range_single_runs": [float(np.exp(rt.min())), float(np.exp(rt.max()))],
+    }
 
     # Large-n out-of-sample test
     if new:
@@ -250,13 +260,48 @@ def scaling_analysis(land: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
             "oos_mse_log": {k: float(np.mean((y - v) ** 2)) for k, v in preds.items()},
             "oos_mean_log_bias": {k: float(np.mean(y - v)) for k, v in preds.items()},
         }
+        # How robust is the verdict? Per held-out cell, without n = 24, and a bootstrap over runs.
+        per_cell = []
+        for key in sorted({(r["n"], r["s"]) for r in nu}):
+            m = (nn == key[0]) & (ss == key[1])
+            obs = float(np.median(np.exp(y[m])))
+            pc = {k: float(np.exp(np.median(v[m]))) for k, v in preds.items()}
+            per_cell.append(
+                {
+                    "n": key[0],
+                    "s": key[1],
+                    "count": int(m.sum()),
+                    "observed_median": obs,
+                    "predicted": pc,
+                    "closer": min(("power", "exponential"), key=lambda k: abs(math.log(obs / pc[k]))),
+                }
+            )
+        out["large_n"]["per_cell"] = per_cell
+        keep = nn < 24
+        out["large_n"]["oos_mse_log_without_n24"] = {k: float(np.mean((y[keep] - v[keep]) ** 2)) for k, v in preds.items()}
+        rng = np.random.default_rng(0)
+        se_p, se_e = (y - preds["power"]) ** 2, (y - preds["exponential"]) ** 2
+        diffs = []
+        for _ in range(4000):
+            i = rng.integers(0, len(y), len(y))
+            diffs.append(float(np.mean(se_e[i]) - np.mean(se_p[i])))
+        out["large_n"]["mse_exp_minus_power"] = {
+            "estimate": float(np.mean(se_e) - np.mean(se_p)),
+            "ci95": np.percentile(diffs, [2.5, 97.5]).tolist(),
+            "share_exponential_wins": float(np.mean(np.array(diffs) < 0)),
+        }
         # Refit exponents at s = 1 over n = 7..24
         s1 = [r for r in old + new if r["s"] == 1 and not r["capped"]]
         y1 = np.log([r["tokens"] for r in s1])
         n1 = np.array([r["n"] for r in s1], float)
         bp, r2p = ols(y1, [np.log(n1)])
         be, r2e = ols(y1, [n1])
+        local = {}
+        for label, lo, hi in (("n7_14", 7, 14), ("n16_24", 16, 24)):
+            m = (n1 >= lo) & (n1 <= hi)
+            local[label] = float(ols(y1[m], [np.log(n1[m])])[0][1])
         out["large_n"]["s1_refit"] = {
+            "local_power_exponents": local,
             "count": len(s1),
             "power_exponent": float(bp[1]),
             "power_exponent_ci95": boot_ci(y1, [np.log(n1)], 1),
@@ -331,6 +376,12 @@ def scaling_analysis(land: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
             "coef_ci95": boot_ci(dy, [dl, db], 2),
             "R2": r2w,
             "token_ratio_20_to_50pct": float(math.exp(0.3 * bw[2])),
+            # Scale: the within-cell SD of the share beyond pairwise, and the ratio per SD (partial fit,
+            # line count held fixed) and for the simple fit drawn in Figure 5b.
+            "sd_beyond_pairwise_within_cell": float(db.std(ddof=1)),
+            "token_ratio_per_sd": float(math.exp(db.std(ddof=1) * bw[2])),
+            "simple_fit_slope": float(ols(dy, [db])[0][1]),
+            "simple_fit_ratio_per_sd": float(math.exp(db.std(ddof=1) * ols(dy, [db])[0][1])),
         }
         corr_s = np.corrcoef([r["s"] for r in old], [r["beyond_pairwise"] for r in old])[0, 1]
         corr_n = np.corrcoef([r["n"] for r in old], [r["beyond_pairwise"] for r in old])[0, 1]
@@ -413,6 +464,11 @@ def tool_price_analysis(model_dir: str = "deepseek_v41_flash") -> Dict[str, Any]
         res = mcnemar(xa, xb)
         res.update({"pairs": len(common), "acc_a": float(np.mean(xa)) if xa else None, "acc_b": float(np.mean(xb)) if xb else None,
                     "wilcoxon_pct_p": wilcoxon_p(pa, pb) if common else None})
+        if common:
+            d = np.array(xa) - np.array(xb)
+            rng = np.random.default_rng(0)
+            boots = [float(np.mean(d[rng.integers(0, len(d), len(d))])) for _ in range(4000)]
+            res["diff_a_minus_b_ci95"] = np.percentile(boots, [2.5, 97.5]).tolist()
         return res
 
     tests = {
@@ -426,11 +482,36 @@ def tool_price_analysis(model_dir: str = "deepseek_v41_flash") -> Dict[str, Any]
         "x_junk180_vs_notool": paired("tool_junk180", "notool"),
         "x_junk600_vs_notool": paired("tool_junk600", "notool"),
         "x_junk1000_vs_notool": paired("tool_junk1000", "notool"),
+        # Exploratory contrasts suggested by the audit: price over and above tool presence (vs the
+        # dummy tool), and price alone with the same tool prompt (terse vs 360).
+        "x_junk360_vs_dummy": paired("tool_junk360", "dummy_tool"),
+        "x_junk1000_vs_dummy": paired("tool_junk1000", "dummy_tool"),
+        "x_terse_vs_junk360": paired("tool_terse", "tool_junk360"),
     }
     sec = {k: v["p"] for k, v in tests.items() if k[:2] in ("S1", "S2", "S3", "S4") and v["pairs"]}
     for k, p in holm(sec).items():
         tests[k]["p_holm"] = p
     out["tests"] = tests
+
+    # Exploratory selection check: are the instances on which the model chose to call a priced tool
+    # harder to begin with? Compare the no-tool arm's accuracy on those same instances.
+    sel = {}
+    nt = by_arm.get("notool", {})
+    for arm in ("tool_terse", "tool_junk180", "tool_junk360", "tool_junk600", "tool_junk1000", "tool_trace360"):
+        if arm not in by_arm:
+            continue
+        act = [i for i, r in by_arm[arm].items() if r["num_tool_calls"] > 0 and i in nt]
+        dec = [i for i, r in by_arm[arm].items() if r["num_tool_calls"] == 0 and i in nt]
+
+        def acc(arm_name: str, idx: List[int]) -> Optional[float]:
+            return float(np.mean([int(by_arm[arm_name][i]["metrics"]["exact_optimal"]) for i in idx])) if idx else None
+
+        sel[arm] = {
+            "calling": {"count": len(act), "arm_accuracy": acc(arm, act), "notool_accuracy_same_instances": acc("notool", act)},
+            "declining": {"count": len(dec), "arm_accuracy": acc(arm, dec), "notool_accuracy_same_instances": acc("notool", dec),
+                          "dummy_accuracy_same_instances": acc("dummy_tool", [i for i in dec if i in by_arm.get("dummy_tool", {})])},
+        }
+    out["selection_check"] = sel
     return out
 
 
@@ -513,6 +594,24 @@ def cross_model_analysis() -> Dict[str, Any]:
                 )
         out[slug] = entry
     out["deepseek_reference_fit_on_xgrid_instances"] = ds_fit
+    # DeepSeek's own arms on the same first 60 trap instances, mapped to the xtrap arm names
+    # (mid = 360 = 0.40 c, high = 1,000 = 1.12 c), as the reference for the other models' slices.
+    ds = defaultdict(dict)
+    for r in load_jsonl(RF / "deepseek_v41_flash" / "trap.jsonl"):
+        i = r["scoring_guide_summary"]["task_index"]
+        arm = {"notool": "notool", "tool_terse": "tool_terse", "tool_junk360": "tool_mid", "tool_junk1000": "tool_high"}.get(
+            r["scoring_guide_summary"]["arm"]
+        )
+        if arm and i < 60:
+            ds[arm][i] = r
+    if ds:
+        ref: Dict[str, Any] = {"arms": {a: _arm_summary(list(v.values())) for a, v in ds.items()}}
+        common = sorted(set(ds["notool"]) & set(ds["tool_mid"]))
+        ref["mid_vs_notool"] = mcnemar(
+            [int(ds["notool"][i]["metrics"]["exact_optimal"]) for i in common],
+            [int(ds["tool_mid"][i]["metrics"]["exact_optimal"]) for i in common],
+        )
+        out["deepseek_xtrap_reference_first60"] = ref
     return out
 
 

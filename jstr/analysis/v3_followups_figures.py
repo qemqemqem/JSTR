@@ -115,7 +115,7 @@ def fig_code_length(summary: Dict[str, Any], land: Dict[str, Any]) -> Path:
     bx.set_xticklabels([f"{n}" for n in nticks])
     bx.set_xlabel("Functions n (the search space has 2ⁿ subsets)")
     bx.set_ylabel("Read-throughs (median per cell)")
-    bx.set_title("b  Search costs 11 to 22 read-throughs, from 2⁷ to 2²⁴ subsets")
+    bx.set_title("b  Read-throughs rise slowly with n, not with s")
     bx.legend(loc="lower left", ncol=4, columnspacing=1.0, handlelength=1.4)
     bx.set_xlim(min(nticks) - 0.5, max(nticks) + 2.0)
 
@@ -192,11 +192,11 @@ def fig_tool_price(summary: Dict[str, Any]) -> Path:
     lo = [arms[a]["accuracy"] - arms[a]["accuracy_ci95"][0] for a, _ in price_arms if a in arms]
     hi = [arms[a]["accuracy_ci95"][1] - arms[a]["accuracy"] for a, _ in price_arms if a in arms]
     ax.errorbar(xs, acc, yerr=[lo, hi], color=BLUE, lw=2, marker="o", ms=5.5, mec="white", mew=1.0, capsize=0, elinewidth=1.2, label="Tool, priced by uninformative padding")
-    ax.text(xs[-1] + 30, acc[-1] - 0.045, "priced tool", color=INK, fontsize=8)
+    ax.text(xs[-1] - 20, acc[-1] - 0.09, "priced tool", color=INK, fontsize=8, ha="right")
     if "tool_trace360" in arms:
         a = arms["tool_trace360"]
         ax.errorbar([395], [a["accuracy"]], yerr=[[a["accuracy"] - a["accuracy_ci95"][0]], [a["accuracy_ci95"][1] - a["accuracy"]]], color=ORANGE, marker="D", ms=5, mec="white", mew=1.0, lw=0, elinewidth=1.2, label="Tool at 360 with a useful trace")
-        ax.text(420, a["accuracy"], "useful trace", color=INK, fontsize=8, va="center")
+        ax.text(410, a["accuracy_ci95"][0] - 0.03, "useful trace", color=INK, fontsize=8, va="center")
     for key, xpos, mk, lab in (("dummy_tool", -75, "s", "dummy tool"), ("notool_B5000", -75, "v", "no tool, B = 5k")):
         if key in arms:
             a = arms[key]
@@ -286,8 +286,8 @@ def fig_interaction(summary: Dict[str, Any], land: Dict[str, Any]) -> Path:
     wc = summary["scaling"]["tokens_vs_interaction"]["within_cell"]
     bx.text(
         0.02, 0.96,
-        f"r = {wc['corr_tokens_beyond_pairwise']:.2f}; with line count held fixed,\n"
-        f"+30 points beyond pairwise ≈ {wc['token_ratio_20_to_50pct']:.2f}× tokens",
+        f"r = {wc['corr_tokens_beyond_pairwise']:.2f}; line: least-squares fit\n"
+        f"+1 within-cell SD ({wc['sd_beyond_pairwise_within_cell'] * 100:.0f} points) ≈ {wc['simple_fit_ratio_per_sd']:.2f}× tokens",
         transform=bx.transAxes, ha="left", va="top", fontsize=7.8, color=INK,
         bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.5},
     )

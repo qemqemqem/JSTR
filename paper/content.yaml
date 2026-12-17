@@ -102,19 +102,21 @@ blocks:
     approved: false
     kind: prose
     ai_notes: >-
-      Draft 2: cut to about three headline numbers (slope 1.02; ~15 read-throughs; tool result).
-      Fill the tool sentence and the large-n clause from paper/data/v3_followups_summary.json once the
-      pre-registered runs finish. "Read-through" is a new term: needs Andrew's sign-off.
+      Draft 2: cut from ~15 numbers to the key few. "Read-through" is a new term: needs Andrew's
+      sign-off. Revised after the hostile audit (2026-12-16): read-throughs roughly double with n
+      rather than staying flat; the power-law verdict is the pre-registered one but not decisive; the
+      jointness result is marked exploratory; no causal claim about calling runs.
     text: >-
-      On deepseek-v4.1-flash, thinking tokens grow in proportion to the length of the code (slope 1.02
-      on log-log axes) and hardly at all with the number of subsets. Measured in units of the model's
-      own cost to read the program once, a search costs about 15 read-throughs whether there are 128 or
-      16,384 subsets, and about 21 at 16.8 million subsets (n = 24), where it solved all 15 held-out
-      instances. Among instances with the same n and s, those whose scores
-      depend more on higher-order interactions, measured exactly from all 2^n scores, cost moderately
-      more tokens. When an evaluator tool is priced by
-      charging its uninformative output to the same token budget that pays for thinking, demand for the
-      tool falls steeply with price; ⟦TBD: pre-registered accuracy result in one clause⟧.
+      On deepseek-v4.1-flash, thinking tokens follow the length of the code far more than the size of
+      the search space. Measured in units of the model's own cost to read the program once, a median
+      search costs about 11 read-throughs at 128 subsets and about 21 at 16.8 million, and the model
+      solved every held-out instance. A pre-registered held-out test out to n = 24 preferred a power law
+      in n over a slow exponential, though not decisively. In exploratory analyses, among instances of
+      the same size, those whose scores depend more on higher-order interactions, measured exactly from
+      all 2^n scores, cost moderately more tokens. When an evaluator tool is priced by charging its
+      uninformative output to the same budget that pays for thinking, demand falls steeply with price.
+      A pre-registered replication confirmed that a mid-priced tool lowers accuracy (44% to 28%), but
+      not that accuracy recovers at higher prices.
 
   # ---------------------------------------------------------------------------
   # Section 1: Introduction
@@ -159,21 +161,26 @@ blocks:
     ai_notes: Draft 2. Each item names the section that supports it.
     items:
       - "A task with two separate size knobs, the number of functions n (2^n subsets) and the statements per function s, where every one of the 2^n subsets is scored exactly (Section 3)."
-      - "A unit for search cost, the read-through: the model's measured cost of reading the whole program once. Thinking tokens grow with code length at slope 1.02, and a search costs 11 to 22 read-throughs from 2^7 to 2^24 subsets (Section 4)."
-      - "A pre-registered held-out test of whether token growth in n is a power law or a slow exponential. Extending n from 14 to 24, the power law predicts better, and tokens at s = 1 grow as about n^1.6 (Section 4.3)."
-      - "An exact measure of how joint each instance is, its Walsh interaction spectrum. Jointness rises with s, so s changes code length and jointness together; among instances of the same size, more joint ones cost moderately more tokens but are not more often wrong (Section 4.4)."
+      - "A unit for search cost, the read-through: the model's measured cost of reading the whole program once. Over n = 7 to 14 thinking tokens grow with code length at slope 1.02; the median search costs about 11 read-throughs at 2^7 subsets and about 21 at 2^20 to 2^24 (Section 4)."
+      - "A pre-registered held-out test of whether token growth in n is a power law or a slow exponential. Extending n from 14 to 24, the power law has the lower out-of-sample error, as the pre-registered criterion requires, but the margin rests on n = 24 and is not decisive (Section 4)."
+      - "An exact measure of how joint each instance is, its Walsh interaction spectrum. Jointness rises with s, so s changes code length and jointness together. In exploratory analyses, among instances of the same size, more joint ones cost moderately more tokens; we detected no relation with errors (Section 4)."
       - "A pre-registered test of tool price, where the price is real: uninformative tool output charged to the same budget that pays for thinking, with controls for the tool's presence, for budget starvation, and for useful output at the same price (Section 5)."
 
   intro_ladder_note:
     approved: false
     kind: note
     title: Empirical Scope
-    ai_notes: Maintains strict Analysis Ladder Levels 1-2 discipline without internal repo references.
+    ai_notes: >-
+      Maintains strict Analysis Ladder Levels 1-2 discipline without internal repo references. Audit
+      fix (2026-12-16): Appendix D now describes the pre-registration, and the note lists what is
+      exploratory instead of claiming every such comparison is labelled.
     text: >-
       This paper reports observations and empirical patterns in thinking tokens, accuracy and tool-call
-      demand. It makes no claims about internal transformer mechanisms. Section 5's main tests and the
-      large-n test were pre-registered before any of their data were collected (Appendix D); every
-      other comparison is labelled exploratory.
+      demand. It makes no claims about internal transformer mechanisms. Section 5's two confirmatory
+      tests, its four secondary tests and the large-n test of Section 4 were pre-registered before
+      their data were collected (Appendix D). Everything else is exploratory: the draft-1 results we
+      reanalyse, the interaction analyses, the comparisons at 180 and 600 tokens per call, the check of
+      which runs called the tool, and the other models in Appendix B.
 
   # ---------------------------------------------------------------------------
   # Section 2: Related work
@@ -225,7 +232,7 @@ blocks:
       size up to p = 0.4 and exponentially at p = 0.6, at the hardest clause ratio
       [@monasson1999determining]. Hazra et al. use the same
       idea, the clause-to-variable ratio, to probe LLMs on 3-SAT [@hazra2025sat]. We follow this line by
-      measuring a structural property of every instance, its interaction order (Section 4.4).
+      measuring a structural property of every instance, its interaction order (Section 4).
 
   rw_code:
     approved: false
@@ -341,7 +348,7 @@ blocks:
       - "Optimal-subset accuracy (0/1): whether the submitted subset is the unique global optimum S* among all 2^n subsets."
       - "Percentile rank (0 to 1): share of all 2^n subsets that the submitted subset beats or ties (0.50 is a random guess; 1.00 is S*)."
       - "Read-throughs: thinking tokens divided by the cost of reading the whole program once, n × s × 48.7 tokens, where 48.7 is the model's measured median cost to hand-execute one statement of one function."
-      - "Equivalent manual evaluations: thinking tokens divided by the measured cost of hand-evaluating one subset at the same s, and the random-order search speedup that follows from it (Section 4.2)."
+      - "Equivalent manual evaluations: thinking tokens divided by the measured cost of hand-evaluating one subset at the same s, and the random-order search speedup that follows from it (Section 4)."
       - "Interaction spectrum: the share of score variance carried by main effects (order 1), pairwise interactions (order 2) and higher orders, computed exactly from all 2^n scores with a Walsh–Hadamard transform. The order-1 share equals the R² of a least-squares additive fit."
       - "Charged price per tool call: the tokens of tool output that the protocol charges to the shared budget per call (Section 5)."
 
@@ -388,11 +395,11 @@ blocks:
       once they exist.
     caption: >-
       Figure 2. (a) Thinking tokens against lines of code for every Block 2 run (blue, n = 7 to 14) and
-      every held-out large-n run (orange, n = 16 to 24). The dashed line is the fit on Block 2 alone
-      (slope 1.02); hollow markers hit the 65,536-token ceiling. The held-out runs sit above the line by
-      a factor of 1.4 on average. (b) Median read-throughs per cell: tokens divided by the cost of
-      reading the whole program once. From 2^7 to 2^24 subsets the cell medians stay between 11 and 22,
-      rising slowly with n at s = 1.
+      every held-out large-n run (orange; n = 16, 20 and 24 at s = 1, n = 16 and 18 at s = 2). The
+      dashed line is the fit on Block 2 alone (slope 1.02); hollow markers hit the 65,536-token ceiling.
+      The held-out runs sit above the line by a factor of 1.4 on average. (b) Median read-throughs per
+      cell: tokens divided by the cost of reading the whole program once. Cell medians run from 11 to
+      22; they do not trend with s, but at s = 1 they roughly double from 2^7 to 2^24 subsets.
 
   res1_single_eval_and_speedup_prose:
     approved: false
@@ -406,8 +413,11 @@ blocks:
       trials, at a median of 48.7 thinking tokens per executed statement of one function (259 to 1,341
       tokens per subset from s = 1 to s = 6). Reading the whole program once therefore costs about
       n × s × 48.7 tokens. Dividing each search by that amount gives its cost in read-throughs: a median
-      of 14.5 (interquartile range 11.6 to 18.7), with cell medians between 11 and 22 and no trend in
-      either knob within the grid; beyond it they rise slowly with n (Figure 2b; Section 4.3). Measured instead in hand-evaluations of single subsets, a search costs
+      of 14.5 over the grid (interquartile range 11.6 to 18.7; single runs from 5 to 36). Read-throughs
+      do not change with s (slope −0.02 in log s, 95% CI −0.11 to 0.06), but they rise slowly with n
+      even inside the grid (slope 0.28 in log n, 0.06 to 0.48), which is the same excess over code
+      length as the power-law exponent of 1.28. At s = 1 the cell median roughly doubles, from 11 at
+      n = 7 to about 21 at n = 20 to 24 (Figure 2b). Measured instead in hand-evaluations of single subsets, a search costs
       19 equivalent evaluations at n = 7 and 47 at n = 14. Reaching the same rank by evaluating subsets
       in random order would take 3.3 times as many evaluations at n = 7 and 151 times as many at
       n = 14. For n ≥ 10, exhaustive hand-evaluation would need 265k to 22M tokens, 4 to 335 times
@@ -418,11 +428,12 @@ blocks:
     kind: figure
     src: figures/v3_fig3_single_eval_and_efficiency.png
     ai_notes: >-
-      Draft-1 figure. Its panel A label "~224 tokens per statement per function" should be relabelled
-      per unit of s; per executed function-statement the cost is 48.7 tokens.
+      Draft-1 figure, relabelled in draft 2 (audit fix): panel A's fit now reads "~224 tokens per unit
+      of s (one subset)" and panel B's title no longer claims linear scaling in n.
     caption: >-
       Figure 3. (A) Hand-evaluating one given subset (Block 1; 80 of 80 correct) costs tokens in
-      proportion to s: medians 259, 455, 894 and 1,341 for s = 1, 2, 4, 6 (bars: IQR). (B) Search
+      proportion to s: medians 259, 455, 894 and 1,341 for s = 1, 2, 4, 6 (bars: IQR), about 224 tokens
+      per unit of s for one subset of about five functions, or 48.7 per executed function-statement. (B) Search
       tokens divided by that cost, and the resulting speedup over random-order search: 3.3 times at
       n = 7, 17 at n = 10, 49 at n = 12 and 151 at n = 14.
 
@@ -430,27 +441,34 @@ blocks:
     approved: false
     kind: prose
     ai_notes: >-
-      Draft 2. Pre-registered test (paper/PREREG_v3_followups.md, Exp 2). Fill from
-      v3_followups_summary.json scaling.large_n once the runs finish.
+      Draft 2. Pre-registered test (paper/PREREG_v3_followups.md, Exp 2). Numbers from
+      v3_followups_summary.json scaling.large_n (per_cell, oos_mse_log_without_n24,
+      mse_exp_minus_power and s1_refit.local_power_exponents were added after the hostile audit, which
+      found the first wording, "growth in n is therefore polynomial", overclaimed).
     text: >-
       Over n = 7 to 14, a power law in n (tokens ∝ n^1.28) and a slow exponential (×1.13 per added
       function) fit equally well (R² 0.797 against 0.794), so the grid alone cannot say whether growth
       in n is polynomial. The two forms part company at larger n: at s = 1 they predict 13.3k against
       14.9k tokens at n = 16, 17.7k against 24.6k at n = 20, and 22.3k against 40.7k at n = 24 (about
       16.8 million subsets). We pre-registered these predictions, generated 65 new instances at
-      n = 16 to 24 (s = 1) and n = 16 and 18 (s = 2), and scored both forms by out-of-sample error.
-      All 65 runs found the optimum and none reached the ceiling, including all 15 at n = 24. By the
-      pre-registered criterion the power law wins: its mean squared error in log tokens is 0.117 against
-      0.150 for the exponential. Neither is exact. Observed tokens ran 17% above the power law on average
-      and 13% below the exponential; at n = 24 the median was 24.3k, near the power law's 22.3k and far
-      below the exponential's 40.7k (Figure 4). Refitting at s = 1 over n = 7 to 24 gives tokens ∝
-      n^1.62 (95% CI 1.44 to 1.80). Across a 131,072-fold increase in the number of subsets, from 2^7 to
-      2^24, median tokens at s = 1 rose 6.3-fold, from 3.8k to 24.3k. That is faster than code length
-      alone predicts: the code-length fit to the grid underestimates the large-n runs by a factor of 1.4
-      on average, and at s = 1 median read-throughs rise from about 11 at n = 7 to about 21 at n = 20
-      to 24. Growth in n is therefore polynomial, with an exponent near 1.6 at s = 1. That is above the
-      cost of reading the extra code, but far below the doubling per added function that search would
-      require: at n = 24, one more function adds about 7% to the tokens.
+      n = 16, 20 and 24 (s = 1) and n = 16 and 18 (s = 2), and scored both forms, and a third that
+      predicts tokens from lines of code alone, by out-of-sample error. All 65 runs found the optimum
+      and none reached the ceiling, including all 15 at n = 24. By the pre-registered criterion the
+      power law wins: its mean squared error in log tokens is 0.117, against 0.150 for the exponential
+      and 0.226 for code length alone. The verdict is not decisive. It rests on n = 24, where the median
+      of 24.3k sits near the power law's 22.3k and far below the exponential's 40.7k; the exponential is
+      closer in three of the five held-out cells (n = 16 at both s, and n = 20), and without n = 24 it
+      would have the lower error (0.115 against 0.130). A bootstrap over runs puts the exponential's
+      excess error at 0.033 (95% CI −0.017 to 0.083). Both forms miss in a consistent direction:
+      observed tokens ran 17% above the power law on average and 13% below the exponential (Figure 4).
+      In an exploratory check, the local power-law exponent at s = 1 is 1.45 over n = 7 to 14 and 1.19
+      over n = 16 to 24; an exponential would steepen on this scale, not flatten, but the two ranges
+      are noisy. Across a 131,072-fold increase in the number of subsets, from 2^7 to 2^24, median
+      tokens at s = 1 rose 6.3-fold, from 3.8k to 24.3k, and from n = 20 to 24 they rose 11%. That is
+      faster than code length alone predicts: the code-length fit to the grid underestimates the
+      large-n runs by a factor of 1.42 on average, and at s = 1 median read-throughs rise from about 11
+      at n = 7 to about 21 at n = 20 to 24. Whatever the exact form, growth over this range is far below
+      the doubling per added function that exhaustive search would require.
 
   fig_fu_large_n:
     approved: false
@@ -458,11 +476,12 @@ blocks:
     src: figures/fu_fig2_large_n.png
     ai_notes: Draft 2 figure; pre-registered held-out test.
     caption: >-
-      Figure 4. Held-out test of how tokens grow with n. Points are median tokens per n (bars: IQR);
-      lines are the power-law and exponential fits to n ≤ 14, extended without refitting. The shaded
-      region was not used in fitting. All 65 held-out runs found the optimum; the power law has the
-      lower out-of-sample error (0.117 against 0.150 in log tokens), and at n = 24 the observed median
-      (24.3k) is near the power law's 22.3k and far below the exponential's 40.7k.
+      Figure 4. Held-out test of how tokens grow with n, at s = 1 (a) and s = 2 (b). Points are median
+      tokens per n (bars: IQR); lines are the power-law and exponential fits to n ≤ 14, extended
+      without refitting. The shaded region was not used in fitting. All 65 held-out runs found the
+      optimum. The power law has the lower out-of-sample error (0.117 against 0.150 in log tokens),
+      mainly because at n = 24 the observed median (24.3k) is near its 22.3k and far below the
+      exponential's 40.7k; at n = 16 (both s) and n = 20 the exponential is closer.
 
   res1_interaction_prose:
     approved: false
@@ -482,16 +501,18 @@ blocks:
       rises from 18% at s = 1 to 55% at s = 6 and correlates with s at r = 0.69 (with n, r = 0.32). So s
       changes how much code there is to read and how joint the problem is at the same time. The fair
       comparison is between instances in the same cell, which share n and s. There, more joint
-      instances cost more tokens (r = 0.31 over 197 runs; Figure 5b): holding each instance's line count
-      fixed, 30 more points of variance beyond pairwise go with about 24% more tokens (coefficient 0.72,
-      95% CI 0.32 to 1.10). Pooling across cells hides this. The code-length law under-predicts tokens at
+      instances cost more tokens (r = 0.31 over 197 runs; Figure 5b). Holding each instance's line count
+      fixed, the coefficient on the share beyond pairwise is 0.72 (95% CI 0.32 to 1.10); within a cell
+      that share has a standard deviation of 12 points, so one standard deviation more goes with about
+      9% more tokens. Pooling across cells hides this. The code-length law under-predicts tokens at
       s = 2 and over-predicts them at s = 6, where jointness is highest, so a pooled fit finds no added
       effect (R² 0.810 to 0.812). The same pattern appears along n at s = 1: jointness rises with n (r = 0.49 over
       n = 7 to 24) and, at fixed n, adds to tokens (coefficient 1.24, 95% CI 0.66 to 1.86), which may
-      explain part of the rise in read-throughs at large n. Jointness does not predict errors. The
-      eight grid errors sit on more joint instances than the successes (median 52% against 32% beyond
-      pairwise), but compared with the other instances in its own cell an error sits at the 35th
-      percentile of jointness on average, where the 50th would mean no relation. None of these
+      explain part of the rise in read-throughs at large n. We detected no relation between jointness
+      and errors, though with eight errors the test has little power. The errors sit on more joint
+      instances than the successes when pooled (median 52% against 32% beyond pairwise), but compared
+      with the other instances in its own cell an error sits at the 35th percentile of jointness on
+      average, where the 50th would mean no relation. None of these
       interaction analyses was pre-registered, and the effect on tokens is small next to code length,
       which varies about 20-fold across the grid. A direct test needs jointness varied at fixed code
       length (Section 6).
@@ -505,7 +526,9 @@ blocks:
       Figure 5. (a) Mean share of score variance by interaction order, over the 50 grid instances at
       each s. (b) Comparison within cells (197 uncapped runs): each run's tokens relative to its cell's
       geometric mean, against its share of variance beyond pairwise interactions relative to the cell
-      mean. More joint instances cost more tokens (r = 0.31; line: least-squares fit).
+      mean. More joint instances cost more tokens (r = 0.31; line: least-squares fit, about 1.11 times
+      the tokens per within-cell standard deviation of 12 points; about 1.09 times with line count
+      also held fixed).
 
   res1_trace_excerpt:
     approved: false
@@ -523,14 +546,16 @@ blocks:
   res1_trace_prose:
     approved: false
     kind: prose
-    ai_notes: Draft 2. Positions the trace evidence against known static-analysis abilities.
+    ai_notes: >-
+      Draft 2. Positions the trace evidence against known static-analysis abilities. Audit fix: one
+      excerpt is an illustration; we did not measure a reading/search split of trace tokens.
     text: >-
-      The traces show where the read-throughs go. The model reads the program, proves facts about it
-      (a flag that is never set, a variable that stays odd), deletes the functions those facts make
+      The excerpt suggests where the read-throughs go. The model reads the program, proves facts about
+      it (a flag that is never set, a variable that stays odd), sets aside the functions those facts make
       inert, and searches what is left. Each of these steps is a known ability of LLMs on code
-      [@lamalfa2024codesim; @pei2023invariants]; what our measurements add is that, on this task, the
-      reading and pruning cost grows with the code and the remaining search is small enough not to show
-      up as growth in 2^n.
+      [@lamalfa2024codesim; @pei2023invariants]. This is one trace, not a measurement: we have not
+      measured how trace tokens split between reading and search, and the large-n runs grow faster
+      than code length, so some search cost does show up as n grows.
 
   # ---------------------------------------------------------------------------
   # Section 5: Tool price (Protocol B)
@@ -546,12 +571,17 @@ blocks:
       any subset, and a shared token budget B that counts thinking tokens, tool-call text and tool
       output together. When B runs out the model gets one forced 512-token turn to answer. The budget
       binds: in draft 1 and in the replication below, almost every run reached B and answered in the
-      forced turn, so these are tests of what the model has found by the time its budget is gone. The
-      prompt states the budget and the approximate cost of one hand evaluation and of one tool call. We
-      set the price of a call by appending uninformative text to the tool's reply: the score is
-      unchanged, but each call charges more tokens to the budget. We report price as the tokens charged
-      per call. (Draft 1 reported API prompt growth per call, 103 / 450 / 913 tokens; the budget
-      actually charged 3 / 362 / 986.)
+      forced turn, so these are tests of what the model has found by the time its budget is gone. Every
+      prompt states the budget. The no-tool prompt also shows one hand-worked evaluation, states its
+      cost (894 tokens at s = 4) and how many such evaluations the budget allows; the tool prompts
+      instead show an example tool call, state the cost of one call and how many calls the budget
+      allows. Moving from no tool to a tool therefore changes the prompt and the tool schema as well as
+      the price; the priced tools differ from one another only in price and in the stated number of
+      calls. We set the price of a call by appending uninformative text to the tool's reply: the score
+      is unchanged, but each call charges more tokens to the budget. We report price as the tokens
+      charged per call, which the budget estimates from characters (one token per 3.8 characters)
+      rather than from the provider's tokenizer. (Draft 1 reported API prompt growth per call, 103 /
+      450 / 913 tokens; the budget actually charged 3 / 362 / 986.)
 
   res2_draft1_prose:
     approved: false
@@ -563,8 +593,11 @@ blocks:
       In draft 1 (n = 12, s = 4, B = 12,000; 40 instances per arm) the model found the optimum on 30%
       of instances with no tool, 28% with the cheapest tool, 10% at 362 tokens per call and 23% at 986.
       The drop at the middle price had an uncorrected McNemar p of 0.039 (about 0.12 after correcting
-      for the comparisons made), and the recovery at the highest price was not significant (p = 0.18).
-      We therefore treated the dip as a hypothesis and pre-registered a replication.
+      for the three comparisons at s = 4), and the recovery at the highest price was not significant
+      (p = 0.18). Draft 1's shallower slice pointed the other way: at s = 2 and B = 8,000 (80
+      instances), every tool arm raised accuracy, from 51% to between 66% and 69% (Appendix E). We
+      therefore treated the dip at s = 4 as a hypothesis and pre-registered a replication in that
+      setting.
 
   res2_prereg_design:
     approved: false
@@ -572,23 +605,38 @@ blocks:
     ai_notes: Draft 2. Design as pre-registered in paper/PREREG_v3_followups.md (tag prereg-v3-followups-2026-12-16).
     text: >-
       The replication uses 120 new instances at the same setting (n = 12, s = 4, B = 12,000), each run
-      in nine arms: no tool; the tool at 3, 180, 360, 600 and 1,000 charged tokens per call; three
-      controls. A dummy tool has the same schema but always returns an error, which tests whether
+      in nine arms: no tool; the tool at 3, 180, 360, 600 and 1,000 charged tokens per call; and three
+      control arms. A dummy tool has the same schema but always returns an error, which tests whether
       attaching a tool changes reasoning by itself. A no-tool arm at B = 5,000 tests whether starving
       the budget alone reproduces the drop. A tool at 360 tokens per call whose extra text is a useful
       execution trace of the subset, rather than filler, tests whether the cost is the tokens or their
-      uselessness. The two confirmatory tests were fixed in advance: H1, accuracy at 360 is below no
-      tool; H2, accuracy at 1,000 is above 360. We call the curve U-shaped only if both hold. The four
-      controls are secondary tests with Holm correction. One exploratory arm added before any data
-      (amendment 1) puts 7,706 tokens of the same filler in the no-tool prompt, uncharged, to test
-      whether long irrelevant context hurts by itself [@du2025contextlength; @levy2024same].
+      uselessness; it is matched to the filler in charged tokens, not in tokens of context. The two
+      confirmatory tests were fixed in advance: H1, accuracy at 360 is below no tool; H2, accuracy at
+      1,000 is above 360. We call the curve U-shaped only if both hold. Four secondary tests, with Holm
+      correction, compare the dummy tool with no tool (S1), the useful trace with filler at 360 (S2),
+      B = 5,000 with no tool (S3) and the near-free tool with no tool (S4). One exploratory arm, added
+      after the replication had started but before any results were read (amendment 1), puts the same
+      filler in the no-tool prompt, uncharged: 5,114 tokens by the provider's count, to test whether
+      long irrelevant context hurts by itself [@du2025contextlength; @levy2024same].
 
   res2_results_prose:
     approved: false
     kind: prose
-    ai_notes: Draft 2. Fill from v3_followups_summary.json tool_price once the run finishes.
+    ai_notes: >-
+      Draft 2. Numbers from v3_followups_summary.json tool_price (tests include the pre-registered
+      Wilcoxon p on percentile rank, and exploratory x_* contrasts added after the hostile audit).
     text: >-
-      ⟦TBD: results⟧
+      The replication confirms the drop but not the recovery (Figure 6; Table 1). With no tool the
+      model found the optimum on 44% of the 120 instances (53/120). At 360 tokens per call it found it
+      on 28% (34/120), so H1 holds (exact McNemar p = 0.005; 31 instances solved only without the tool,
+      12 only with it; the pre-registered Wilcoxon test on percentile rank agrees, p = 0.002). The drop
+      is similar in size to draft 1's (16 points against 20). At 1,000 tokens per call accuracy was 35%
+      (42/120), not significantly above 360 (H2: McNemar p = 0.26, Wilcoxon p = 0.11), so by our
+      pre-registered rule we do not call the curve U-shaped. Across all prices accuracy dips deepest at
+      180 to 360 tokens per call (26% to 28%) and stays below no tool at every filler price: at 1,000
+      (35%) it is level with the dummy tool's 36% (exploratory p = 1.0), 9 points below no tool. Demand is steeply
+      price-elastic: 95% of runs called the cheapest tool (70 calls on average), against 40% at 360 and
+      13% at 1,000 (0.85 calls on average).
 
   fig_fu_tool_price:
     approved: false
@@ -596,12 +644,16 @@ blocks:
     src: figures/fu_fig3_tool_price.png
     ai_notes: Draft 2 figure.
     caption: >-
-      ⟦TBD: caption⟧
+      Figure 6. Pre-registered tool-price replication (n = 12, s = 4, B = 12,000; 120 instances, each run
+      in every arm). (a) Share of runs finding the optimum against tokens charged per call (blue; bars:
+      95% Wilson intervals); the dashed line and band are no tool. Controls: a dummy tool that only
+      returns errors and a no-tool run at B = 5,000 (aqua), and a tool whose 360 tokens per call are a
+      useful execution trace (orange). (b) Share of runs that called the tool, with mean calls per run.
 
   res2_tool_table:
     approved: false
     kind: table
-    title: Pre-registered replication (n = 12, s = 4, B = 12,000)
+    title: Table 1. Pre-registered replication (n = 12, s = 4, B = 12,000; 120 instances per arm)
     ai_notes: Draft 2. Fill from v3_followups_summary.json tool_price.arms.
     headers:
       - Arm
@@ -612,14 +664,46 @@ blocks:
       - Mean calls
       - Optimum among calling runs
     rows:
-      - ["⟦TBD⟧", "", "", "", "", "", ""]
+      - ["No tool", "-", "44.2% (53/120)", "0.988", "-", "0.0", "-"]
+      - ["No tool, B = 5,000", "-", "11.7% (14/120)", "0.905", "-", "0.0", "-"]
+      - ["No tool, 5.1k tokens of uncharged filler in prompt", "-", "39.2% (47/120)", "0.975", "-", "0.0", "-"]
+      - ["Dummy tool (always errors)", "-", "35.8% (43/120)", "0.975", "0/120", "0.0", "-"]
+      - ["Tool, terse", "3", "40.8% (49/120)", "0.976", "114/120", "70.1", "40.4% (46/114)"]
+      - ["Tool, filler", "180", "25.8% (31/120)", "0.963", "75/120", "18.3", "21.3% (16/75)"]
+      - ["Tool, filler", "360", "28.3% (34/120)", "0.966", "48/120", "7.4", "14.6% (7/48)"]
+      - ["Tool, filler", "600", "33.3% (40/120)", "0.976", "34/120", "2.9", "17.6% (6/34)"]
+      - ["Tool, filler", "1,000", "35.0% (42/120)", "0.984", "16/120", "0.85", "25.0% (4/16)"]
+      - ["Tool, useful trace", "360", "33.3% (40/120)", "0.991", "66/120", "6.0", "28.8% (19/66)"]
 
   res2_controls_prose:
     approved: false
     kind: prose
-    ai_notes: Draft 2. Fill from v3_followups_summary.json tool_price.tests (S1-S4, A1).
+    ai_notes: >-
+      Draft 2. From v3_followups_summary.json tool_price.tests (S1-S4, A1, exploratory x_*) and
+      selection_check. Audit fix: the calling/declining split is descriptive (the prereg says no causal
+      claims), and A1's interval is too wide to favour displacement over distraction.
     text: >-
-      ⟦TBD: controls⟧
+      Only one control is decisive. Starving the budget does great damage by itself: with no tool and
+      B = 5,000, accuracy fell to 12% (S3: Holm-corrected p < 0.001). The other three secondary tests
+      were inconclusive. A dummy tool that only returns errors, and was never called, gave 36% (S1:
+      8 points below no tool, Holm p = 0.43). A near-free tool called 70 times per run gave 41% (S4: Holm
+      p = 0.75). A useful execution trace at the same 360-token price gave 33% against 28% for filler
+      (S2: Holm p = 0.75). Putting the same filler in the no-tool prompt, uncharged, gave 39%
+      (exploratory A1: 5 points below no tool, p = 0.45), but the paired 95% interval for that
+      difference runs from 16 points lower to 6 points higher and so includes a drop as large as H1's.
+      Who called the tool is descriptive only. Runs that called it at 360 per call ended with an average
+      of 6.6k tokens of tool output and 6.1k of thinking (the last turn can overshoot B), and found the
+      optimum on 15% of their instances (7/48). With no tool the same 48 instances were solved 42% of
+      the time, so the calling runs were not drawn from instances that are harder at baseline; this does
+      not show that calling caused the loss, since a run that is already going badly may be the one that
+      reaches for the tool. Runs that declined the tool scored 38%, against 46% with no tool and 36%
+      with the dummy tool on the same instances. Two further exploratory contrasts bear on the price
+      itself. Against the dummy tool, which shares the tool's presence but not its price, the 360 arm
+      was 8 points lower (p = 0.15) and the 1,000 arm level with it. With the tool prompt held fixed,
+      the near-free tool beat the 360-token one (41% against 28%; p = 0.03), the cleanest contrast of
+      price alone. So the replication shows that a tool priced at 180 to 360 tokens per call lowers
+      accuracy here; it does not yet separate the price from the tool's presence, or displaced thinking
+      from distraction by the filler.
 
   # ---------------------------------------------------------------------------
   # Section 6: Discussion
@@ -627,9 +711,31 @@ blocks:
   disc_summary:
     approved: false
     kind: prose
-    ai_notes: Draft 2. Fill the tool and large-n clauses once results are in.
+    ai_notes: >-
+      Draft 2, revised after the hostile audit: no "confirmed n^1.6" (1.62 is a refit including the
+      held-out data), read-throughs described as rising, jointness marked exploratory, no causal claim
+      about calling runs, and the tool counterexample limited to the s = 4 setting.
     text: >-
-      ⟦TBD: discussion summary⟧
+      Three results stand out; the first and third rest on pre-registered tests. First, on this task
+      the model's thinking follows the program far more than the search space. Tokens track code length
+      closely as s varies and rise far more slowly than the 2^n subsets as n grows: from 2^7 to 2^24
+      subsets, median tokens at s = 1 rose 6.3-fold, and the model solved every held-out instance up to
+      16.8 million subsets in a median of about 21 read-throughs of the code. Our pre-registered test
+      preferred a power law in n over a slow exponential, but not decisively, and tokens grew somewhat
+      faster than code length alone. This extends earlier reports of sub-exponential token growth
+      [@lin2025zebralogic; @hazra2025sat] with a design that separates the two size knobs and a unit
+      tied to the model's own reading cost. Second, in exploratory analyses jointness matters a little,
+      in the expected direction: among instances of the same size, more joint ones cost more tokens; we
+      detected no relation with errors. Third, at n = 12, s = 4 and B = 12,000, a tool charged against
+      the thinking budget at 180 to 360 tokens per call lowered accuracy, and the drop replicated under
+      pre-registration at a similar size. The predicted recovery at high prices was not significant,
+      so we no longer describe the curve as U-shaped: at 1,000 tokens per call accuracy matched the
+      dummy tool's, still 9 points below no tool. Our controls cannot yet say how much of the drop is
+      the price and how much the tool's presence, nor whether it comes from displaced thinking or from
+      distraction by the filler. In draft 1's shallower setting (s = 2, B = 8,000) the same tools raised
+      accuracy, so this is a counterexample in one setting, not a general rule, to the intuition that
+      tools help under a shared budget, whose theoretical form assumes constant-cost calls
+      [@lin2025understanding].
 
   disc_limitations:
     approved: false
@@ -637,7 +743,8 @@ blocks:
     ai_notes: Draft 2.
     text: >-
       Several limits bound these results. The main experiments use one model; the other three models in
-      Appendix B were run on 100 grid instances each and are exploratory. The instances are typical-case
+      Appendix B ran the same 100 grid instances (Appendix B gives how many runs of each completed) and
+      are exploratory. The instances are typical-case
       easy for this model (96% solved), so the scaling we report describes this generator's
       distribution, not the worst case of an NP-hard problem. The read-through unit assumes that the cost
       of reading one statement, measured at n = 8 and 12, holds at every n. Statements per function
@@ -645,8 +752,12 @@ blocks:
       can untangle. Token counts are the completion tokens the provider reports, which include the short
       visible answer. Under Protocol B the budget runs out in nearly every run, so accuracy there
       measures what the model has found when its budget is spent, followed by a 512-token forced answer.
-      Finally, our price manipulation pads the tool's reply, which also lengthens the context the model
-      reads. The uncharged padding arm (Section 5) is our test of that.
+      The held-out large-n instances are a new batch from the same generator, and the large-n test
+      rests mostly on its largest size. Finally, our price manipulation pads the tool's reply, which
+      also lengthens the context the model reads; the uncharged padding arm (Section 5) was meant to
+      test that, but its interval is too wide to rule it out. The tool prompts also differ from the
+      no-tool prompt in their example and stated costs, so no tool against a tool is not a contrast of
+      price alone.
 
   disc_next:
     approved: false
@@ -874,7 +985,11 @@ blocks:
   app_repro_spec:
     approved: false
     kind: prose
-    ai_notes: Consolidates provider pinning, total eval count, error rate, and API budget moved out of main body.
+    ai_notes: >-
+      Consolidates provider pinning, total eval count, error rate, and API budget moved out of main
+      body. Draft 2 adds the follow-up runs, their costs and the pre-registration (audit fix: the
+      intro pointed here for the pre-registration, which this appendix did not describe). Resample
+      count corrected to 4,000, the number the analysis code uses.
     text: >-
       All primary binary 2^n experiments (Blocks 1-5) evaluated
       deepseek/deepseek-v4.1-flash pinned to the DeepInfra fp8 inference endpoint, yielding
@@ -888,8 +1003,29 @@ blocks:
       tool-output tokens jointly, triggering a single 512-token forced-answer turn upon
       exhaustion. Statistical significance is assessed via two-sided McNemar tests for
       paired optimal-subset accuracy, Wilcoxon signed-rank tests for paired percentile
-      ranks, and non-parametric bootstrap resampling (5,000 resamples) for log-log
+      ranks, and non-parametric bootstrap resampling (4,000 resamples) for log-log
       regression confidence intervals and slope comparisons.
+
+  app_prereg_spec:
+    approved: false
+    kind: prose
+    ai_notes: >-
+      Draft 2. Describes the follow-up runs and the pre-registration (paper/PREREG_v3_followups.md, git
+      tag prereg-v3-followups-2026-12-16). Costs from the usage.cost_usd field of each record.
+    text: >-
+      The draft-2 follow-ups were pre-registered in a document committed and tagged before the
+      tool-price replication and the large-n runs started; it fixes the instances, arms, hypotheses,
+      tests, correction and decision rules, and the rules for scaling the cross-model slices. The
+      tool-price replication (Section 5) ran 120 new instances in nine arms on deepseek-v4.1-flash
+      (1,080 runs, $6.44), plus the amendment's uncharged-filler arm (120 runs, $1.03), added after the
+      replication had started but before any results were read. The large-n test (Section 4) ran 65
+      new instances ($0.70) and compared three pre-registered forms by out-of-sample mean squared error
+      in log tokens, with the lower error deciding. The cross-model checks (Appendix B) were
+      pre-registered as exploratory: 40 calibration trials and the same 100 grid instances per model,
+      then a 60-instance tool-price slice whose budget and prices were scaled from each model's own
+      calibration and grid fit by rules fixed in advance. All follow-up runs went through OpenRouter
+      with a fixed provider set and no fallback; every completed record was valid, with no API or
+      parsing errors.
 
   app_generator_spec:
     approved: false

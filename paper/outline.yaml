@@ -110,6 +110,7 @@ layouts:
         appendix: true
         blocks:
           - app_repro_spec
+          - app_prereg_spec
           - app_generator_spec
 
       - id: appendix_e

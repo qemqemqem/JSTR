@@ -14,7 +14,7 @@ default_layout: default
 
 layouts:
   default:
-    description: Full working draft (Single-model v3 binary 2^n main body + Cross-Model Appendix B)
+    description: Full working draft (Single-model v3 binary 2^n main body + Appendices A-D)
     sections:
       - id: abstract
         is_abstract: true
@@ -33,33 +33,38 @@ layouts:
       - id: sec_task
         blocks:
           - task_overview
+          - fig_v3_task_schematic
           - task_eval_code
-          - task_knobs_table
-          - task_prompt_protocol
-          - task_token_cost_calibration
           - task_metrics_list
 
-      - id: sec_results
+      - id: sec_res_scaling
         blocks:
-          - res_v2_archive_note
-          - res_v3_single_model_placeholder
-          - fig_v3_scaling
-          - fig_v3_grid
-          - res_v3_tool_prose
-          - fig_v3_tool_valley
-          - res_v3_tool_table
-          - fig_v3_feasible_greedy
-          - res_v3_tool_placeholder
+          - res1_protocol_a
+          - res1_raw_scaling_prose
+          - fig_v3_raw_slopes
+          - res1_single_eval_and_speedup_prose
+          - fig_v3_single_eval_efficiency
+          - fig_v3_heatmaps
+          - res1_trace_excerpt
+
+      - id: sec_res_tools
+        blocks:
+          - res2_protocol_b
+          - res2_mid_price_trap_prose
+          - fig_v3_tool_trap
+          - res2_tool_table
+          - res2_shallow_and_feasibility_prose
+          - fig_v3_budget_checks
 
       - id: sec_discussion
         blocks:
-          - disc_next_steps
+          - disc_summary_and_planned
 
       - id: appendix_a
         appendix: true
         blocks:
           - app_greedy_prose
-          - fig_v2_greedy
+          - fig_v3_greedy
 
       - id: appendix_b
         appendix: true
@@ -70,6 +75,7 @@ layouts:
           - fig_v2_surface
           - res_tool_v2_prose
           - fig_v2_tool_crossover
+          - fig_v2_greedy
 
       - id: appendix_c
         appendix: true
@@ -100,22 +106,26 @@ layouts:
       - id: sec_task
         blocks:
           - task_overview
+          - fig_v3_task_schematic
           - task_eval_code
-          - task_knobs_table
-          - task_prompt_protocol
-          - task_token_cost_calibration
           - task_metrics_list
-      - id: sec_results
+      - id: sec_res_scaling
         blocks:
-          - res_v2_archive_note
-          - res_v3_single_model_placeholder
-          - fig_v3_scaling
-          - fig_v3_grid
-          - res_v3_tool_prose
-          - fig_v3_tool_valley
-          - res_v3_tool_table
-          - fig_v3_feasible_greedy
-          - res_v3_tool_placeholder
+          - res1_protocol_a
+          - res1_raw_scaling_prose
+          - fig_v3_raw_slopes
+          - res1_single_eval_and_speedup_prose
+          - fig_v3_single_eval_efficiency
+          - fig_v3_heatmaps
+          - res1_trace_excerpt
+      - id: sec_res_tools
+        blocks:
+          - res2_protocol_b
+          - res2_mid_price_trap_prose
+          - fig_v3_tool_trap
+          - res2_tool_table
+          - res2_shallow_and_feasibility_prose
+          - fig_v3_budget_checks
       - id: sec_discussion
         blocks:
-          - disc_next_steps
+          - disc_summary_and_planned
